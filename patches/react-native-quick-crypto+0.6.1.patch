@@ -1,0 +1,13 @@
+diff --git a/node_modules/react-native-quick-crypto/android/CMakeLists.txt b/node_modules/react-native-quick-crypto/android/CMakeLists.txt
+index 93046c2..c72ec95 100644
+--- a/node_modules/react-native-quick-crypto/android/CMakeLists.txt
++++ b/node_modules/react-native-quick-crypto/android/CMakeLists.txt
+@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.9.0)
+ set(PACKAGE_NAME "reactnativequickcrypto")
+ set(BUILD_DIR ${CMAKE_SOURCE_DIR}/build)
+ set(CMAKE_CXX_STANDARD 17)
+-set(CMAKE_OBJECT_PATH_MAX 160)
++set(CMAKE_OBJECT_PATH_MAX 240)
+ 
+ # TODO(osp) remove before release
+ # set (CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -g")

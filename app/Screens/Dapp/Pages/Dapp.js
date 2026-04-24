@@ -1,0 +1,492 @@
+import React, {useContext, useState, useEffect, useRef} from 'react';
+import {
+  View,
+  Text,
+  SafeAreaView,
+  TouchableOpacity,
+  AppState,
+  BackHandler,
+  StatusBar,
+  Animated,
+  ActivityIndicator,
+  FlatList,
+  Dimensions,
+  StyleSheet,
+  ScrollView,
+  Image,
+  ImageBackground,
+  Platform,
+} from 'react-native';
+import themeContext from '../../../Global/Theme/themeContext';
+import {DappLists, DappTabLists} from '../../../BlockChainActions/WalletDatas';
+import {Fonts} from '../../../assets/Fonts/Fonts';
+import {Colors} from '../../../Global/Theme/Colors';
+import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
+import {SvgUri} from 'react-native-svg';
+import {useDispatch, useSelector} from 'react-redux';
+import {
+  BNBContent,
+  ETHContent,
+  dappWeb,
+} from '../../../Redux/Actions/dappWebAction';
+import {Images} from '../../../assets/Images/Images';
+import AppMainHeader from '../../../Global/Components/AppMainHeader';
+import {DappListApi, DappcategoryApi} from '../../../api/Actions';
+import {useFocusEffect} from '@react-navigation/native';
+import {WalletConstants} from '../../../config/Wallet/WalletConstants';
+import isEmpty from '../../../Global/Helper/isEmpty';
+import RNFS from 'react-native-fs';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {Searchbar} from 'react-native-paper';
+import AppLoader from '../../../Global/Components/AppLoader';
+import DappSkeletonLoader from '../Components/DappSkeleton';
+import LinearGradient from 'react-native-linear-gradient';
+
+const Dapp = props => {
+  const theme = useContext(themeContext);
+  const style = styles(theme);
+  const dispatch = useDispatch();
+  const [category, setCategries] = useState([]);
+  const [curencyID, setCurrencyID] = useState([]);
+  const [Dapplist, setDappList] = useState([]);
+  const [tabIndex, setTabIndex] = useState({
+    index: 0,
+    label: Dapplist[0]?.categoryName,
+  });
+  const [isLoading, setLoading] = useState(false);
+  // const [web3JsContent, setWeb3JsContent] = useState('');
+  // const [ethersJsContent, setEtherJsContent] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [redirecturl, setUrl] = useState('');
+  const [web3JsContent, setWeb3JsContent] = useState('');
+  const [ethersJsContent, setEtherJsContent] = useState('');
+
+  const filteredList = Dapplist?.filter((item, index) => {
+    if (item?.categoryName == tabIndex?.label) {
+      return item;
+    }
+  });
+
+  useEffect(() => {
+    loadWeb3Script();
+  }, []);
+  useFocusEffect(
+    React.useCallback(() => {
+      DappListCall();
+    }, [curencyID]),
+  );
+
+  useFocusEffect(
+    React.useCallback(() => {
+      DappcategoryCall();
+      setTabIndex({
+        index: 0,
+      });
+    }, []),
+  );
+
+  const DappListCall = async () => {
+    try {
+      let params = {
+        categoryId: curencyID,
+      };
+
+      const {status, data} = await DappListApi(params);
+      if (status) {
+        let arr = [data];
+        setDappList(arr);
+      }
+    } catch (e) {
+      console.log(e, 'err on DappListCall');
+    }
+  };
+
+  const DappcategoryCall = async () => {
+    try {
+      const {status, data} = await DappcategoryApi();
+
+      if (status) {
+        setCategries(data);
+        setCurrencyID(
+          data[0]?._id == '65fbbdb17a697dd0f7d4efc5' ? 'All' : data[0]?._id,
+        );
+      }
+    } catch (e) {
+      console.log(e, 'err on DappcategoryCall');
+    }
+  };
+
+  async function loadWeb3Script() {
+    try {
+      setLoading(true);
+      if (web3JsContent === '') {
+        if (Platform.OS === 'ios') {
+          const content = await RNFS.readFile(
+            `${RNFS.MainBundlePath}/web3.1.2.7.js`,
+            'utf8',
+          );
+          console.log(content, 'content');
+          setWeb3JsContent(content);
+        } else {
+          const content = await RNFS.readFileAssets('web3.1.2.7.js', 'utf8');
+          setWeb3JsContent(content);
+        }
+      }
+      if (ethersJsContent === '') {
+        if (Platform.OS === 'ios') {
+          const content = await RNFS.readFile(
+            `${RNFS.MainBundlePath}/ethers5.0.js`,
+            'utf8',
+          );
+          setEtherJsContent(content);
+        } else {
+          const content = await RNFS.readFileAssets('ethers5.0.js', 'utf8');
+          setEtherJsContent(content);
+        }
+      }
+      setLoading(false);
+      // Use the content here
+    } catch (error) {
+      setLoading(false);
+      console.error('Error reading file: ', error);
+    }
+  }
+  const formSvgUrl = (urls, item) => {
+    const url = urls + '/images/' + item;
+    return item?.appimage?.includes('.svg') ? (
+      <>
+        <SvgUri width="24" height="24" uri={url} />
+      </>
+    ) : (
+      <Image
+        resizeMode="stretch"
+        style={{width: 40, height: 40, borderRadius: 30}}
+        source={{
+          uri: url,
+        }}
+      />
+    );
+  };
+
+  const redirecttoBrowser = () => {
+    let saveUrl = '';
+    if (
+      new RegExp(
+        '([a-zA-Z0-9]+://)?([a-zA-Z0-9_]+:[a-zA-Z0-9_]+@)?([a-zA-Z0-9.-]+\\.[A-Za-z]{2,4})(:[0-9]+)?(/.*)?',
+      ).test(redirecturl)
+    ) {
+      saveUrl = redirecturl;
+    } else {
+      saveUrl = 'https://www.google.com/search?q=' + redirecturl;
+    }
+    const url = {name: 'name', url: saveUrl};
+    dispatch(
+      dappWeb({
+        status: 'true',
+        item: url,
+      }),
+    );
+    props.navigation.navigate('Web3Browser', {
+      web3JsContent: web3JsContent,
+      ethersJsContent: ethersJsContent,
+    });
+  };
+
+  const renderFooter = () => {
+    return <View style={{marginBottom: 150}}></View>;
+  };
+
+  const renderTabs = ({item, index}) => {
+    const isActive = tabIndex?.index == index;
+    return (
+      <TouchableOpacity
+        onPress={() => {
+          setTabIndex({
+            index: index,
+            label: item?.categoryName,
+          });
+          setCurrencyID(
+            item?._id == '65fbbdb17a697dd0f7d4efc5' ? 'All' : item?._id,
+          );
+        }}
+        style={{marginHorizontal: 6}}>
+        {isActive ? (
+          <LinearGradient
+            colors={['#0133A0', '#0459BA', '#0774CC']}
+            start={{x: 0, y: 0.5}}
+            end={{x: 1, y: 0.5}}
+            style={style.tabPillActive}>
+            <Text style={style.tabTextActive}>{item.categoryName}</Text>
+          </LinearGradient>
+        ) : (
+          <View style={style.tabPill}>
+            <Text style={style.tabText}>{item.categoryName}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  const renderItem = ({item, index}) => {
+    return (
+      <TouchableOpacity
+        onPress={() => {
+          dispatch(
+            dappWeb({
+              status: 'true',
+              item: item,
+            }),
+          );
+          props.navigation.navigate('Web3Browser', {
+            web3JsContent: web3JsContent,
+            ethersJsContent: ethersJsContent,
+          });
+        }}
+        style={style.dappCard}>
+        <View style={style.dappIconWrap}>
+          {formSvgUrl(WalletConstants.apiURl, item?.appimage)}
+        </View>
+        <View style={style.dappTextWrap}>
+          <Text style={style.dappTitle}>{item.title}</Text>
+          <Text style={style.dappDesc}>{item.description}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderItemWithCategory = ({item}) => (
+    <View style={style.sectionWrap}>
+      <View style={style.sectionHeader}>
+        <Text style={style.categorys}>{item?.categoryName}</Text>
+        <Icon type={AppIcons.Feather} name={'chevron-up'} size={18} color={'#111827'} />
+      </View>
+      <FlatList
+        data={item?.dapps}
+        renderItem={renderItem}
+        keyExtractor={(item, index) => index.toString()}
+        scrollEnabled={false}
+      />
+    </View>
+  );
+
+  return (
+    <SafeAreaView
+      style={{
+        flex: 1,
+        backgroundColor: theme.background,
+      }}>
+      {/* <StatusBar
+        barStyle={theme?.theme == 'dark' ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      /> */}
+
+      {/* <AppMainHeader name={'DApps'} leftImage={'backMain'} /> */}
+
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#F5F7FA',
+        }}>
+        <KeyboardAwareScrollView
+          style={{flex: 1}}
+          scrollEnabled={true}
+          showsVerticalScrollIndicator={false}>
+          <View style={style.customTopBar}>
+            <TouchableOpacity onPress={() => props.navigation.goBack()}>
+              <Icon type={AppIcons.Feather} name={'chevron-left'} size={20} color={'#111827'} />
+            </TouchableOpacity>
+            <Text style={style.screenTitle}>Dapps</Text>
+            <Icon type={AppIcons.Feather} name={'more-vertical'} size={18} color={'#111827'} />
+          </View>
+
+          <View style={{marginHorizontal: 12, marginTop: 10}}>
+            <Searchbar
+              placeholder="Search URL"
+              style={{
+                backgroundColor: '#FFFFFF',
+                alignSelf: 'flex-start',
+                fontSize: 14,
+                elevation: 0,
+                height: 45,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+              }}
+              iconColor={'#6B7280'}
+              placeholderTextColor={'#6B7280'}
+              inputStyle={{
+                color: '#111827',
+                fontSize: 14,
+                fontFamily: Fonts.Medium,
+              }}
+              selectionColor={'#111827'}
+              onChangeText={redirecturl => setUrl(redirecturl)}
+              onSubmitEditing={redirecttoBrowser}
+            />
+          </View>
+          {/* <ActivityIndicator color={theme.text} size="small" /> */}
+          {isLoading ? (
+            <View
+              style={{
+                marginHorizontal: 10,
+                height: 600,
+              }}>
+              <DappSkeletonLoader />
+            </View>
+          ) : (
+            <>
+              <View
+                style={{
+                  marginTop: 10,
+                  paddingVertical: 5,
+                  backgroundColor: '#EAF6FF',
+                  borderRadius: 18,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginHorizontal: 12,
+                }}>
+                <FlatList
+                  data={category}
+                  keyExtractor={item => item.id}
+                  horizontal={true}
+                  renderItem={renderTabs}
+                  showsHorizontalScrollIndicator={false}
+                />
+              </View>
+
+              <View>
+                <FlatList
+                  data={Dapplist}
+                  renderItem={renderItemWithCategory}
+                  keyExtractor={(item, index) => index.toString()}
+                  ListFooterComponent={renderFooter}
+                  showsVerticalScrollIndicator={false}
+                  scrollEnabled={false}
+                />
+              </View>
+            </>
+          )}
+        </KeyboardAwareScrollView>
+      </View>
+    </SafeAreaView>
+  );
+};
+
+export default Dapp;
+
+const styles = theme =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      marginTop: 20,
+    },
+    item: {
+      backgroundColor: '#f9c2ff',
+      padding: 30,
+      marginVertical: 8,
+      marginHorizontal: 16,
+    },
+    category: {
+      fontSize: 16,
+      fontFamily: Fonts.Bold,
+      marginLeft: 16,
+      color: theme.text,
+    },
+    categorys: {
+      fontSize: 30 / 2,
+      fontFamily: Fonts.Bold,
+      color: '#1F2937',
+    },
+    customTopBar: {
+      height: 52,
+      backgroundColor: '#FFFFFF',
+      marginHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#E5E7EB',
+      paddingHorizontal: 12,
+      marginTop: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    screenTitle: {
+      fontFamily: Fonts.Bold,
+      color: '#1D6FB8',
+      fontSize: 18,
+    },
+    tabPill: {
+      height: 36,
+      paddingHorizontal: 20,
+      borderRadius: 18,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    tabPillActive: {
+      height: 36,
+      paddingHorizontal: 20,
+      borderRadius: 18,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    tabText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 14,
+      color: '#6B7280',
+    },
+    tabTextActive: {
+      fontFamily: Fonts.Medium,
+      fontSize: 14,
+      color: '#FFFFFF',
+    },
+    sectionWrap: {
+      marginHorizontal: 12,
+      marginTop: 12,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+      paddingHorizontal: 4,
+    },
+    dappCard: {
+      backgroundColor: '#F8FAFC',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: '#E2E8F0',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      shadowOffset: {width: 0, height: 3},
+      elevation: 2,
+    },
+    dappIconWrap: {
+      width: 58,
+      height: 58,
+      borderRadius: 14,
+      backgroundColor: '#E8EDF3',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: '#DCE3EC',
+    },
+    dappTextWrap: {flex: 1, marginLeft: 10},
+    dappTitle: {
+      fontFamily: Fonts.Bold,
+      fontSize: 18,
+      color: '#111827',
+    },
+    dappDesc: {
+      marginTop: 2,
+      fontFamily: Fonts.Medium,
+      fontSize: 14,
+      lineHeight: 22,
+      color: '#667085',
+    },
+  });
