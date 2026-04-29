@@ -347,7 +347,9 @@ const Dapp = props => {
                 }}>
                 <FlatList
                   data={category}
-                  keyExtractor={item => item.id}
+                  keyExtractor={(item, index) =>
+                    String(item?._id || item?.id || index)
+                  }
                   horizontal={true}
                   renderItem={renderTabs}
                   showsHorizontalScrollIndicator={false}

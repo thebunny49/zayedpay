@@ -1,18 +1,86 @@
-import React, {memo} from 'react';
-import {View, Text, TouchableOpacity, Image, StyleSheet} from 'react-native';
-import {Colors} from '../../../Global/Theme/Colors';
+import React, {memo, useRef, useState, useCallback} from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  Modal,
+  Pressable,
+  ScrollView,
+  Dimensions,
+  ActivityIndicator,
+} from 'react-native';
 import {Images} from '../../../assets/Images/Images';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 
+const {width: SCREEN_W, height: SCREEN_H} = Dimensions.get('window');
+const DROPDOWN_MAX_H = Math.max(200, Math.min(SCREEN_H * 0.42, 360));
+const SCROLL_MAX_H = Math.max(100, DROPDOWN_MAX_H - 130);
+
 const HomeHeader = props => {
-  const {walletName, defaultCurrency, convertBal, theme, loader, selectedWallet} = props;
+  const {
+    walletName,
+    defaultCurrency,
+    convertBal,
+    loader,
+    selectedWallet,
+    walletList = [],
+    selectedWalletIndex = 0,
+    onSelectWallet,
+  } = props;
+
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState({top: 0, left: 0, width: 0});
+  const chipRef = useRef(null);
 
   const displayWallet = walletName?.slice(0, 16) || 'Account 1';
   const accountAddress = selectedWallet?.[0]?.walletaddress || '';
   const shortAddress = accountAddress
     ? `${accountAddress.slice(0, 6)}...${accountAddress.slice(-4)}`
     : '0x742d...0EbE2';
+
+  const openDropdown = useCallback(() => {
+    chipRef.current?.measureInWindow((x, y, w, h) => {
+      const pad = 12;
+      const measuredW = w > 0 ? w : SCREEN_W - pad * 2;
+      const width = Math.min(SCREEN_W - pad * 2, Math.max(measuredW, 200));
+      const left = Math.max(pad, Math.min(x, SCREEN_W - width - pad));
+      const menuTop = y + (h > 0 ? h : 54) + 4;
+      const maxMenuTop = Math.max(8, SCREEN_H - DROPDOWN_MAX_H - 24);
+      setMenuPos({top: Math.min(menuTop, maxMenuTop), left, width});
+      setDropdownOpen(true);
+    });
+  }, []);
+
+  const closeDropdown = useCallback(() => setDropdownOpen(false), []);
+
+  const shortAddr = addr => {
+    if (!addr || typeof addr !== 'string') {
+      return '';
+    }
+    return addr.length > 12
+      ? `${addr.slice(0, 6)}...${addr.slice(-4)}`
+      : addr;
+  };
+
+  const handleSelectWallet = async index => {
+    if (onSelectWallet) {
+      try {
+        await onSelectWallet(index);
+      } finally {
+        closeDropdown();
+      }
+    } else {
+      closeDropdown();
+    }
+  };
+
+  const onAddWallet = () => {
+    closeDropdown();
+    props.navigation?.navigate('CreateWallet2');
+  };
 
   return (
     <View style={styles.wrap}>
@@ -26,30 +94,146 @@ const HomeHeader = props => {
             style={styles.avatarWrap}>
             <Image source={Images.WalletImg} style={styles.avatar} resizeMode="cover" />
           </TouchableOpacity>
-          <Icon type={AppIcons.Feather} name={'settings'} size={16} color={'#6B7280'} />
+          <View style={styles.topActionGap}>
+            <Icon type={AppIcons.Feather} name={'settings'} size={16} color={'#6B7280'} />
+          </View>
         </View>
       </View>
 
       <View style={styles.accountRow}>
-        <TouchableOpacity
-          onPress={() => {
-            props.navigation.navigate('WalletList');
-          }}
-          style={styles.accountChip}>
-          <View style={styles.accountIcon}>
-            <Text style={styles.accountIconText}>A1</Text>
-          </View>
-          <View style={styles.accountTextWrap}>
-            <Text style={styles.accountTitle}>{displayWallet}</Text>
-            <Text style={styles.accountSub}>{shortAddress}</Text>
-          </View>
-          <Icon type={AppIcons.Feather} name={'chevron-down'} size={16} color={'#6B7280'} />
-        </TouchableOpacity>
+        <View ref={chipRef} collapsable={false} style={styles.chipMeasureWrap}>
+          <TouchableOpacity
+            onPress={openDropdown}
+            activeOpacity={0.9}
+            style={styles.accountChip}
+            accessibilityRole="button"
+            accessibilityLabel="Choose wallet">
+            <View style={styles.accountIcon}>
+              <Text style={styles.accountIconText}>
+                {`A${Number(selectedWalletIndex) + 1}`}
+              </Text>
+            </View>
+            <View style={styles.accountTextWrap}>
+              <Text style={styles.accountTitle} numberOfLines={1}>
+                {displayWallet}
+              </Text>
+              <Text style={styles.accountSub} numberOfLines={1}>
+                {shortAddress}
+              </Text>
+            </View>
+            {loader ? (
+              <ActivityIndicator
+                size="small"
+                color="#0459BA"
+                style={styles.chevronOrSpinner}
+              />
+            ) : (
+              <Icon
+                type={AppIcons.Feather}
+                name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={'#6B7280'}
+              />
+            )}
+          </TouchableOpacity>
+        </View>
         <View style={styles.accountActions}>
           <Icon type={AppIcons.Feather} name={'copy'} size={16} color={'#6B7280'} />
-          <Icon type={AppIcons.Feather} name={'more-vertical'} size={16} color={'#6B7280'} />
+          {/* <Icon
+            type={AppIcons.Feather}
+            name={'more-vertical'}
+            size={16}
+            color={'#6B7280'}
+            style={styles.accountActionSecond}
+          /> */}
         </View>
       </View>
+
+      <Modal
+        visible={dropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeDropdown}>
+        <View style={styles.modalRoot}>
+          <Pressable
+            style={styles.modalOverlay}
+            onPress={closeDropdown}
+            testID="wallet-dropdown-backdrop"
+          />
+          <View
+            style={[
+              styles.dropdownPanel,
+              {
+                top: menuPos.top,
+                left: menuPos.left,
+                width: Math.max(menuPos.width, 200),
+                maxHeight: DROPDOWN_MAX_H,
+                zIndex: 2,
+                elevation: 8,
+              },
+            ]}>
+            <Text style={styles.dropdownTitle}>Wallets</Text>
+            <ScrollView
+              bounces={walletList.length > 3}
+              showsVerticalScrollIndicator={walletList.length > 3}
+              keyboardShouldPersistTaps="handled"
+              style={[styles.dropdownScroll, {maxHeight: SCROLL_MAX_H}]}
+              contentContainerStyle={styles.dropdownScrollContent}
+              nestedScrollEnabled>
+              {(!walletList || walletList.length === 0) && (
+                <Text style={styles.dropdownEmpty}>No wallets found</Text>
+              )}
+              {walletList.map((w, index) => {
+                const w0 = w?.[0];
+                const name = w0?.walletName?.slice(0, 20) || `Account ${index + 1}`;
+                const addr = w0?.walletaddress;
+                const isSelected = index === selectedWalletIndex;
+                return (
+                  <TouchableOpacity
+                    key={`w-${index}`}
+                    onPress={() => handleSelectWallet(index)}
+                    style={[
+                      styles.dropdownRow,
+                      isSelected && styles.dropdownRowActive,
+                    ]}
+                    activeOpacity={0.85}>
+                    <View style={styles.dropdownRowIcon}>
+                      <Text style={styles.dropdownRowIconText}>{`A${index + 1}`}</Text>
+                    </View>
+                    <View style={styles.dropdownRowText}>
+                      <Text style={styles.dropdownRowTitle} numberOfLines={1}>
+                        {name}
+                      </Text>
+                      <Text style={styles.dropdownRowSub} numberOfLines={1}>
+                        {w0?.walletType === 'SingleCoin' ? 'Single-coin' : 'Multi-coin'}
+                        {addr ? ` · ${shortAddr(addr)}` : ''}
+                      </Text>
+                    </View>
+                    {isSelected && (
+                      <Icon
+                        type={AppIcons.Feather}
+                        name="check"
+                        size={18}
+                        color="#0459BA"
+                      />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <View style={styles.dropdownDivider} />
+            <TouchableOpacity
+              onPress={onAddWallet}
+              style={styles.addWalletBtn}
+              activeOpacity={0.9}>
+              <View style={styles.addWalletIconWrap}>
+                <Icon type={AppIcons.Feather} name="plus" size={18} color="#FFFFFF" />
+              </View>
+              <Text style={styles.addWalletBtnText}>Add new wallet</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.balanceCard}>
         <View style={styles.balanceTop}>
@@ -78,7 +262,8 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            props.navigation.navigate('TransakPay');
+            // props.navigation.navigate('TransakPay');
+            console.log('Buy');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'dollar-sign'} size={20} color={'#16A34A'} />
@@ -88,7 +273,8 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            props.navigation.navigate('SwapHome');
+            // props.navigation.navigate('SwapHome');
+            console.log('Swap');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'shuffle'} size={20} color={'#111827'} />
@@ -98,7 +284,8 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            props.navigation.navigate('SendList');
+            // props.navigation.navigate('SendList');
+            console.log('Send');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'send'} size={20} color={'#0EA5E9'} />
@@ -108,7 +295,8 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            props.navigation.navigate('ReceiveList');
+            // props.navigation.navigate('ReceiveList');
+            console.log('Receive');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'download'} size={20} color={'#EA580C'} />
@@ -144,7 +332,8 @@ const styles = StyleSheet.create({
     color: '#1D6FB8',
     fontSize: 16,
   },
-  topActions: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  topActions: {flexDirection: 'row', alignItems: 'center'},
+  topActionGap: {marginLeft: 10},
   avatarWrap: {
     width: 28,
     height: 28,
@@ -160,10 +349,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  accountChip: {
+  chipMeasureWrap: {
     flex: 1,
+    minWidth: 0,
+  },
+  accountChip: {
     height: 54,
-    borderRadius: 27,
+    alignSelf: 'stretch',
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',
@@ -180,16 +373,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   accountIconText: {color: '#FFFFFF', fontFamily: Fonts.Bold, fontSize: 11},
-  accountTextWrap: {flex: 1, marginLeft: 10},
+  accountTextWrap: {flex: 1, marginLeft: 10, minWidth: 0},
   accountTitle: {fontFamily: Fonts.Bold, fontSize: 16, color: '#111827'},
   accountSub: {fontFamily: Fonts.Medium, fontSize: 12, color: '#6B7280', marginTop: 2},
   accountActions: {
     marginLeft: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    flexShrink: 0,
     paddingHorizontal: 4,
   },
+  accountActionSecond: {marginLeft: 10},
   balanceCard: {
     marginTop: 14,
     borderRadius: 16,
@@ -254,4 +448,90 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   actionText: {marginTop: 6, fontSize: 13, fontFamily: Fonts.Medium, color: '#1F2937'},
+
+  chevronOrSpinner: {marginLeft: 4},
+  modalRoot: {flex: 1, width: '100%'},
+  modalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    zIndex: 0,
+  },
+  dropdownPanel: {
+    position: 'absolute',
+    zIndex: 2,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingTop: 10,
+    paddingBottom: 10,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  dropdownTitle: {
+    fontFamily: Fonts.Bold,
+    fontSize: 13,
+    color: '#6B7280',
+    paddingHorizontal: 14,
+    marginBottom: 4,
+  },
+  dropdownScroll: {},
+  dropdownScrollContent: {paddingBottom: 4, paddingHorizontal: 8},
+  dropdownEmpty: {
+    fontFamily: Fonts.Medium,
+    color: '#9CA3AF',
+    fontSize: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  dropdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    minHeight: 50,
+  },
+  dropdownRowActive: {backgroundColor: '#E8F5FA'},
+  dropdownRowIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#0459BA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownRowIconText: {color: '#FFFFFF', fontFamily: Fonts.Bold, fontSize: 10},
+  dropdownRowText: {flex: 1, marginLeft: 10, marginRight: 8, minWidth: 0},
+  dropdownRowTitle: {fontFamily: Fonts.Bold, fontSize: 15, color: '#111827'},
+  dropdownRowSub: {
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  dropdownDivider: {height: 1, backgroundColor: '#E5E7EB', marginVertical: 6, marginHorizontal: 8},
+  addWalletBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BEDDDF',
+    backgroundColor: '#E8F5FA',
+  },
+  addWalletIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#0459BA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addWalletBtnText: {marginLeft: 10, fontFamily: Fonts.Bold, fontSize: 15, color: '#124A9E', flex: 1},
 });

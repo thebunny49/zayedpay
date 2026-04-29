@@ -39,3 +39,21 @@ allprojects {
         }
     }
 }
+
+subprojects { subproject ->
+    // Third-party RN Android libraries may fail lint under newer AGP even when app code is fine.
+    // Keep lint strict for the app module, but don't fail the whole build on dependency lint.
+    subproject.plugins.withId("com.android.library") {
+        def androidExt = subproject.extensions.findByName("android")
+        if (androidExt != null) {
+            if (androidExt.hasProperty("lintOptions")) {
+                androidExt.lintOptions.abortOnError false
+                androidExt.lintOptions.checkReleaseBuilds false
+            }
+            if (androidExt.hasProperty("lint")) {
+                androidExt.lint.abortOnError false
+                androidExt.lint.checkReleaseBuilds false
+            }
+        }
+    }
+}

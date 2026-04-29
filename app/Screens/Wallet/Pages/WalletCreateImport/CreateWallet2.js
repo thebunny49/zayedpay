@@ -35,6 +35,11 @@ const CreateWallet2 = () => {
     }).start();
   }, [isImportPopupOpen, sheetSlide]);
 
+  const openGoogleInBrowser = () => {
+    const url = 'https://www.google.com';
+    Linking.openURL(url).catch(e => console.log('openGoogleInBrowser', e));
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <ImageBackground source={Images?.Onboard_img2} style={styles.background} resizeMode="cover">
@@ -94,7 +99,7 @@ const CreateWallet2 = () => {
                 <Pressable
                   style={styles.optionRow}
                   onPress={() => {
-                    navigation.push('CopyPharse2');
+                    openGoogleInBrowser();
                   }}>
                   <View style={styles.optionIconCircle}>
                     <Image source={Images.logo} style={styles.optionIconImage} resizeMode="contain" />

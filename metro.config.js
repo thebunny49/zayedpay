@@ -14,6 +14,9 @@ const config = {
     babelTransformerPath: require.resolve('react-native-svg-transformer'),
   },
   resolver: {
+    // OneDrive / cloud-synced folders often break or stall Watchman + watch
+    // setup (Metro 500: "Failed to start watch mode"). Prefer Node crawling.
+    useWatchman: false,
     assetExts: assetExts.filter(ext => ext !== 'svg'),
     sourceExts: [...sourceExts, 'svg'],
   },

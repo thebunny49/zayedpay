@@ -1,14 +1,12 @@
-import React, {useContext, useState, useEffect} from 'react';
+import React, {useContext} from 'react';
 import {
   SafeAreaView,
   View,
   Text,
   StatusBar,
-  Dimensions,
+  StyleSheet,
   TouchableWithoutFeedback,
   BackHandler,
-  ImageBackground,
-  ScrollView,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useFocusEffect} from '@react-navigation/native';
@@ -16,19 +14,17 @@ import themeContext from '../../../Global/Theme/themeContext';
 import AppButton from '../../../Global/Components/AppButton';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import {useSelector} from 'react-redux';
-import {Images} from '../../../assets/Images/Images';
 import {Colors} from '../../../Global/Theme/Colors';
-import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {windowHeight, windowWidth} from '../../../Global/Helper/HelperJSFunc';
+import LinearGradient from 'react-native-linear-gradient';
 
 const Onboarding2 = ({}) => {
   //theme config
   const theme = useContext(themeContext);
   const navigation = useNavigation();
   const [passwordLength, setPassword] = React.useState(0);
-  const win = Dimensions.get('window');
-  const ratio = win.width / 836;
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
+  const style = styles(theme);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -54,51 +50,35 @@ const Onboarding2 = ({}) => {
   };
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: theme.cardBackground}}>
-      <ImageBackground
-        source={Images?.Onboard_img2}
-        style={{
-          height: windowHeight,
-        }}
-        resizeMode="cover">
-        <View
-          style={{
-            height: windowHeight * 0.87,
-            width: '100%',
-            justifyContent: 'flex-end',
-          }}>
-          <View style={{alignItems: 'center'}}>
-            <Text
-              style={{
-                fontFamily: Fonts.Medium,
-                color: Colors?.BLACK,
-                fontSize: 30,
-                textAlign: 'center',
-              }}>
-              {'Private and\nSecure Wallet'}
-            </Text>
+    <SafeAreaView style={style.container}>
+      <StatusBar
+        barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
+        backgroundColor={theme.background}
+      />
+      <LinearGradient
+        useAngle
+        angle={122}
+        angleCenter={{x: 0.5, y: 0.5}}
+        locations={[0.0451, 0.2721, 0.5001, 0.942]}
+        colors={[
+          'rgba(1, 51, 160, 0.30)',
+          'rgba(4, 89, 186, 0.30)',
+          'rgba(7, 116, 204, 0.30)',
+          'rgba(91, 196, 235, 0.30)',
+        ]}
+        style={style.background}>
+        <View style={style.contentWrap}>
+          <View style={style.titleWrap}>
+            <Text style={style.title}>{'Private and\nSecure Wallet'}</Text>
           </View>
-          <View style={{backgroundColor: 'transparent'}}>
-            <Text
-              style={{
-                fontFamily: Fonts.Regular,
-                color: Colors?.BLACK, //'#6B7390',
-                fontSize: 16,
-                textAlign: 'center',
-                marginHorizontal: 25,
-                marginTop: 25,
-              }}>
+          <View style={style.infoWrap}>
+            <Text style={style.description}>
               {
-                'We keep your private keys encrypted and giving safe and secured crypto assets management'
+                'We keep your private keys encrypted and give safe and secure crypto asset management.'
               }
             </Text>
 
-            <View
-              style={{
-                alignSelf: 'center',
-                justifyContent: 'center',
-                marginTop: 25,
-              }}>
+            <View style={style.actionsWrap}>
               <AppButton
                 borderRadius={25}
                 marginBottom={5}
@@ -106,9 +86,8 @@ const Onboarding2 = ({}) => {
                 alignSelf={'center'}
                 elevation={5}
                 fontSize={14}
-                width={windowWidth * 0.6}
+                width={windowWidth * 0.62}
                 fontColor={Colors?.WHITE}
-                backgroundColor={theme.primary}
                 fontFamily={Fonts.Medium}
                 height={45}
                 value={'Create New Wallet'}
@@ -131,23 +110,71 @@ const Onboarding2 = ({}) => {
                   }
                 }}>
                 <Text
-                  style={{
-                    marginTop: 10,
-                    fontFamily: Fonts.semiBold,
-                    fontSize: 14,
-                    textAlign: 'center',
-                    color: Colors?.BLACK,
-                  }}>
+                  style={style.importText}>
                   I already have wallet
                 </Text>
               </TouchableWithoutFeedback>
             </View>
           </View>
         </View>
-        {/* </ScrollView> */}
-      </ImageBackground>
+      </LinearGradient>
     </SafeAreaView>
   );
 };
 
 export default Onboarding2;
+
+const styles = theme =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    background: {
+      height: windowHeight,
+      width: windowWidth,
+    },
+    contentWrap: {
+      height: windowHeight * 0.87,
+      width: '100%',
+      justifyContent: 'flex-end',
+      paddingHorizontal: 20,
+      paddingBottom: 24,
+    },
+    titleWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      fontFamily: Fonts.Medium,
+      color: theme.text,
+      fontSize: 30,
+      textAlign: 'center',
+      lineHeight: 38,
+    },
+    infoWrap: {
+      marginTop: 14,
+      backgroundColor: 'transparent',
+    },
+    description: {
+      fontFamily: Fonts.Regular,
+      color: theme.text,
+      fontSize: 16,
+      textAlign: 'center',
+      marginHorizontal: 18,
+      marginTop: 12,
+      lineHeight: 23,
+    },
+    actionsWrap: {
+      alignSelf: 'center',
+      justifyContent: 'center',
+      marginTop: 24,
+    },
+    importText: {
+      marginTop: 10,
+      fontFamily: Fonts.semiBold,
+      fontSize: 14,
+      textAlign: 'center',
+      color: theme.text,
+    },
+  });

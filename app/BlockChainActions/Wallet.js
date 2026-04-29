@@ -186,38 +186,7 @@ export const getWalletDetailsWithPhrase = async (
         imgUrl: '',
         capId: 1,
       },
-      {
-        _id: uuid.v4(),
-        currencySymbol: 'FXST',
-        currencyName: 'FX Stock Token',
-        tokenType: 'BEP20',
-        contractAddress: '0xA99600043E84181A9d4137aD1cefB8cfE9138674',
-        evmType: 'FXST',
-
-        walletName: walletName,
-        walletType: !isEmpty(tokenType) ? 'singlecoin' : 'multicoin',
-        mnemonic: !isEmpty(phrase) ? phrase : '',
-        walletaddress: !isEmpty(result.evmAdd)
-          ? result.evmAdd
-          : result.evmRes?.address,
-        privKey: !isEmpty(result.evmAdd)
-          ? privateKey
-          : result.evmRes?.privateKey,
-        path: !isEmpty(result.evmRes?.path) ? result.evmRes?.path : '',
-        publicKey: !isEmpty(result.evmRes?.publicKey)
-          ? result.evmRes?.publicKey
-          : '',
-
-        enabledStatus: true,
-        isCustomToken: false,
-        decimal: 6,
-        balance: 0,
-        accurateBal: 0,
-        fiatVal: 0,
-        change: 0,
-        imgUrl: '',
-        capId: '21475',
-      },
+   
       {
         _id: uuid.v4(),
         currencySymbol: 'TRX',

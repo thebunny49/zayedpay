@@ -1,7 +1,5 @@
-import React from 'react';
-
-const Dapp = React.lazy(() => import('./Pages/Dapp'));
-const ShowCatagory = React.lazy(() => import('./Pages/ShowCatagory'));
-const Web3Browser = React.lazy(() => import('./Pages/Web3Browser'));
+import Dapp from './Pages/Dapp';
+import ShowCatagory from './Pages/ShowCatagory';
+import Web3Browser from './Pages/Web3Browser';
 
 export {Dapp, ShowCatagory, Web3Browser};

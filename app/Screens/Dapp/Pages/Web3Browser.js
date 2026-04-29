@@ -1,4 +1,11 @@
-import {useEffect, useState, useRef, useContext, useCallback} from 'react';
+import {
+  useEffect,
+  useState,
+  useRef,
+  useContext,
+  useCallback,
+  useMemo,
+} from 'react';
 import {
   View,
   Modal as ModalReact,
@@ -22,8 +29,8 @@ import {useNavigation} from '@react-navigation/native';
 import {useSelector} from 'react-redux';
 import {Searchbar} from 'react-native-paper';
 import RNFS from 'react-native-fs';
-import Web3 from 'web3';
 import {useFocusEffect} from '@react-navigation/native';
+import _ from 'lodash';
 
 import Toast from 'react-native-simple-toast';
 //models
@@ -281,8 +288,17 @@ const Web3Browser = props => {
   const bscRpc = 'https://bsc-dataseed1.binance.org/';
   const testNetBsc = 'https://data-seed-prebsc-1-s3.binance.org:8545';
   const ethRpc = WalletConstants.ETH_RPC;
+  const Web3 = useMemo(() => {
+    try {
+      const web3Module = require('web3');
+      return web3Module?.default || web3Module;
+    } catch (err) {
+      console.log('web3 module load error', err);
+      return null;
+    }
+  }, []);
   const rpcUrl = global.type == 'BSC' ? bscRpc : ethRpc;
-  const web3 = new Web3(rpcUrl);
+  const web3 = useMemo(() => (Web3 ? new Web3(rpcUrl) : null), [Web3, rpcUrl]);
 
   //for open approve modal
   const [modalView, setModalView] = useState(null);
@@ -304,6 +320,10 @@ const Web3Browser = props => {
       ${ethersJsContent}
       ${web3JsContent}
         (function() {
+          if (window.__fxwalletInjected) {
+            return;
+          }
+          window.__fxwalletInjected = true;
           var web33 = "";
           let resolver = {};
           let rejecter = {};
@@ -383,6 +403,10 @@ const Web3Browser = props => {
           }
 
           function initNotification() {
+            if (window.__fxwalletNotificationInitialized) {
+              return;
+            }
+            window.__fxwalletNotificationInitialized = true;
             setInterval(() => {
               if (!window.Notification) {
                 // Disable the web site notification
@@ -630,7 +654,16 @@ const Web3Browser = props => {
   };
 
   const onMessage = async event => {
-    let data = JSON.parse(event.nativeEvent.data);
+    let data = null;
+    try {
+      data = JSON.parse(event?.nativeEvent?.data ?? '{}');
+    } catch (e) {
+      console.log('onMessage parse error', e);
+      return;
+    }
+    if (!data || typeof data !== 'object') {
+      return;
+    }
     console.log('nativeEvent  datadatadata', data);
     const payload = data;
     console.log('payloadpayload', payload);
@@ -744,6 +777,9 @@ const Web3Browser = props => {
 
   const handleEthGasPrice = async payload => {
     try {
+      if (!web3) {
+        return;
+      }
       const {id} = payload;
       const res = await web3.eth.getGasPrice();
       const result = {id, result: res};
@@ -756,6 +792,9 @@ const Web3Browser = props => {
 
   const handleEthCall = async payload => {
     try {
+      if (!web3) {
+        return;
+      }
       const {id, params} = payload;
       const res = await web3.eth.call(params[0], params[1]);
       const result = {id, result: res};
@@ -767,6 +806,9 @@ const Web3Browser = props => {
 
   const handleEthGetBlockByNumber = async payload => {
     try {
+      if (!web3) {
+        return;
+      }
       const {id, params} = payload;
       let res = 0;
       // Get latest block info when passed block number is 0.
@@ -784,6 +826,9 @@ const Web3Browser = props => {
 
   const handleEthGetBlockNumber = async payload => {
     try {
+      if (!web3) {
+        return;
+      }
       const {id} = payload;
       const res = await web3.eth.getBlockNumber();
 
@@ -797,6 +842,9 @@ const Web3Browser = props => {
 
   const handlePersonalSign = async (id, message) => {
     try {
+      if (!web3) {
+        return;
+      }
       const accountInfo = await web3.eth.accounts.privateKeyToAccount(
         privateKey,
       );
@@ -812,6 +860,9 @@ const Web3Browser = props => {
   const handleEthSendTransaction = async (id, txData) => {
     console.log('handleEthSendTransaction', id, txData);
     try {
+      if (!web3) {
+        return;
+      }
       const accountInfo = web3.eth.accounts.privateKeyToAccount(privateKey);
       if (accountInfo.address != '') {
         const signedTransaction = await accountInfo.signTransaction(txData);
@@ -847,6 +898,9 @@ const Web3Browser = props => {
   };
 
   const handleEthGetTransactionReceipt = async payload => {
+    if (!web3) {
+      return;
+    }
     const {id, params} = payload;
     let res = await web3.eth.getTransactionReceipt(params[0]);
     if (!res) {
@@ -861,6 +915,9 @@ const Web3Browser = props => {
   };
 
   const handleEthGetTransactionReceiptOwn = async payload => {
+    if (!web3) {
+      return;
+    }
     let res = await web3.eth.getTransactionReceipt(payload.result);
     console.log('handleEthGetTransactionReceiptOwn res', res);
     if (!res) {
@@ -874,6 +931,9 @@ const Web3Browser = props => {
   };
 
   const handleEthGetTransactionByHash = async payload => {
+    if (!web3) {
+      return;
+    }
     const {id, params} = payload;
     const res = await web3.eth.getTransaction(params[0]);
     const result = {id, result: res};
@@ -890,6 +950,9 @@ const Web3Browser = props => {
 
   const popupMessageModal = async payload => {
     // console.log("popupMessageModal called", payload);
+    if (!web3) {
+      return;
+    }
     const {id, params} = payload;
     const message = params[0].startsWith('0x')
       ? web3.utils.hexToAscii(params[0])
@@ -909,9 +972,12 @@ const Web3Browser = props => {
   };
 
   const popupContractModal = async (id, txData, formatedInputData) => {
+    if (!web3) {
+      return;
+    }
     const network = 'Mainnet';
-    const from = Web3.utils.toChecksumAddress(address, networkId);
-    const to = Web3.utils.toChecksumAddress(txData.to, networkId);
+    const from = web3.utils.toChecksumAddress(address, networkId);
+    const to = web3.utils.toChecksumAddress(txData.to, networkId);
     setModalView(
       <ContractModal
         dappUrl={myUrl}
@@ -933,9 +999,12 @@ const Web3Browser = props => {
 
   const popupNormalTransactionModal = async (id, txData) => {
     console.log('popupNormalTransactionModal called', id, txData);
+    if (!web3) {
+      return;
+    }
     const network = 'Mainnet';
-    const from = Web3.utils.toChecksumAddress(address, networkId);
-    const to = Web3.utils.toChecksumAddress(txData.to, networkId);
+    const from = web3.utils.toChecksumAddress(address, networkId);
+    const to = web3.utils.toChecksumAddress(txData.to, networkId);
 
     setModalView(
       <TransactionModal

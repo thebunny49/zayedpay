@@ -114,8 +114,9 @@ const styles = theme =>
   StyleSheet.create({
     headerStyle: {
       height: 55,
-      elevation: 4,
-      justifyContent: 'center',
+      // elevation: 4,
+      justifyContent: 'center', 
+      alignItems: 'center',
       backgroundColor: theme.background,
       borderColor: theme.background,
     },
@@ -128,7 +129,7 @@ const styles = theme =>
     },
     leftImgView: {
       flexDirection: 'row',
-      marginHorizontal: 20,
+      marginHorizontal: 5,
       justifyContent: 'space-between',
     },
     rightImgView: {

@@ -47,7 +47,8 @@ import {
   VerifyPasscodeAfterCreate,
   SetPasscodeAfterCreate,
 } from '../Screens/Security';
-import {Dapp, ShowCatagory, Web3Browser} from '../Screens/Dapp';
+import Dapp from '../Screens/Dapp/Pages/Dapp';
+import ShowCatagory from '../Screens/Dapp/Pages/ShowCatagory';
 //Components
 import BottomTab from './BottomTab/BottomTab';
 import Splash from '../Screens/Startup/Pages/Splash';
@@ -64,6 +65,10 @@ import Onboarding2 from '../Screens/Startup/Pages/Onborading2';
 import SwapHome from '../Screens/SwapScreens/SwapHome';
 
 const RootStack = createStackNavigator();
+const getWeb3BrowserScreen = () => {
+  const module = require('../Screens/Dapp/Pages/Web3Browser');
+  return module?.default || module;
+};
 
 const StackNavigator = props => {
   return (
@@ -100,7 +105,10 @@ const StackNavigator = props => {
       <RootStack.Screen name={'CreateWallet2'} component={CreateWallet2} />
 
       <RootStack.Screen name={'Dapp'} component={Dapp} />
-      <RootStack.Screen name={'Web3Browser'} component={Web3Browser} />
+      <RootStack.Screen
+        name={'Web3Browser'}
+        getComponent={getWeb3BrowserScreen}
+      />
       <RootStack.Screen name={'ShowCatagory'} component={ShowCatagory} />
 
       <RootStack.Screen

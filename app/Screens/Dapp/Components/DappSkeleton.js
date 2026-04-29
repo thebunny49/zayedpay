@@ -38,6 +38,7 @@ const DappSkeletonLoader = props => {
         {skeletonArrs?.map((item, index) => {
           return (
             <View
+              key={index}
               style={{
                 marginTop: 10,
                 backgroundColor: theme.background,
@@ -46,7 +47,6 @@ const DappSkeletonLoader = props => {
                 borderRadius: 10,
               }}>
               <SkeletonPlaceholder
-                key={index}
                 backgroundColor={theme.PrimaryCardColor}
                 enabled={true}
                 speed={600}

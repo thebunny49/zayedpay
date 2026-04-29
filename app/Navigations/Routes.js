@@ -1,11 +1,11 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, Suspense} from 'react';
 import {
   NavigationContainer,
   DarkTheme,
   DefaultTheme,
 } from '@react-navigation/native';
 import StackNavigator from './StackNavigator';
-import {SafeAreaView} from 'react-native';
+import {ActivityIndicator, SafeAreaView, View} from 'react-native';
 import {EventRegister} from 'react-native-event-listeners';
 import themeContext from '../Global/Theme/themeContext';
 import theme from '../Global/Theme/theme';
@@ -51,7 +51,14 @@ const Routes = () => {
         }}>
         <themeContext.Provider value={mode === true ? theme.dark : theme.light}>
           <NavigationContainer theme={mode === true ? DarkTheme : DefaultTheme}>
-            <StackNavigator />
+            <Suspense
+              fallback={
+                <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
+                  <ActivityIndicator size="large" />
+                </View>
+              }>
+              <StackNavigator />
+            </Suspense>
           </NavigationContainer>
         </themeContext.Provider>
       </SafeAreaView>

@@ -23,6 +23,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Market from '../../Screens/Market';
 
+const EmptyScreen = () => null;
+
 const OptionLists = [
   {
     route: 'WalletHomeBottomTab',
@@ -43,7 +45,8 @@ const OptionLists = [
     label: 'FX Swap',
     selectedimage: Images?.SwapSelect,
     nonimage: Images?.SwapNon,
-    component: SwapHome,
+    // component: SwapHome,
+    component: EmptyScreen,
   },
   {
     route: 'Market',
@@ -57,7 +60,8 @@ const OptionLists = [
     label: 'Settings',
     selectedimage: Images?.settingSelect,
     nonimage: Images?.settingNon,
-    component: SettingsHome,
+    // component: SettingsHome,
+    component: EmptyScreen,
   },
 ];
 

@@ -30,6 +30,7 @@ import {Fonts} from '../../../assets/Fonts/Fonts';
 import {
   addWallet,
   setTransactionStatus,
+  setWalletIndex,
 } from '../../../Redux/Actions/walletDetailsAction';
 import {
   getBalance,
@@ -272,6 +273,36 @@ const WalletHome = props => {
     return {res: SortBalFiat};
   }
 
+  const selectWalletByIndex = async index => {
+    if (index === selectedWalletIndex) {
+      return;
+    }
+    dispatch(setWalletIndex(index));
+    let filteredDisabledData = [];
+    walletDetails[index]?.forEach(paramData => {
+      if (
+        paramData?.tokenType === 'ERC20' ||
+        paramData?.tokenType === 'BEP20'
+      ) {
+        global.walletAddressForConnectWallet = paramData?.walletaddress;
+        global.privatKeyForConnectWallet = paramData?.privKey;
+      }
+      if (paramData.enabledStatus == true) {
+        filteredDisabledData.push(paramData);
+      }
+    });
+    setLoader(true);
+    try {
+      const {res} = await fetchBalance(filteredDisabledData);
+      global.homeListLoader = false;
+      dispatch(selectedCurrencyList(res));
+    } catch (e) {
+      console.log(e, 'selectWalletByIndex');
+    } finally {
+      setLoader(false);
+    }
+  };
+
   async function updateResultOrder(finalResult, data) {
     const positionMap = new Map();
     data.forEach((obj, index) => {
@@ -483,6 +514,9 @@ const WalletHome = props => {
             selectedWallet={selectedWallet}
             theme={theme}
             loader={loader}
+            walletList={walletDetails}
+            selectedWalletIndex={selectedWalletIndex}
+            onSelectWallet={selectWalletByIndex}
           />
         )}
         <View
