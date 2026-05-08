@@ -1,6 +1,4 @@
 import Web3 from 'web3';
-import JSBI from 'jsbi';
-
 import RouterABI from '../../ABI/RouterABI.json';
 import BEP20ABI from '../../ABI/BEP20.json';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
@@ -91,10 +89,9 @@ export async function getUserBalance(
       };
     } else {
       var Contract = new web3.eth.Contract(BEP20ABI, passedAddress);
-      var Bal = await Contract.methods.balanceOf(wallet).call();
-      Bal = JSBI.BigInt(Bal);
-      Bal = String(Bal);
-      var balVal = parseFloat(Bal) / 10 ** decimals;
+      const rawBal = await Contract.methods.balanceOf(wallet).call();
+      const Bal = String(rawBal);
+      const balVal = parseFloat(Bal) / 10 ** decimals;
       return {
         balance: balVal.toString(),
         balanceOf: Bal,

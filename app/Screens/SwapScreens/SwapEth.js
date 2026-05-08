@@ -29,13 +29,11 @@ import BEP20 from '../../ABI/BEP20.json';
 import {convert} from '../../Global/Helper/convert';
 import {getTokenDetail, getLPDetails} from './SwapActions';
 import AppLoader from '../../Global/Components/AppLoader';
-import {useSelector, useDispatch} from 'react-redux';
+import {useSelector} from 'react-redux';
 import AppButton from '../../Global/Components/AppButton';
 import RBSheet from 'react-native-raw-bottom-sheet';
 import AppInput from '../../Global/Components/AppInput';
 import {useNavigation} from '@react-navigation/native';
-
-import {allowedPairs} from '../../Redux/Actions/allowedPairs';
 
 import {
   listToTokenMapValue,
@@ -108,7 +106,6 @@ const SwapEth = props => {
   const theme = useContext(themeContext);
   const styles = myStyle(theme);
   const navigation = useNavigation();
-  const dispatch = useDispatch();
   const {
     setModalVisible3,
     isModalVisible3,
@@ -120,8 +117,6 @@ const SwapEth = props => {
   const selectedWallet = useSelector(
     state => state.selectedCurrencyListReducer.selectedList,
   );
-  const allowList = useSelector(state => state.allowedPairReducer);
-
   const walletDetailsFromRedux = useSelector(
     state => state.walletDetailReducer.currencyList,
   );
@@ -198,6 +193,7 @@ const SwapEth = props => {
 
   /********************** */
 
+  const selectedWalletAddress = selectedWallet?.[0]?.walletaddress || '';
   useFocusEffect(
     React.useCallback(() => {
       walletDetails();
@@ -206,7 +202,7 @@ const SwapEth = props => {
         inputEl02?.current?.clear();
         // Once the Screen gets blur Remove Event Listener
       };
-    }, [selectedWallet]),
+    }, [selectedWalletAddress]),
   );
 
   /********************** */
@@ -248,8 +244,7 @@ const SwapEth = props => {
           resp ?? undefined,
         );
         // console.log(getPairs, 'getPairsgetPairsgetPairs');
-        setpairs(getPairs);
-        dispatch(allowedPairs(getPairs));
+        setpairs(getPairs || []);
         // dispatch(setPairs({ pairs: getPairs }));
       }
     } catch (err) {}
@@ -576,7 +571,7 @@ const SwapEth = props => {
     setinsufficientliqerror(false);
     // console.log(value, 'valuevaluevaluevaluevaluevalue');
 
-    var pairs = allowList.pairs;
+    var pairList = pairs;
     //console.log("pairspairspairs", pairs);
     setswapcurrent(id);
     var str = value.toString();
@@ -639,14 +634,14 @@ const SwapEth = props => {
           isExactIn ? parsedAmount : undefined,
           outputCurrency ?? undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       } else {
         trade = await swapTradeExactOut(
           inputCurrency ?? undefined,
           !isExactIn ? parsedAmount : undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       }
 
@@ -829,7 +824,7 @@ const SwapEth = props => {
   async function calculateGas(id, value, fromData, toData, slippage) {
     setswaploading(true);
 
-    var pairs = allowList.pairs;
+    var pairList = pairs;
 
     var str = value.toString();
     var res = str.charAt(str.length - 1);
@@ -866,14 +861,14 @@ const SwapEth = props => {
           isExactIn ? parsedAmount : undefined,
           outputCurrency ?? undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       } else {
         trade = await swapTradeExactOut(
           inputCurrency ?? undefined,
           !isExactIn ? parsedAmount : undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       }
 
@@ -1503,10 +1498,12 @@ const SwapEth = props => {
           {/* Swap Container */}
           <View
             style={{
-              borderRadius: 15,
-              backgroundColor: theme.SwapCardColor,
-              marginHorizontal: 15,
-              padding: 15,
+              borderRadius: 18,
+              backgroundColor: '#F7F8FB',
+              borderWidth: 1,
+              borderColor: '#E6E9EF',
+              marginHorizontal: 12,
+              padding: 12,
             }}>
             {/* Top view */}
             <View style={{}}>
@@ -1516,6 +1513,7 @@ const SwapEth = props => {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  marginBottom: 10,
                 }}>
                 <Text
                   style={{
@@ -1591,12 +1589,12 @@ const SwapEth = props => {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  borderRadius: 15,
-                  paddingHorizontal: 8,
-                  paddingVertical: 10,
-                  backgroundColor: theme?.background, //theme?.background,
-                  // borderColor: theme?.primaryLight,
-                  // borderWidth: ,
+                  borderRadius: 14,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  backgroundColor: '#F3F5F9',
+                  borderWidth: 1,
+                  borderColor: '#E6E9EF',
                 }}>
                 <TouchableOpacity
                   onPress={() => {
@@ -1612,7 +1610,7 @@ const SwapEth = props => {
                     padding: 5,
                     height: 50,
                     width: '50%',
-                    backgroundColor: theme.SwapCardColor, //  '#6f6ece', //
+                    backgroundColor: '#E9ECF4',
                   }}>
                   <View
                     style={{
@@ -1739,6 +1737,7 @@ const SwapEth = props => {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  marginBottom: 10,
                 }}>
                 <Text
                   style={{
@@ -1796,12 +1795,12 @@ const SwapEth = props => {
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  borderRadius: 15,
-                  paddingHorizontal: 8,
-                  paddingVertical: 10,
-                  backgroundColor: theme?.background,
-                  // borderColor: theme?.primaryLight,
-                  // borderWidth: 0.5,
+                  borderRadius: 14,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  backgroundColor: '#F3F5F9',
+                  borderWidth: 1,
+                  borderColor: '#E6E9EF',
                 }}>
                 <TouchableOpacity
                   onPress={() => {
@@ -1817,7 +1816,7 @@ const SwapEth = props => {
                     padding: 5,
                     height: 50,
                     width: '50%',
-                    backgroundColor: theme.SwapCardColor, // '#6f6ece', //
+                    backgroundColor: '#E9ECF4',
                   }}>
                   <View
                     style={{
@@ -1930,11 +1929,11 @@ const SwapEth = props => {
                 paddingHorizontal: 10,
                 paddingVertical: 3,
                 marginHorizontal: 5,
-                backgroundColor: theme.primary,
+                backgroundColor: '#E8EEF8',
               }}>
               <Text
                 style={{
-                  color: Colors.WHITE,
+                  color: '#1D4ED8',
                   fontFamily: Fonts.semiBold,
                   fontSize: 12,
                 }}>
@@ -1957,11 +1956,11 @@ const SwapEth = props => {
                 paddingHorizontal: 10,
                 paddingVertical: 3,
                 marginHorizontal: 5,
-                backgroundColor: theme.primary,
+                backgroundColor: '#E8EEF8',
               }}>
               <Text
                 style={{
-                  color: Colors.WHITE,
+                  color: '#1D4ED8',
                   fontFamily: Fonts.semiBold,
                   fontSize: 12,
                 }}>
@@ -1986,11 +1985,11 @@ const SwapEth = props => {
                 paddingHorizontal: 10,
                 paddingVertical: 3,
                 marginHorizontal: 5,
-                backgroundColor: theme.primary,
+                backgroundColor: '#E8EEF8',
               }}>
               <Text
                 style={{
-                  color: Colors.WHITE,
+                  color: '#1D4ED8',
                   fontFamily: Fonts.semiBold,
                   fontSize: 12,
                 }}>
@@ -2010,11 +2009,11 @@ const SwapEth = props => {
                 paddingHorizontal: 10,
                 paddingVertical: 3,
                 marginHorizontal: 5,
-                backgroundColor: theme.primary,
+                backgroundColor: '#E8EEF8',
               }}>
               <Text
                 style={{
-                  color: Colors.WHITE,
+                  color: '#1D4ED8',
                   fontFamily: Fonts.semiBold,
                   fontSize: 12,
                 }}>
@@ -2022,6 +2021,35 @@ const SwapEth = props => {
               </Text>
             </TouchableOpacity>
           </View>
+
+
+
+          <View style={styles.exchangeHeader}>
+<View style={{flexDirection: 'row', alignItems: 'center'}}>
+  <LinearGradient
+    start={{x: 0, y: 0}}
+    end={{x: 1, y: 1}}
+    colors={['#4F46E5', '#22D3EE']}
+    style={styles.exchangeIconWrap}>
+    <Icon
+      type={AppIcons.Feather}
+      name={'activity'}
+      size={16}
+      color={Colors.WHITE}
+    />
+  </LinearGradient>
+  <Text style={styles.exchangeTitle}>Exchange Rate</Text>
+</View>
+<Text style={styles.exchangeValue}>
+  1 {fromValue?.symbol || 'ETH'} ={' '}
+  {swapdata?.priceper && parseFloat(swapdata?.priceper) > 0
+    ? parseFloat(swapdata?.priceper).toFixed(4)
+    : '0.0000'}{' '}
+  {toValue?.symbol || 'USDT'}
+</Text>
+</View>
+
+
           {/* Details */}
           <View style={styles.card2}>
             <View
@@ -2331,17 +2359,28 @@ const SwapEth = props => {
               showswap == true &&
               swapdata.priceimpact <= 15 ? (
               <>
-                <TouchableOpacity onPress={() => showSwapModal()}>
-                  <Image
-                    source={Images?.SwapBTN}
+                <TouchableOpacity
+                  onPress={() => showSwapModal()}
+                  style={{marginHorizontal: 20, marginTop: 16}}>
+                  <LinearGradient
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    colors={['#0B41B0', '#1E77D8', '#63C5EA']}
                     style={{
-                      height: 45,
-                      width: '25%',
-                      resizeMode: 'contain',
-                      alignSelf: 'center',
-                      marginVertical: 20,
-                    }}
-                  />
+                      height: 52,
+                      borderRadius: 12,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: Colors.WHITE,
+                        fontFamily: Fonts.semiBold,
+                        fontSize: 18,
+                      }}>
+                      Swap
+                    </Text>
+                  </LinearGradient>
                 </TouchableOpacity>
               </>
             ) : (
@@ -3134,31 +3173,30 @@ const myStyle = theme =>
       marginTop: '2%',
     },
     card2: {
-      borderRadius: 10,
-      backgroundColor: theme.background,
-      marginTop: 20,
-      marginHorizontal: 20,
-      paddingHorizontal: 10,
-      paddingVertical: 10,
-      elevation: 5,
-      shadowColor: Colors.GREY,
-      shadowOffset: {width: 0, height: 2},
+      borderRadius: 14,
+      backgroundColor: '#F7F8FB',
+      // marginTop: 16,
+      marginHorizontal: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      borderWidth: 1,
+      borderColor: '#E6E9EF',
     },
     txt1: {
       color: theme.text,
       fontFamily: Fonts.Bold,
     },
     txt2: {
-      fontSize: 12,
-      color: theme.greenText,
+      fontSize: 13,
+      color: '#667085',
       marginStart: 5,
       fontFamily: Fonts.Regular,
     },
     txt3: {
       fontSize: 14,
-      color: theme.text,
+      color: '#101828',
       marginStart: 5,
-      fontFamily: Fonts.Bold,
+      fontFamily: Fonts.semiBold,
     },
     max: {
       fontSize: 12,
@@ -3189,12 +3227,14 @@ const myStyle = theme =>
       paddingVertical: 10,
     },
     warncard: {
-      backgroundColor: theme.background,
+      backgroundColor: '#FFF4F4',
       paddingVertical: 20,
       paddingHorizontal: 10,
       marginTop: '5%',
-      marginHorizontal: 30,
-      borderRadius: 10,
+      marginHorizontal: 20,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#FECACA',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -3238,5 +3278,35 @@ const myStyle = theme =>
       borderRadius: 8,
       marginTop: '7%',
     },
+
+    
+exchangeHeader: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  // marginBottom: 10,
+  paddingHorizontal: 16,
+  paddingVertical:20,
+
+},
+exchangeIconWrap: {
+  width: 32,
+  height: 32,
+  borderRadius: 10,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+exchangeTitle: {
+  marginLeft: 10,
+  fontFamily: Fonts.semiBold,
+  color: '#101828',
+  fontSize: 16,
+},
+exchangeValue: {
+  fontFamily: Fonts.semiBold,
+  color: '#101828',
+  fontSize: 15,
+},
+
   });
 export default SwapEth;

@@ -45,6 +45,9 @@ const WalletSend = React.lazy(() =>
 const ConfirmTransfer = React.lazy(() =>
   import('./Pages/WalletTransactions/ConfirmTransfer'),
 );
+const TransactionStatus = React.lazy(() =>
+  import('./Pages/WalletTransactions/TransactionStatus'),
+);
 
 const ShowWalletDetails = React.lazy(() =>
   import('./Pages/WalletDetails/ShowWalletDetails'),
@@ -105,6 +108,7 @@ export {
   WalletSend,
   WalletAddressList,
   ConfirmTransfer,
+  TransactionStatus,
   ShowWalletDetails,
   ShowWalletPrivateKey,
   ShowWalletPhrase,

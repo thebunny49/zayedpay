@@ -1,0 +1,246 @@
+import React, {useContext} from 'react';
+import {SafeAreaView, Text, TouchableOpacity, View, Share} from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
+import themeContext from '../../../../Global/Theme/themeContext';
+import {Colors} from '../../../../Global/Theme/Colors';
+import {Fonts} from '../../../../assets/Fonts/Fonts';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
+import AppButton from '../../../../Global/Components/AppButton';
+import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
+import Toast from 'react-native-simple-toast';
+import isEmpty from '../../../../Global/Helper/isEmpty';
+import {useNavigation, useRoute} from '@react-navigation/native';
+import {Linking} from 'react-native';
+
+const shortAddress = value => {
+  if (isEmpty(value)) {
+    return '--';
+  }
+  const text = `${value}`;
+  if (text.length <= 14) {
+    return text;
+  }
+  return `${text.slice(0, 6)}...${text.slice(-6)}`;
+};
+
+const TransactionStatus = () => {
+  const theme = useContext(themeContext);
+  const navigation = useNavigation();
+  const route = useRoute();
+
+  const {
+    hash = '',
+    explorerURL = '',
+    amount = '',
+    currencySymbol = '',
+    tokenType = '',
+    toAddress = '',
+    network = '',
+    feeAmount = '',
+  } = route?.params || {};
+
+  const txUrl = !isEmpty(explorerURL) && !isEmpty(hash) ? `${explorerURL}${hash}` : '';
+
+  const onCopyHash = () => {
+    if (isEmpty(hash)) {
+      return;
+    }
+    Clipboard.setString(hash);
+    Toast.show('Transaction hash copied');
+  };
+
+  const onOpenExplorer = async () => {
+    if (isEmpty(txUrl)) {
+      Toast.show('Explorer URL not available');
+      return;
+    }
+    const canOpen = await Linking.canOpenURL(txUrl);
+    if (canOpen) {
+      Linking.openURL(txUrl);
+    }
+  };
+
+  const onShare = async () => {
+    const message = !isEmpty(txUrl)
+      ? `Transaction sent successfully.\n${txUrl}`
+      : `Transaction sent successfully.\nHash: ${hash}`;
+    await Share.share({message});
+  };
+
+  return (
+    <>
+      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
+      <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
+        <AppMainHeader name={'Transaction Status'} leftImage={'backMain'} />
+
+        <View style={{flex: 1, paddingHorizontal: 12, paddingTop: 12}}>
+          <View
+            style={{
+              backgroundColor: Colors.WHITE,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingVertical: 18,
+              alignItems: 'center',
+            }}>
+            <View
+              style={{
+                width: 66,
+                height: 66,
+                borderRadius: 33,
+                backgroundColor: '#EAFBF0',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}>
+              <Icon
+                type={AppIcons.AntDesign}
+                name={'checkcircle'}
+                size={42}
+                color={Colors.GREEN}
+              />
+            </View>
+            <Text
+              style={{
+                marginTop: 12,
+                fontFamily: Fonts.Bold,
+                fontSize: 28 / 2,
+                color: '#11B95A',
+              }}>
+              Transaction Sent!
+            </Text>
+            <Text
+              style={{
+                marginTop: 6,
+                fontFamily: Fonts.Medium,
+                fontSize: 12,
+                color: Colors.GREY,
+                textAlign: 'center',
+                width: '80%',
+              }}>
+              Your transaction has been successfully submitted to the network
+            </Text>
+          </View>
+
+          <View
+            style={{
+              marginTop: 10,
+              backgroundColor: Colors.WHITE,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              padding: 12,
+            }}>
+            <Text style={{fontFamily: Fonts.Bold, fontSize: 27 / 2, color: theme.text}}>
+              {amount} {currencySymbol}
+            </Text>
+            <Text style={{marginTop: 2, fontFamily: Fonts.Medium, fontSize: 12, color: Colors.GREY}}>
+              {network || tokenType}
+            </Text>
+          </View>
+
+          <View
+            style={{
+              marginTop: 10,
+              backgroundColor: Colors.WHITE,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+            }}>
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>To</Text>
+              <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
+                {shortAddress(toAddress)}
+              </Text>
+            </View>
+            <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>Network</Text>
+              <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
+                {network || tokenType}
+              </Text>
+            </View>
+            <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>Network Fee</Text>
+              <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
+                {!isEmpty(feeAmount) ? feeAmount : '--'}
+              </Text>
+            </View>
+            <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>
+                Transaction Hash
+              </Text>
+              <TouchableOpacity onPress={onCopyHash} style={{flexDirection: 'row', alignItems: 'center'}}>
+                <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: Colors.PRIMARY}}>
+                  {shortAddress(hash)}
+                </Text>
+                <Icon
+                  type={AppIcons.MaterialIcons}
+                  name={'content-copy'}
+                  size={14}
+                  color={Colors.PRIMARY}
+                  style={{marginLeft: 4}}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={{flexDirection: 'row', marginTop: 10}}>
+            <TouchableOpacity
+              onPress={onOpenExplorer}
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+                backgroundColor: Colors.WHITE,
+                height: 56,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: 6,
+              }}>
+              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>View on Explorer</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onShare}
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#E5E7EB',
+                backgroundColor: Colors.WHITE,
+                height: 56,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginLeft: 6,
+              }}>
+              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>Share</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{marginTop: 'auto', marginBottom: 8}}>
+            <AppButton
+              borderRadius={10}
+              height={45}
+              alignSelf={'center'}
+              width={'100%'}
+              fontSize={14}
+              fontColor={Colors.WHITE}
+              backgroundColor={theme.primary}
+              fontFamily={Fonts.Bold}
+              value={'Done'}
+              onPress={() => {
+                navigation.navigate('WalletHome');
+              }}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    </>
+  );
+};
+
+export default TransactionStatus;

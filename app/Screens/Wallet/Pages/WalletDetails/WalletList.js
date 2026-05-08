@@ -142,6 +142,69 @@ const WalletList = props => {
     }
   };
 
+  const shortWalletName = (name = '') =>
+    name?.length > 20 ? `${name.slice(0, 20)}...` : name;
+  const shortAddress = (addr = '') =>
+    addr?.length > 20 ? `${addr.slice(0, 10)}...${addr.slice(-10)}` : addr;
+
+  const renderWalletCard = ({item, index}) => {
+    const walletMeta = item?.[0] || {};
+    const isMultiCoin = walletMeta.walletType != 'SingleCoin';
+    const isSelected = selectedIndex == index;
+    return (
+      <TouchableOpacity
+        onPress={() => nav(index)}
+        activeOpacity={0.9}
+        style={[
+          style.walletCard,
+          {
+            backgroundColor: theme.cardBackground,
+            borderColor: isSelected ? Colors.PRIMARY : Colors.LIGHTGREY,
+          },
+        ]}>
+        <View style={style.leftWrap}>
+          <Icon
+            type={AppIcons.MaterialIcons}
+            name={isSelected ? 'radio-button-checked' : 'radio-button-off'}
+            size={22}
+            color={isSelected ? Colors.PRIMARY : Colors.GREY}
+          />
+          <Image
+            source={isMultiCoin ? Images.currentLogo : Images.singleCoin}
+            style={style.walletIcon}
+          />
+          <View style={style.walletTextWrap}>
+            <Text style={[style.walletName, {color: theme.text}]}>
+              {shortWalletName(walletMeta.walletName)}
+            </Text>
+            <Text style={style.walletSubText}>
+              {isMultiCoin
+                ? 'MultiCoin Wallet'
+                : shortAddress(walletMeta.walletaddress)}
+            </Text>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => {
+            setSelectedWalletDetails({
+              selectedIndexForEditName: index,
+              item: walletMeta,
+            });
+            props.navigation.navigate('ShowWalletDetails');
+          }}
+          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+          <Icon
+            type={AppIcons.Entypo}
+            name={'dots-three-vertical'}
+            size={18}
+            color={theme.text}
+          />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <>
       <SafeAreaView
@@ -156,206 +219,8 @@ const WalletList = props => {
         <FlatList
           showsVerticalScrollIndicator={false}
           data={walletDetails}
-          renderItem={({item, index}) => (
-            <View>
-              {item[0].walletType != 'SingleCoin' ? (
-                <TouchableOpacity
-                  onPress={() => {
-                    nav(index);
-                  }}>
-                  <View
-                    style={{
-                      marginHorizontal: 5,
-                      justifyContent: 'space-between',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      backgroundColor: theme.PrimaryCardColor,
-                      paddingHorizontal: 5,
-                      paddingVertical: 5,
-                      borderRadius: 10,
-                      elevation: 1,
-                      marginTop: 20,
-                    }}>
-                    <View
-                      style={{
-                        alignItems: 'center',
-                        flexDirection: 'row',
-                        marginHorizontal: 5,
-                      }}>
-                      {selectedIndex == index ? (
-                        <Icon
-                          type={AppIcons.MaterialIcons}
-                          name={'radio-button-checked'}
-                          size={25}
-                          color={theme.text}
-                          onPress={() => {
-                            nav(index);
-                          }}
-                        />
-                      ) : (
-                        <Icon
-                          type={AppIcons.MaterialIcons}
-                          name={'radio-button-off'}
-                          size={25}
-                          color={Colors.GREY}
-                          onPress={() => {
-                            nav(index);
-                          }}
-                        />
-                      )}
-                      <Image
-                        source={Images.currentLogo}
-                        style={{
-                          width: 35,
-                          height: 35,
-                          borderRadius: 20,
-                          marginHorizontal: 5,
-                        }}
-                      />
-
-                      <View
-                        style={{flexDirection: 'column', marginHorizontal: 5}}>
-                        <Text
-                          style={{
-                            fontFamily: Fonts.semiBold,
-                            color: theme.text,
-                            fontSize: 14,
-                          }}>
-                          {item[0].walletName.slice(0, 20) +
-                            item[0].walletName.slice(21, 30)}
-                        </Text>
-                        <Text
-                          style={{
-                            color: Colors.GREY,
-                            fontFamily: Fonts.semiBold,
-                            fontSize: 12,
-                          }}>
-                          MultiCoin Wallet
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={{left: -10}}>
-                      <Icon
-                        type={AppIcons.Entypo}
-                        name={'dots-three-vertical'}
-                        size={25}
-                        color={theme.text}
-                        style={{
-                          alignSelf: 'center',
-                        }}
-                        onPress={() => {
-                          setSelectedWalletDetails({
-                            selectedIndexForEditName: index,
-                            item: item[0],
-                          });
-
-                          props.navigation.navigate('ShowWalletDetails');
-                        }}
-                      />
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  onPress={() => {
-                    nav(index);
-                  }}>
-                  <View
-                    style={{
-                      marginHorizontal: 5,
-                      justifyContent: 'space-between',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      backgroundColor: theme.cardBackground,
-                      paddingHorizontal: 5,
-                      paddingVertical: 5,
-                      borderRadius: 10,
-                      elevation: 1,
-                      marginTop: 20,
-                    }}>
-                    <View
-                      style={{
-                        alignItems: 'center',
-                        flexDirection: 'row',
-                        marginHorizontal: 5,
-                      }}>
-                      {selectedIndex == index ? (
-                        <Icon
-                          type={AppIcons.MaterialIcons}
-                          name={'radio-button-checked'}
-                          size={25}
-                          color={theme.text}
-                          onPress={() => {
-                            nav(index);
-                          }}
-                        />
-                      ) : (
-                        <Icon
-                          type={AppIcons.MaterialIcons}
-                          name={'radio-button-off'}
-                          size={25}
-                          color={Colors.GREY}
-                          onPress={() => {
-                            nav(index);
-                          }}
-                        />
-                      )}
-                      <View>
-                        <Image
-                          source={Images.singleCoin}
-                          style={{width: 35, height: 35, marginHorizontal: 5}}
-                        />
-                      </View>
-                      <View style={{marginHorizontal: 5}}>
-                        <Text
-                          style={{
-                            fontFamily: Fonts.semiBold,
-                            color: theme.text,
-                            fontSize: 14,
-                          }}>
-                          {item[0].walletName.slice(0, 19) +
-                            item[0].walletName.slice(20, 21)}
-                        </Text>
-
-                        <Text
-                          style={{
-                            color: Colors.GREY,
-                            fontFamily: Fonts.semiBold,
-                            fontSize: 12,
-                          }}>
-                          {item[0].walletaddress.slice(0, 10) +
-                            '...' +
-                            item[0].walletaddress.substr(
-                              item[0].walletaddress.length - 15,
-                            )}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={{left: -10}}>
-                      <Icon
-                        type={AppIcons.Entypo}
-                        name={'dots-three-vertical'}
-                        size={25}
-                        color={theme.text}
-                        style={{
-                          alignSelf: 'center',
-                        }}
-                        onPress={() => {
-                          setSelectedWalletDetails({
-                            selectedIndexForEditName: index,
-                            item: item[0],
-                          });
-                          props.navigation.navigate('ShowWalletDetails');
-                        }}
-                      />
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+          contentContainerStyle={style.listContent}
+          renderItem={renderWalletCard}
         />
       </SafeAreaView>
     </>
@@ -368,6 +233,46 @@ const styles = theme =>
     container: {
       flex: 1,
       backgroundColor: theme.background,
+    },
+    listContent: {
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 20,
+    },
+    walletCard: {
+      marginTop: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    leftWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+    },
+    walletIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      marginLeft: 8,
+      marginRight: 10,
+    },
+    walletTextWrap: {
+      flex: 1,
+    },
+    walletName: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 14,
+    },
+    walletSubText: {
+      marginTop: 2,
+      color: Colors.GREY,
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
     },
     seperatorLine: {
       height: 1,

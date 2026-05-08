@@ -6,7 +6,6 @@ import {
   View,
   StyleSheet,
   BackHandler,
-  ImageBackground,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {Surface} from 'react-native-paper';
@@ -14,7 +13,6 @@ import {Fonts} from '../../assets/Fonts/Fonts';
 import themeContext from '../Theme/themeContext';
 import {setHeaderImage} from '../../assets/Images/HeaderImages';
 import isEmpty from '../Helper/isEmpty';
-import {Images} from '../../assets/Images/Images';
 import {Colors} from '../Theme/Colors';
 
 const AppMainHeader = props => {
@@ -90,32 +88,44 @@ const AppMainHeader = props => {
 
   return (
     <Surface style={appBarStyle.headerStyle}>
-      <ImageBackground
-        source={Images.MainHeader}
-        style={appBarStyle.ImageBackground}>
-        <View style={appBarStyle.leftImgView}>
-          <Pressable
-            onPress={() => navToPages(props.leftImage)}
-            style={{}}
-            disabled={delay}>
-            {displayImages(props.leftImage)}
-          </Pressable>
-          <Text style={appBarStyle.largeFont}>{props.name}</Text>
-          <View style={appBarStyle.rightImgView}>
+      <View style={appBarStyle.container}>
+        <View style={appBarStyle.leftSlot}>
+          {!isEmpty(props.leftImage) && (
+            <Pressable
+              onPress={() => navToPages(props.leftImage)}
+              disabled={delay}
+              hitSlop={8}
+              style={appBarStyle.iconPress}>
+              {displayImages(props.leftImage)}
+            </Pressable>
+          )}
+        </View>
+
+        <Text style={appBarStyle.largeFont} numberOfLines={1}>
+          {props.name}
+        </Text>
+
+        <View style={appBarStyle.rightSlot}>
+          {!isEmpty(props.rightImage2) && (
             <Pressable
               onPress={() => navToPages(props.rightImage2)}
-              style={{right: 20}}
-              disabled={delay}>
+              disabled={delay}
+              hitSlop={8}
+              style={appBarStyle.iconPress}>
               {displayImages(props.rightImage2)}
             </Pressable>
+          )}
+          {!isEmpty(props.rightImage) && (
             <Pressable
               onPress={() => navToPages(props.rightImage)}
-              disabled={delay}>
+              disabled={delay}
+              hitSlop={8}
+              style={appBarStyle.iconPress}>
               {displayImages(props.rightImage)}
             </Pressable>
-          </View>
+          )}
         </View>
-      </ImageBackground>
+      </View>
     </Surface>
   );
 };
@@ -126,34 +136,46 @@ const styles = theme =>
   StyleSheet.create({
     headerStyle: {
       justifyContent: 'center',
-      marginHorizontal: 15,
-      marginTop: 20,
-      borderRadius: 10,
+      marginHorizontal: 10,
+      marginTop: 12,
+      borderRadius: 14,
+      backgroundColor: '#F8FAFC',
+      borderWidth: 1,
+      borderColor: '#E5E7EB',
+      elevation: 0,
     },
-    ImageBackground: {
-      height: 50,
-      borderRadius: 10,
-      overflow: 'hidden',
-      resizeMode: 'contain',
-      justifyContent: 'center',
+    container: {
+      minHeight: 52,
+      borderRadius: 14,
+      paddingHorizontal: 6,
+      flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'center',
+      justifyContent: 'space-between',
     },
     largeFont: {
-      color: Colors.WHITE,
-      fontFamily: Fonts.Bold,
+      color: '#0B63D0',
+      fontFamily: Fonts.semiBold,
       fontSize: 16,
       flex: 1,
       textAlign: 'center',
     },
-    leftImgView: {
+    leftSlot: {
+      width: 72,
+      height: 44,
+      justifyContent: 'center',
+      alignItems: 'flex-start',
+    },
+    rightSlot: {
+      width: 72,
+      height: 44,
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginHorizontal: 5,
+      justifyContent: 'flex-end',
       alignItems: 'center',
     },
-    rightImgView: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
+    iconPress: {
+      minWidth: 28,
+      minHeight: 28,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   });

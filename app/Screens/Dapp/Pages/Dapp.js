@@ -291,13 +291,7 @@ const Dapp = props => {
           style={{flex: 1}}
           scrollEnabled={true}
           showsVerticalScrollIndicator={false}>
-          <View style={style.customTopBar}>
-            <TouchableOpacity onPress={() => props.navigation.goBack()}>
-              <Icon type={AppIcons.Feather} name={'chevron-left'} size={20} color={'#111827'} />
-            </TouchableOpacity>
-            <Text style={style.screenTitle}>Dapps</Text>
-            <Icon type={AppIcons.Feather} name={'more-vertical'} size={18} color={'#111827'} />
-          </View>
+      <AppMainHeader name={'Dapps'} leftImage={'backMain'} />
 
           <View style={{marginHorizontal: 12, marginTop: 10}}>
             <Searchbar
@@ -410,7 +404,7 @@ const styles = theme =>
       marginTop: 8,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'center',
     },
     screenTitle: {
       fontFamily: Fonts.Bold,

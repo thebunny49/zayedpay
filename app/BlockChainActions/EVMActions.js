@@ -7,6 +7,7 @@ import {BigNumber} from '@ethersproject/bignumber';
 import {getBalance} from './getBalance';
 import {getTransactionTrxType} from './TronActions';
 import {convert} from '../Global/Helper/convert';
+import {getCustomNetworks} from './NetworkStore';
 
 export const EVMTYPES = ['ERC20', 'BEP20'];
 
@@ -32,7 +33,7 @@ export async function validateEvmAddress(address) {
 }
 
 export async function getEvmRpcURls(params) {
-  const {tokenType, evmType} = params;
+  const {tokenType, evmType, currencyName} = params;
   console.log(tokenType, 'tokenType++++++++++getEvmRpcURls');
   let rpcUrl;
   let curApiUrl;
@@ -51,6 +52,28 @@ export async function getEvmRpcURls(params) {
     curApiUrl = WalletConstants.BSCSCAN_API;
     tokenApiUrl = WalletConstants.BSCSCAN_API_TOKEN;
     explorerURL = WalletConstants.BSC_EXPLORER;
+  }
+  try {
+    const customNetworks = await getCustomNetworks();
+    const customConfig = customNetworks?.find(
+      item =>
+        (!isEmpty(evmType) && item?.evmType === evmType) ||
+        (!isEmpty(currencyName) && item?.currencyName === currencyName),
+    );
+    if (customConfig?.rpcUrl) {
+      rpcUrl = customConfig?.rpcUrl;
+    }
+    if (customConfig?.curApiUrl) {
+      curApiUrl = customConfig?.curApiUrl;
+    }
+    if (customConfig?.tokenApiUrl) {
+      tokenApiUrl = customConfig?.tokenApiUrl;
+    }
+    if (customConfig?.explorerURL) {
+      explorerURL = customConfig?.explorerURL;
+    }
+  } catch (e) {
+    console.log('e getEvmRpcURls custom config', e);
   }
   return {
     rpcUrl: rpcUrl,
@@ -428,11 +451,11 @@ export async function ethTokenTransfer(params, currencyDetails) {
 function getTxsApiKeys(isEvmType) {
   switch (isEvmType) {
     case 'ETH':
-      return WalletConstants.etherscankey;
+      return WalletConstants.etherscankey || '';
     case 'BNB':
-      return WalletConstants.bscscankey;
+      return WalletConstants.bscscankey || '';
     default:
-      return WalletConstants.bscscankey;
+      return '';
   }
 }
 export async function getWalletTransactions(params) {
@@ -444,24 +467,32 @@ export async function getWalletTransactions(params) {
     try {
       const {curApiUrl, tokenApiUrl} = await getEvmRpcURls(params);
       let url;
+      const apiKey = getTxsApiKeys(evmType);
+      const apiKeyQuery = !isEmpty(apiKey) ? `&apikey=${apiKey}` : '';
       if (evmType == 'ETH' || evmType == 'BNB') {
         if (isEmpty(contractAddress)) {
-          url = curApiUrl + `${address}&apikey=${getTxsApiKeys(evmType)}`;
+          url = curApiUrl + `${address}${apiKeyQuery}`;
         } else {
-          url =
-            tokenApiUrl +
-            `${contractAddress}&address=${address}&apikey=${getTxsApiKeys(
-              evmType,
-            )}`;
+          url = tokenApiUrl + `${contractAddress}&address=${address}${apiKeyQuery}`;
         }
       } else {
         url = isEmpty(contractAddress)
           ? curApiUrl + `${address}`
           : tokenApiUrl + `${contractAddress}&address=${address}`;
       }
-      const res = await axios.get(url);
-
+      let res = await axios.get(url);
       let data = res?.data?.result;
+      if (!Array.isArray(data) && !isEmpty(apiKeyQuery)) {
+        // Some testnet explorer endpoints fail on invalid/missing API keys.
+        const fallbackUrl = isEmpty(contractAddress)
+          ? curApiUrl + `${address}`
+          : tokenApiUrl + `${contractAddress}&address=${address}`;
+        res = await axios.get(fallbackUrl);
+        data = res?.data?.result;
+      }
+      if (!Array.isArray(data)) {
+        data = [];
+      }
 
       const {result, status} = await getTransactionType(
         data,
@@ -575,14 +606,81 @@ export const getTransactionType = async (
 };
 
 export const getEvmTokenInfoByContract = async params => {
-  const {contractAddress, tokenType} = params;
+  const {contractAddress} = params;
   const {rpcUrl} = await getEvmRpcURls(params);
   try {
     const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const byteCode = await provider.getCode(contractAddress);
+    if (isEmpty(byteCode) || byteCode === '0x') {
+      return {
+        status: false,
+        msg: 'Invalid Contract Address. Check your network type.',
+      };
+    }
+
     const contract = new ethers.Contract(contractAddress, BEP20, provider);
-    const name = await contract.name();
-    const symbol = await contract.symbol();
-    const decimals = await contract.decimals();
+    const readWithFallback = async (readers, defaultValue = '') => {
+      for (const reader of readers) {
+        try {
+          const value = await reader();
+          if (!isEmpty(value) || value === 0) {
+            return value;
+          }
+        } catch (err) {}
+      }
+      return defaultValue;
+    };
+
+    const decodeBytes32 = value => {
+      try {
+        return ethers.decodeBytes32String(value);
+      } catch (e) {
+        return value;
+      }
+    };
+
+    const name = await readWithFallback(
+      [
+        async () => await contract.name(),
+        async () => await contract._name(),
+        async () => {
+          const altContract = new ethers.Contract(
+            contractAddress,
+            ['function name() view returns (bytes32)'],
+            provider,
+          );
+          return decodeBytes32(await altContract.name());
+        },
+      ],
+      '',
+    );
+    const symbol = await readWithFallback(
+      [
+        async () => await contract.symbol(),
+        async () => await contract._symbol(),
+        async () => {
+          const altContract = new ethers.Contract(
+            contractAddress,
+            ['function symbol() view returns (bytes32)'],
+            provider,
+          );
+          return decodeBytes32(await altContract.symbol());
+        },
+      ],
+      '',
+    );
+    const decimals = await readWithFallback(
+      [async () => await contract.decimals(), async () => await contract._decimals()],
+      '',
+    );
+
+    if (isEmpty(name) || isEmpty(symbol) || isEmpty(decimals)) {
+      return {
+        status: false,
+        msg: 'Unable to read token metadata from this contract on selected network.',
+      };
+    }
+
     return {
       tokenName: name,
       decimal: parseInt(decimals),

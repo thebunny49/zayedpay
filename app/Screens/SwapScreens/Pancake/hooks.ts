@@ -4,7 +4,6 @@ import {
   Currency,
   CurrencyAmount,
   ETHER,
-  JSBI,
   Token,
   TokenAmount,
   Trade,
@@ -14,6 +13,7 @@ import {
   currencyEquals,
   Fraction,
 } from '@pancakeswap/sdk';
+import JSBI from 'jsbi';
 import {bignumber, multiply} from 'mathjs';
 import {parseUnits} from '@ethersproject/units';
 import flatMap from 'lodash/flatMap';

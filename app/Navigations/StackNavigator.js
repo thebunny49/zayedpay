@@ -27,6 +27,7 @@ import {
   WalletSend,
   AddCustomToken,
   ConfirmTransfer,
+  TransactionStatus,
   WalletAddressList,
   WalletConnect,
   ConnectedSessions,
@@ -63,6 +64,8 @@ import {
 import AppScanner from '../Global/Components/AppScanner';
 import Onboarding2 from '../Screens/Startup/Pages/Onborading2';
 import SwapHome from '../Screens/SwapScreens/SwapHome';
+import Staking from '../Screens/Staking/Staking';
+import StakingOverview from '../Screens/Staking/StakingOverview';
 
 const RootStack = createStackNavigator();
 const getWeb3BrowserScreen = () => {
@@ -73,6 +76,7 @@ const getWeb3BrowserScreen = () => {
 const StackNavigator = props => {
   return (
     <RootStack.Navigator
+      detachInactiveScreens={true}
       screenOptions={ScreenTransactions}
       initialRouteName={'Splash'}>
       {/* initial screens */}
@@ -140,6 +144,10 @@ const StackNavigator = props => {
       <RootStack.Screen name={'TokenList'} component={TokenList} />
       <RootStack.Screen name={'WalletSend'} component={WalletSend} />
       <RootStack.Screen name={'ConfirmTransfer'} component={ConfirmTransfer} />
+      <RootStack.Screen
+        name={'TransactionStatus'}
+        component={TransactionStatus}
+      />
       <RootStack.Screen name={'AddCustomToken'} component={AddCustomToken} />
       <RootStack.Screen name={'WalletConnect'} component={WalletConnect} />
       <RootStack.Screen
@@ -192,6 +200,8 @@ const StackNavigator = props => {
       {/* bottom tab */}
       <RootStack.Screen name={'WalletHome'} component={BottomTab} />
       <RootStack.Screen name={'SwapHome'} component={SwapHome} />
+      <RootStack.Screen name={'Staking'} component={Staking} />
+      <RootStack.Screen name={'StakingOverview'} component={StakingOverview} />
     </RootStack.Navigator>
   );
 };

@@ -18,7 +18,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Images} from '../../../../assets/Images/Images';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {importWalletList} from '../../../../BlockChainActions/WalletDatas';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
@@ -73,94 +73,59 @@ const ImportWallet = props => {
   const screenBg = theme.background;
 
   return (
-    <SafeAreaView style={[s.screen, {backgroundColor: screenBg}]}>
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={screenBg}
-      />
-      <AppHeader
-        name={'Import Wallet'}
-        leftImage={
-          prevRoute?.name == 'CreateWallet'
-            ? 'importWalletBackAfterCreate'
-            : 'importWalletBackInitial'
-        }
-      />
+    <>
+      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
+      <SafeAreaView style={[s.screen, {backgroundColor: screenBg}]}>
+        <StatusBar
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={screenBg}
+        />
+        <AppMainHeader
+          name={'Import Wallet'}
+          leftImage={
+            prevRoute?.name == 'CreateWallet'
+              ? 'importWalletBackAfterCreate'
+              : 'importWalletBackInitial'
+          }
+        />
 
-      {importWalletList?.length == 0 ? (
-        <View style={s.loaderWrap}>
-          <ActivityIndicator size="large" color="#0459BA" />
-        </View>
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 8,
-            paddingBottom: 30,
-          }}>
-          <Text style={[s.pageTitle, {color: titleC}]}>Import a wallet</Text>
-          <Text style={[s.pageSubtitle, {color: subtext}]}>
-            Choose how you want to import. Multi-coin supports ETH and BNB chains.
-          </Text>
+        {importWalletList?.length == 0 ? (
+          <View style={s.loaderWrap}>
+            <ActivityIndicator size="large" color="#0459BA" />
+          </View>
+        ) : (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 30,
+            }}>
+            {/* <Text style={[s.pageTitle, {color: titleC}]}>Import a wallet</Text> */}
+            <Text style={[s.pageSubtitle, {color: subtext}]}>
+              Choose how you want to import. Multi-coin supports ETH and BNB chains.
+            </Text>
 
-          <Pressable
-            onPress={() => nav('MultiCoinToken', 'MultiCoin')}
-            style={({pressed}) => [
-              s.featureCard,
-              {
-                backgroundColor: isDark ? 'rgba(4, 89, 186, 0.12)' : '#E8F5FA',
-                borderColor: featureBorderC,
-                opacity: pressed ? 0.96 : 1,
-              },
-            ]}>
-            <View style={[s.featureIcon, isDark && s.featureIconDark]}>
-              <Image source={Images.currentLogo} style={s.featureLogo} resizeMode="contain" />
-            </View>
-            <View style={s.rowTextBlock}>
-              <Text style={[s.cardTitle, {color: isDark ? theme.text : '#124A9E'}]}>
-                Multi-Coin Wallet
-              </Text>
-              <Text style={[s.cardSub, {color: subtext}]}>
-                One recovery phrase for all supported networks
-              </Text>
-            </View>
-            <View style={[s.arrowBox, isDark && s.arrowBoxDark]}>
-              <Icon
-                type={AppIcons.Feather}
-                name="chevron-right"
-                size={20}
-                color={isDark ? theme.greenText : '#6B7280'}
-              />
-            </View>
-          </Pressable>
-
-          <Text style={[s.sectionLabel, {color: subtext, marginTop: 22}]}>
-            Single-chain wallets
-          </Text>
-
-          {importWalletList?.map(item => (
             <Pressable
-              key={item._id}
-              onPress={() => nav(item.tokenType, item.currencySymbol, item?.evmType)}
+              onPress={() => nav('MultiCoinToken', 'MultiCoin')}
               style={({pressed}) => [
-                s.optionRow,
+                s.featureCard,
                 {
-                  backgroundColor: cardBg,
-                  borderColor: borderC,
-                  opacity: pressed ? 0.95 : 1,
+                  backgroundColor: isDark ? 'rgba(4, 89, 186, 0.12)' : '#E8F5FA',
+                  borderColor: featureBorderC,
+                  opacity: pressed ? 0.96 : 1,
                 },
               ]}>
-              <View style={[s.tokenIconWrap, isDark && s.tokenIconWrapDark]}>
-                {CurrencyImages(item?.imgUrl, item?.tokenType)}
+              <View style={[s.featureIcon, isDark && s.featureIconDark]}>
+                <Image source={Images.currentLogo} style={s.featureLogo} resizeMode="contain" />
               </View>
               <View style={s.rowTextBlock}>
-                <Text style={[s.cardTitle, {color: titleC}]} numberOfLines={1}>
-                  {item.currencyName}
+                <Text style={[s.cardTitle, {color: isDark ? theme.text : '#124A9E'}]}>
+                  Multi-Coin Wallet
                 </Text>
-                <Text style={[s.cardSub, {color: subtext}]} numberOfLines={1}>
-                  Import with seed phrase or private key
+                <Text style={[s.cardSub, {color: subtext}]}>
+                  One recovery phrase for all supported networks
                 </Text>
               </View>
               <View style={[s.arrowBox, isDark && s.arrowBoxDark]}>
@@ -172,10 +137,48 @@ const ImportWallet = props => {
                 />
               </View>
             </Pressable>
-          ))}
-        </ScrollView>
-      )}
-    </SafeAreaView>
+
+            <Text style={[s.sectionLabel, {color: subtext, marginTop: 22}]}>
+              Single-chain wallets
+            </Text>
+
+            {importWalletList?.map(item => (
+              <Pressable
+                key={item._id}
+                onPress={() => nav(item.tokenType, item.currencySymbol, item?.evmType)}
+                style={({pressed}) => [
+                  s.optionRow,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: borderC,
+                    opacity: pressed ? 0.95 : 1,
+                  },
+                ]}>
+                <View style={[s.tokenIconWrap, isDark && s.tokenIconWrapDark]}>
+                  {CurrencyImages(item?.imgUrl, item?.tokenType)}
+                </View>
+                <View style={s.rowTextBlock}>
+                  <Text style={[s.cardTitle, {color: titleC}]} numberOfLines={1}>
+                    {item.currencyName}
+                  </Text>
+                  <Text style={[s.cardSub, {color: subtext}]} numberOfLines={1}>
+                    Import with seed phrase or private key
+                  </Text>
+                </View>
+                <View style={[s.arrowBox, isDark && s.arrowBoxDark]}>
+                  <Icon
+                    type={AppIcons.Feather}
+                    name="chevron-right"
+                    size={20}
+                    color={isDark ? theme.greenText : '#6B7280'}
+                  />
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+      </SafeAreaView>
+    </>
   );
 };
 

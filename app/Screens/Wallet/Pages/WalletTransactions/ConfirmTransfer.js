@@ -1,16 +1,9 @@
 import React, {useContext, useState, useEffect} from 'react';
-import {
-  Text,
-  View,
-  SafeAreaView,
-  StyleSheet,
-  ScrollView,
-  BackHandler,
-} from 'react-native';
+import {Text, View, SafeAreaView, StyleSheet, ScrollView, BackHandler} from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
-import {useSelector, useDispatch} from 'react-redux';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import {useSelector} from 'react-redux';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppButton from '../../../../Global/Components/AppButton';
 import Toast from 'react-native-simple-toast';
@@ -19,7 +12,6 @@ import {
   transferBTC,
   transferCrypto,
 } from '../../../../BlockChainActions/Wallet';
-import {setTransactionStatus} from '../../../../Redux/Actions/walletDetailsAction';
 import {useFocusEffect} from '@react-navigation/native';
 import {SaveCommissionApi} from '../../../../api/Actions';
 import {convert} from '../../../../Global/Helper/convert';
@@ -38,7 +30,6 @@ const ConfirmTransfer = props => {
   const notificationStatus = useSelector(
     state => state.notificationStatusReducer.notificationStatus,
   );
-  const dispatch = useDispatch();
 
   //theme config
   const theme = useContext(themeContext);
@@ -151,6 +142,30 @@ const ConfirmTransfer = props => {
   }, [defaultCurrencyRedux]);
 
   const nav = async (msg, hash, explorerURL) => {
+    const getNetworkLabel = () => {
+      if (transactionDataFromRedux?.item?.evmType === 'ETH') {
+        return 'Ethereum';
+      }
+      if (transactionDataFromRedux?.item?.evmType === 'BNB') {
+        return 'BNB Smart Chain';
+      }
+      if (transactionDataFromRedux?.item?.evmType === 'BTC') {
+        return 'Bitcoin';
+      }
+      if (transactionDataFromRedux?.item?.tokenType === 'TRC20') {
+        return 'Tron';
+      }
+      return transactionDataFromRedux?.item?.tokenType;
+    };
+
+    const feeValue =
+      !isNaN((transactionDataFromRedux?.fee / 100) * amountToBeSend) &&
+      !isEmpty(amountToBeSend)
+        ? parseFloat((transactionDataFromRedux?.fee / 100) * amountToBeSend).toFixed(
+            8,
+          )
+        : '0';
+
     if (!isEmpty(hash)) {
       if (transactionDataFromRedux?.item?.evmType != 'BTC') {
         setTimeout(async () => {
@@ -160,19 +175,31 @@ const ConfirmTransfer = props => {
           //save admin fee transactions
           saveTransaction(admintxhash, admintxmsg);
           loader(false);
-          dispatch(
-            setTransactionStatus({hash: hash, explorerURL: explorerURL}),
-          );
-          props.navigation.navigate('WalletHome');
-          Toast.show(msg);
+          props.navigation.replace('TransactionStatus', {
+            hash: hash,
+            explorerURL: explorerURL,
+            amount: amountToBeSend,
+            currencySymbol: transactionDataFromRedux?.item?.currencySymbol,
+            tokenType: transactionDataFromRedux?.item?.tokenType,
+            toAddress: transactionDataFromRedux?.toAddress,
+            network: getNetworkLabel(),
+            feeAmount: feeValue,
+          });
         }, 5000);
       } else {
-        dispatch(setTransactionStatus({hash: hash, explorerURL: explorerURL}));
         console.log('called save transaction');
         //save admin fee transactions
         saveTransaction(hash, msg);
-        props.navigation.navigate('WalletHome');
-        Toast.show(msg);
+        props.navigation.replace('TransactionStatus', {
+          hash: hash,
+          explorerURL: explorerURL,
+          amount: amountToBeSend,
+          currencySymbol: transactionDataFromRedux?.item?.currencySymbol,
+          tokenType: transactionDataFromRedux?.item?.tokenType,
+          toAddress: transactionDataFromRedux?.toAddress,
+          network: getNetworkLabel(),
+          feeAmount: feeValue,
+        });
       }
     } else {
       loader(false);
@@ -205,211 +232,317 @@ const ConfirmTransfer = props => {
       parseFloat(transactionDataFromRedux.item.fiatVal);
     setConvertValForTotalBal(val.toFixed(10));
   };
+
+  const shortAddr = value => {
+    if (isEmpty(value)) {
+      return '--';
+    }
+    const txt = `${value}`;
+    if (txt.length <= 14) {
+      return txt;
+    }
+    return `${txt.slice(0, 8)}...${txt.slice(-6)}`;
+  };
+
+  const networkLabel = () => {
+    if (transactionDataFromRedux?.item?.evmType === 'ETH') {
+      return 'Ethereum';
+    }
+    if (transactionDataFromRedux?.item?.evmType === 'BNB') {
+      return 'BNB Smart Chain';
+    }
+    if (transactionDataFromRedux?.item?.evmType === 'BTC') {
+      return 'Bitcoin';
+    }
+    if (transactionDataFromRedux?.item?.tokenType === 'TRC20') {
+      return 'Tron';
+    }
+    return transactionDataFromRedux?.item?.tokenType;
+  };
+
   return (
-    <SafeAreaView style={style.container}>
-      <AppHeader
-        name={'Transfer' + ' ' + transactionDataFromRedux.item.currencySymbol}
-        leftImage={'Transferback'}
-      />
-      <ScrollView>
-        {/* total balance details */}
-        <View
-          style={{
-            flexDirection: 'column',
-            alignItems: 'center',
-            marginTop: '10%',
-          }}>
-          <Text
-            style={{
-              color: Colors.GREY,
-              fontFamily: Fonts.Bold,
-              fontSize: 20,
-            }}>
-            Total Balance:
-          </Text>
-          <Text
-            style={{
-              color: theme.text,
-              fontFamily: Fonts.Regular,
-              fontSize: 30,
-            }}>
-            {transactionDataFromRedux.item.balance.toFixed(6)}{' '}
-            {transactionDataFromRedux.item.currencySymbol}
-          </Text>
-          {!isEmpty(convertValForTotalBal) && (
-            <Text
-              style={{
-                color: Colors.GREY,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
-              }}>
-              {defaultCurrency}
-              {convertValForTotalBal}
-            </Text>
-          )}
-        </View>
-
-        {/* amount to be send details */}
-
-        <View
-          style={{
-            flexDirection: 'column',
-            alignItems: 'center',
-            marginTop: '10%',
-          }}>
-          <Text
-            style={{
-              color: Colors.GREY,
-              fontFamily: Fonts.Bold,
-              fontSize: 20,
-            }}>
-            Amount to be Send:
-          </Text>
-          <Text
-            style={{
-              color: theme.text,
-              fontFamily: Fonts.Regular,
-              fontSize: 30,
-            }}>
-            {parseFloat(amountToBeSend).toFixed(6)}{' '}
-            {transactionDataFromRedux.item.currencySymbol}
-          </Text>
-          {!isEmpty(convertValForEnteredAmount) && (
-            <Text
-              style={{
-                color: Colors.GREY,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
-              }}>
-              {defaultCurrency}
-              {convertValForEnteredAmount}
-            </Text>
-          )}
-        </View>
-
-        <View
-          style={{
-            borderRadius: 5,
-            elevation: 5,
-            marginHorizontal: 20,
-            marginTop: 20,
-            borderColor: theme.cardBackground,
-            backgroundColor: theme.cardBackground,
-          }}>
+    <>
+      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
+      <SafeAreaView style={style.container}>
+      <AppMainHeader
+  name={'Transfer' + ' ' + transactionDataFromRedux.item.currencySymbol}
+  leftImage={'Transferback'}
+/>
+        <ScrollView
+          style={{flex: 1, paddingHorizontal: 16, paddingTop: 12}}
+          showsVerticalScrollIndicator={false}>
           <View
             style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              padding: 10,
+              backgroundColor: Colors.WHITE,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingVertical: 18,
+              paddingHorizontal: 16,
+              alignItems: 'center',
             }}>
             <Text
               style={{
-                color: theme.text,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
+                fontFamily: Fonts.Medium,
+                fontSize: 12,
+                color: Colors.GREY,
               }}>
-              Asset:
+              You are sending
             </Text>
-
             <Text
               style={{
-                color: Colors.GREY,
+                marginTop: 4,
                 fontFamily: Fonts.Bold,
-                fontSize: 14,
+                fontSize: 24,
+                color: theme.text,
               }}>
-              {transactionDataFromRedux.item.currencyName}{' '}
+              {parseFloat(amountToBeSend).toFixed(6)}{' '}
               {transactionDataFromRedux.item.currencySymbol}
             </Text>
+            {!isEmpty(convertValForEnteredAmount) && (
+              <Text
+                style={{
+                  marginTop: 2,
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                {defaultCurrency}
+                {convertValForEnteredAmount}
+              </Text>
+            )}
+            <Text
+              style={{
+                marginTop: 10,
+                fontFamily: Fonts.Medium,
+                fontSize: 12,
+                color: Colors.GREY,
+                textAlign: 'center',
+              }}>
+              Review the details carefully before confirming this transaction.
+            </Text>
           </View>
+
           <View
             style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              padding: 10,
+              marginTop: 12,
+              backgroundColor: Colors.WHITE,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingHorizontal: 14,
+              paddingVertical: 8,
             }}>
-            <Text
+            <View
               style={{
-                color: theme.text,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 8,
               }}>
-              From:
-            </Text>
-
-            <Text
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                From
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: theme.text,
+                }}>
+                {shortAddr(transactionDataFromRedux.item.walletaddress)}
+              </Text>
+            </View>
+            <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
+            <View
               style={{
-                color: Colors.GREY,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 8,
               }}>
-              {transactionDataFromRedux.item.walletaddress.substring(1, 10)}....
-              {transactionDataFromRedux.item.walletaddress.substring(32, 42)}
-            </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                To
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: theme.text,
+                }}>
+                {shortAddr(transactionDataFromRedux.toAddress)}
+              </Text>
+            </View>
+            <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 8,
+              }}>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                Network
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: theme.text,
+                }}>
+                {networkLabel()}
+              </Text>
+            </View>
           </View>
+
           <View
             style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              padding: 10,
+              marginTop: 12,
+              backgroundColor: Colors.WHITE,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
             }}>
-            <Text
+            <View
               style={{
-                color: theme.text,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 4,
               }}>
-              To:
-            </Text>
-
-            <Text
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                Network Fee
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: theme.text,
+                }}>
+                {transactionDataFromRedux?.fee} %
+              </Text>
+            </View>
+            <View
               style={{
-                color: Colors.GREY,
-                fontFamily: Fonts.Bold,
-                fontSize: 14,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 4,
+                marginTop: 6,
               }}>
-              {transactionDataFromRedux.toAddress.substring(1, 10)}....
-              {transactionDataFromRedux.toAddress.substring(32, 42)}
-            </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  fontSize: 12,
+                  color: Colors.GREY,
+                }}>
+                Total Balance
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.Medium,
+                  fontSize: 12,
+                  color: theme.text,
+                }}>
+                {transactionDataFromRedux.item.balance.toFixed(6)}{' '}
+                {transactionDataFromRedux.item.currencySymbol}
+              </Text>
+            </View>
+            {!isEmpty(convertValForTotalBal) && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  paddingVertical: 2,
+                  marginTop: 2,
+                }}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.semiBold,
+                    fontSize: 12,
+                    color: Colors.GREY,
+                  }}>
+                  Total Balance (Fiat)
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: Fonts.Medium,
+                    fontSize: 12,
+                    color: theme.text,
+                  }}>
+                  {defaultCurrency}
+                  {convertValForTotalBal}
+                </Text>
+              </View>
+            )}
           </View>
-        </View>
-        {isLoading == true ? (
-          <AppButton
-            width={'90%'}
-            height={45}
-            borderRadius={25}
-            marginBottom={5}
-            marginTop={20}
-            alignSelf={'center'}
-            elevation={5}
-            disabled={true}
-            fontSize={14}
-            fontColor={Colors.BLACK}
-            style={{fontFamily: Fonts.Bold}}
-            fontWeight={'bold'}
-            value={'processing..'}
-          />
-        ) : (
-          <AppButton
-            width={'90%'}
-            height={45}
-            borderRadius={25}
-            marginBottom={5}
-            marginTop={20}
-            alignSelf={'center'}
-            elevation={5}
-            fontSize={14}
-            fontColor={Colors.WHITE}
-            style={{fontFamily: Fonts.Bold}}
-            backgroundColor={theme.primary}
-            fontWeight={'bold'}
-            value={'Transfer'}
-            onPress={() => {
-              withdrawApiCall();
-            }}
-          />
-        )}
-      </ScrollView>
-    </SafeAreaView>
+
+          <View style={{marginTop: 18, marginBottom: 16}}>
+            {isLoading ? (
+              <AppButton
+                width={'100%'}
+                height={48}
+                borderRadius={12}
+                marginBottom={8}
+                alignSelf={'center'}
+                elevation={3}
+                disabled={true}
+                fontSize={14}
+                fontColor={Colors.BLACK}
+                fontFamily={Fonts.Bold}
+                value={'Processing...'}
+              />
+            ) : (
+              <>
+                <AppButton
+                  width={'100%'}
+                  height={48}
+                  borderRadius={12}
+                  marginBottom={8}
+                  alignSelf={'center'}
+                  elevation={3}
+                  fontSize={14}
+                  fontColor={Colors.WHITE}
+                  fontFamily={Fonts.Bold}
+                  backgroundColor={theme.primary}
+                  value={'Confirm & Send'}
+                  onPress={withdrawApiCall}
+                />
+                <AppButton
+                  width={'100%'}
+                  height={44}
+                  borderRadius={10}
+                  alignSelf={'center'}
+                  elevation={0}
+                  fontSize={13}
+                  fontColor={Colors.GREY}
+                  fontFamily={Fonts.semiBold}
+                  backgroundColor={theme.background}
+                  value={'Cancel'}
+                  onPress={() => props.navigation.goBack()}
+                />
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </>
   );
 };
 export default ConfirmTransfer;
@@ -419,11 +552,5 @@ const styles = theme =>
     container: {
       flex: 1,
       backgroundColor: theme.background,
-    },
-    invalidPhraseTxt: {
-      fontFamily: Fonts.Medium,
-      fontSize: 12,
-      color: 'red',
-      alignSelf: 'flex-start',
     },
   });

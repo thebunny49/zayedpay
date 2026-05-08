@@ -1,54 +1,52 @@
-import React, {useContext, useEffect, useRef} from 'react';
+import React, {useContext, useMemo} from 'react';
 import {
   SafeAreaView,
   Text,
   View,
   ScrollView,
-  Animated,
-  ActivityIndicator,
+  Image,
 } from 'react-native';
 import {Colors} from '../../../Global/Theme/Colors';
 import themeContext from '../../../Global/Theme/themeContext';
 import {Images} from '../../../assets/Images/Images';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
-import AppHeader from '../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../Global/Components/AppMainHeader';
+import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 
-const AboutUs = props => {
-  //theme config
+const AboutUs = () => {
   const theme = useContext(themeContext);
+  const aboutContent = useMemo(
+    () =>
+      `ZayedPay is a secure and user-friendly digital wallet platform built to simplify how users manage crypto assets. It supports sending and receiving tokens, importing and exporting web3 wallets, and organizing portfolios with customizable coin lists. With Dapp integration, token swaps, and advanced security features, ZayedPay delivers a reliable all-in-one experience for digital asset management.`,
+    [],
+  );
 
-  const [loader, setLoader] = React.useState(false);
-  const [content, setContent] = React.useState('');
-
-  const fadeAni = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    getAboutUs();
-  }, []);
-  useEffect(() => {
-    Animated.sequence([
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(fadeAni, {
-            toValue: 1,
-            duration: 2000,
-            useNativeDriver: true,
-          }),
-          Animated.timing(fadeAni, {
-            toValue: 0.5,
-            duration: 2000,
-            useNativeDriver: true,
-          }),
-        ]),
-      ),
-    ]).start();
-  }, [fadeAni]);
-
-  const getAboutUs = () => {
-    const val =
-      'FXST Wallet offers a comprehensive suite of functions, including sending and receiving assets for various cryptocurrencies, importing and exporting web3 wallets, and managing assets with customizable coin lists. With support for Dapps, swapping tokens, and robust security options, its a versatile solution for digital asset management.';
-    setContent(val?.replace(/(<([^>]+)>)/gi, ''));
-  };
+  const features = useMemo(
+    () => [
+      {
+        title: 'Multi-chain asset management',
+        icon: 'shield-checkmark-outline',
+      },
+      {
+        title: 'Secure send and receive flow',
+        icon: 'paper-plane-outline',
+      },
+      {
+        title: 'Web3 wallet import and export',
+        icon: 'arrow-up-outline',
+      },
+      {
+        title: 'Built-in Dapp browsing support',
+        icon: 'globe-outline',
+      },
+      {
+        title: 'Fast token swap experience',
+        icon: 'swap-horizontal-outline',
+      },
+    ],
+    [],
+  );
 
   return (
     <>
@@ -58,74 +56,144 @@ const AboutUs = props => {
           backgroundColor: Colors.PRIMARY,
         }}
       />
-
-      <AppHeader name={'About Us'} leftImage={'back'} />
       <SafeAreaView
         style={{
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <ScrollView>
-          <View style={{}}>
+        <AppMainHeader name={'About Us'} leftImage={'backMain'} />
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={{marginHorizontal: 16, paddingBottom: 24}}>
             <View
               style={{
+                marginTop: 10,
                 backgroundColor: theme.PrimaryCardColor,
+                borderRadius: 20,
+                paddingVertical: 20,
+                paddingHorizontal: 16,
+                alignItems: 'center',
+                elevation: 1,
+                shadowColor: Colors.GREY,
+                shadowOffset: {width: 0, height: 2},
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
               }}>
-              <Animated.Image
+              <Image
                 style={{
-                  width: 250,
-                  opacity: fadeAni,
-                  height: 250,
-                  borderRadius: 20,
-                  alignSelf: 'center',
+                  width: 70,
+                  height: 70,
                   resizeMode: 'contain',
-                  marginTop: 10,
                 }}
                 source={Images.currentLogo}
               />
-              <View style={{marginTop: 10}} />
+              <Text
+                style={{
+                  marginTop: 14,
+                  fontFamily: Fonts.Bold,
+                  color: theme.text,
+                  fontSize: 34,
+                }}>
+                ZayedPay
+              </Text>
+              <Text
+                style={{
+                  marginTop: 6,
+                  fontFamily: Fonts.Medium,
+                  color: Colors.PRIMARY,
+                  fontSize: 10,
+                  letterSpacing: 1.5,
+                }}>
+                SECURE MULTI-CHAIN WALLET
+              </Text>
+              <Text
+                style={{
+                  marginTop: 8,
+                  fontFamily: Fonts.Medium,
+                  color: theme.greenText,
+                  fontSize: 14,
+                  textAlign: 'center',
+                  lineHeight: 21,
+                }}>
+                Next-generation wallet for crypto and Web3 users
+              </Text>
             </View>
 
-            {loader ? (
-              <ActivityIndicator color={theme.text} size="large" />
-            ) : (
-              <View style={{marginHorizontal: 20}}>
-                <View
-                  style={{
-                    marginTop: 20,
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.semiBold,
-                      color: Colors.GREY,
-                      fontSize: 16,
-                      textAlign: 'center',
-                    }}>
-                    {content}
-                  </Text>
-                </View>
+            <View
+              style={{
+                marginTop: 18,
+                backgroundColor: theme.PrimaryCardColor,
+                borderRadius: 16,
+                padding: 16,
+                elevation: 1,
+                shadowColor: Colors.GREY,
+                shadowOffset: {width: 0, height: 2},
+                shadowOpacity: 0.18,
+                shadowRadius: 5,
+              }}>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  color: theme.text,
+                  fontSize: 24,
+                }}>
+                Our Mission
+              </Text>
+              <Text
+                style={{
+                  marginTop: 10,
+                  fontFamily: Fonts.Medium,
+                  color: theme.greenText,
+                  fontSize: 16,
+                  lineHeight: 24,
+                }}>
+                {aboutContent}
+              </Text>
+            </View>
+
+            <View style={{marginTop: 18}}>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  color: theme.text,
+                  fontSize: 28,
+                  marginHorizontal: 2,
+                }}>
+                Key Features
+              </Text>
+              {features.map(item => (
                 <Text
+                  key={item.title}
                   style={{
-                    fontFamily: Fonts.semiBold,
-                    color: Colors.GREY,
-                    fontSize: 12,
-                    marginTop: 20,
-                    alignSelf: 'center',
+                    marginTop: 12,
+                    backgroundColor: theme.PrimaryCardColor,
+                    borderRadius: 12,
+                    paddingVertical: 14,
+                    paddingHorizontal: 14,
+                    fontFamily: Fonts.Medium,
+                    color: theme.text,
+                    fontSize: 15,
                   }}>
-                  App Version
+                  <Icon
+                    type={AppIcons.Ionicons}
+                    name={item.icon}
+                    size={17}
+                    color={Colors.PRIMARY}
+                  />{' '}
+                  {item.title}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: Fonts.semiBold,
-                    color: Colors.GREY,
-                    fontSize: 12,
-                    marginTop: 5,
-                    alignSelf: 'center',
-                  }}>
-                  {WalletConstants.version}
-                </Text>
-              </View>
-            )}
+              ))}
+            </View>
+
+            <Text
+              style={{
+                marginTop: 26,
+                fontFamily: Fonts.Medium,
+                color: Colors.GREY,
+                fontSize: 10,
+                textAlign: 'center',
+              }}>
+              Version {WalletConstants.version} - Built for the Decentralized Web
+            </Text>
           </View>
         </ScrollView>
       </SafeAreaView>

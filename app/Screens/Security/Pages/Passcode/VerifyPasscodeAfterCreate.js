@@ -1,5 +1,5 @@
 import React, {useContext, useState, useEffect} from 'react';
-import {Text, View, SafeAreaView, StyleSheet, ScrollView} from 'react-native';
+import {Text, View, SafeAreaView, StyleSheet, StatusBar} from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
@@ -48,54 +48,41 @@ const VerifyPasscodeAfterCreate = props => {
 
   return (
     <SafeAreaView style={style.container}>
-      <ScrollView>
-        <View style={{marginTop: 30, alignItems: 'center'}}>
-          <Icon
-            type={AppIcons.MaterialCommunityIcons}
-            name={'lock-open-check'}
-            color={Colors.PRIMARY}
-            size={160}
-          />
-          <Text
-            style={{
-              marginTop: 10,
-              color: theme.text,
-              fontFamily: Fonts.Bold,
-              fontSize: 20,
-            }}>
-            Confirm PIN
-          </Text>
-          <View
-            style={{
-              marginHorizontal: 20,
-              flexDirection: 'row',
-              marginTop: 10,
-              backgroundColor: theme.cardBackground,
-              alignItems: 'center',
-              padding: 5,
-            }}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                fontSize: 14,
-                marginHorizontal: 20,
-                color: Colors.GREY,
-                textAlign: 'center',
-              }}>
-              Provides the extra security when using the app
-            </Text>
+      <StatusBar
+        barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
+        backgroundColor={theme.background}
+      />
+      <View style={style.contentWrap}>
+        <View style={style.topContent}>
+          <View style={style.iconWrap}>
+            <Icon
+              type={AppIcons.Ionicons}
+              name={'checkmark-done-outline'}
+              color={theme.text}
+              size={28}
+            />
           </View>
+          <Text style={style.title}>Confirm Passcode</Text>
+          <Text style={style.subtitle}>
+            Re-enter the same 6-digit code to complete setup.
+          </Text>
         </View>
 
-        <View style={{marginTop: 20}}>
-          <AppPasscode
-            setPin={setEnteredPin}
-            pin={enteredPin}
-            correctPin={prevPin}
-            fingerStatus={false}
-          />
+        <View style={style.passcodeSection}>
+          <Text style={style.progressLabel}>
+            Confirm 6 digits {enteredPin?.length > 0 ? `(${enteredPin.length}/6)` : ''}
+          </Text>
+          <Text style={style.helperText}>Must match the passcode from previous step.</Text>
+          <View style={style.passcodeWrap}>
+            <AppPasscode
+              setPin={setEnteredPin}
+              pin={enteredPin}
+              correctPin={prevPin}
+              fingerStatus={false}
+            />
+          </View>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 };
@@ -107,26 +94,64 @@ const styles = theme =>
       flex: 1,
       backgroundColor: theme.background,
     },
-    seperatorLine: {
-      height: 1,
-      backgroundColor: Colors.GREY,
+    contentWrap: {
+      flex: 1,
+      paddingHorizontal: 24,
+      paddingTop: 8,
+      paddingBottom: 8,
     },
-    passcodeTxt: {
-      alignSelf: 'center',
-      marginTop: '30%',
-      color: theme.text,
-      fontSize: 20,
-      fontFamily: Fonts.Bold,
+    topContent: {
+      marginTop: '16%',
+      alignItems: 'center',
     },
-    passCodeBtn: {
-      width: 62,
-      height: 62,
+    iconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.background,
-      marginEnd: 4,
-      marginBottom: 8,
-      marginTop: 20,
+      backgroundColor: 'rgba(0, 0, 0, 0.04)',
+      borderWidth: 1,
+      borderColor: 'rgba(0, 0, 0, 0.06)',
+    },
+    title: {
+      marginTop: 16,
       color: theme.text,
-      borderRadius: 100,
+      fontSize: 30,
+      fontFamily: Fonts.semiBold,
+      letterSpacing: 0.3,
+    },
+    subtitle: {
+      marginTop: 8,
+      fontFamily: Fonts.Medium,
+      fontSize: 16,
+      color: Colors.GREY,
+      textAlign: 'center',
+      lineHeight: 23,
+      maxWidth: 300,
+    },
+    passcodeSection: {
+      flex: 1,
+      marginTop: 36,
+      alignItems: 'center',
+    },
+    progressLabel: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 15,
+      color: theme.text,
+      marginBottom: 5,
+    },
+    helperText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: Colors.GREY,
+      marginBottom: 12,
+    },
+    passcodeWrap: {
+      backgroundColor: 'transparent',
+      borderRadius: 20,
+      width: '100%',
+      paddingTop: 2,
+      paddingHorizontal: 4,
     },
   });

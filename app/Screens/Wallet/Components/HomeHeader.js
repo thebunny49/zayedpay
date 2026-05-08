@@ -1,4 +1,4 @@
-import React, {memo, useRef, useState, useCallback} from 'react';
+import React, {memo, useRef, useState, useCallback, useMemo} from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import {
 import {Images} from '../../../assets/Images/Images';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {Fonts} from '../../../assets/Fonts/Fonts';
+import Clipboard from '@react-native-clipboard/clipboard';
+import Toast from 'react-native-simple-toast';
 
 const {width: SCREEN_W, height: SCREEN_H} = Dimensions.get('window');
 const DROPDOWN_MAX_H = Math.max(200, Math.min(SCREEN_H * 0.42, 360));
@@ -65,6 +67,51 @@ const HomeHeader = props => {
       : addr;
   };
 
+  const walletBalanceMeta = useMemo(() => {
+    const walletItems = Array.isArray(selectedWallet) ? selectedWallet : [];
+    if (walletItems.length === 0) {
+      return {
+        chipLabel: '0 Assets',
+        subLabel: '≈ 0',
+      };
+    }
+
+    const toNumber = value => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+
+    const nonZeroAssets = walletItems.filter(item => {
+      const tokenBalance = toNumber(item?.accurateBal ?? item?.balance);
+      return tokenBalance > 0;
+    }).length;
+
+    const topHolding = walletItems.reduce(
+      (acc, item) => {
+        const tokenBalance = toNumber(item?.accurateBal ?? item?.balance);
+        const fiatVal = toNumber(item?.fiatVal);
+        const holdingFiat = tokenBalance * fiatVal;
+        if (holdingFiat > acc.holdingFiat) {
+          return {
+            holdingFiat,
+            tokenBalance,
+            currencySymbol: item?.currencySymbol || '',
+          };
+        }
+        return acc;
+      },
+      {holdingFiat: 0, tokenBalance: 0, currencySymbol: ''},
+    );
+
+    const chipLabel = `${nonZeroAssets} Asset${nonZeroAssets === 1 ? '' : 's'}`;
+    const subLabel =
+      topHolding.tokenBalance > 0 && topHolding.currencySymbol
+        ? `≈ ${topHolding.tokenBalance.toFixed(4)} ${topHolding.currencySymbol}`
+        : '≈ 0';
+
+    return {chipLabel, subLabel};
+  }, [selectedWallet]);
+
   const handleSelectWallet = async index => {
     if (onSelectWallet) {
       try {
@@ -94,9 +141,16 @@ const HomeHeader = props => {
             style={styles.avatarWrap}>
             <Image source={Images.WalletImg} style={styles.avatar} resizeMode="cover" />
           </TouchableOpacity>
-          <View style={styles.topActionGap}>
+          <TouchableOpacity
+            onPress={() => {
+              props.navigation.navigate('SettingsHome');
+            }}
+            style={styles.topActionGap}>
             <Icon type={AppIcons.Feather} name={'settings'} size={16} color={'#6B7280'} />
-          </View>
+          </TouchableOpacity>
+          {/* <View style={styles.topActionGap}>
+            <Icon type={AppIcons.Feather} name={'settings'} size={16} color={'#6B7280'} />
+          </View> */}
         </View>
       </View>
 
@@ -138,7 +192,17 @@ const HomeHeader = props => {
           </TouchableOpacity>
         </View>
         <View style={styles.accountActions}>
-          <Icon type={AppIcons.Feather} name={'copy'} size={16} color={'#6B7280'} />
+          <TouchableOpacity
+            onPress={() => {
+              if (!accountAddress) {
+                return;
+              }
+              Clipboard.setString(accountAddress);
+              Toast.show('Address copied');
+            }}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Icon type={AppIcons.Feather} name={'copy'} size={16} color={'#6B7280'} />
+          </TouchableOpacity>
           {/* <Icon
             type={AppIcons.Feather}
             name={'more-vertical'}
@@ -238,13 +302,13 @@ const HomeHeader = props => {
       <View style={styles.balanceCard}>
         <View style={styles.balanceTop}>
           <Text style={styles.balanceLabel}>Total Balance</Text>
-          <Text style={styles.upChip}>+12.5%</Text>
+          <Text style={styles.upChip}>{walletBalanceMeta.chipLabel}</Text>
         </View>
         <Text style={styles.balanceValue}>
           {defaultCurrency}
           {loader ? 0 : isNaN(convertBal) == false ? convertBal : 0}
         </Text>
-        <Text style={styles.balanceSub}>≈ 0.8765 ETH</Text>
+        <Text style={styles.balanceSub}>{walletBalanceMeta.subLabel}</Text>
 
         {/* <View style={styles.statsRow}>
           <View style={styles.statBoxLeft}>
@@ -262,46 +326,53 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            // props.navigation.navigate('TransakPay');
-            console.log('Buy');
+            props.navigation.navigate('Staking');
           }}>
           <View style={styles.actionIconWrap}>
-            <Icon type={AppIcons.Feather} name={'dollar-sign'} size={20} color={'#16A34A'} />
+            <Icon type={AppIcons.Feather} name={'trending-up'} size={20} color={'#16A34A'} />
           </View>
-          <Text style={styles.actionText}>Buy</Text>
+          <Text style={styles.actionText} numberOfLines={1}>
+            Staking
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            // props.navigation.navigate('SwapHome');
+            props.navigation.navigate('WalletHome', {screen: 'SwapHome'});
             console.log('Swap');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'shuffle'} size={20} color={'#111827'} />
           </View>
-          <Text style={styles.actionText}>Swap</Text>
+          <Text style={styles.actionText} numberOfLines={1}>
+            Swap
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            // props.navigation.navigate('SendList');
+            props.navigation.navigate('SendList');
             console.log('Send');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'send'} size={20} color={'#0EA5E9'} />
           </View>
-          <Text style={styles.actionText}>Send</Text>
+          <Text style={styles.actionText} numberOfLines={1}>
+            Send
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            // props.navigation.navigate('ReceiveList');
+            props.navigation.navigate('ReceiveList');
             console.log('Receive');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'download'} size={20} color={'#EA580C'} />
           </View>
-          <Text style={styles.actionText}>Receive</Text>
+          <Text style={styles.actionText} numberOfLines={1}>
+            Receive
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -447,7 +518,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
-  actionText: {marginTop: 6, fontSize: 13, fontFamily: Fonts.Medium, color: '#1F2937'},
+  actionText: {
+    marginTop: 6,
+    fontSize: 12,
+    fontFamily: Fonts.Medium,
+    color: '#1F2937',
+    textAlign: 'center',
+  },
 
   chevronOrSpinner: {marginLeft: 4},
   modalRoot: {flex: 1, width: '100%'},

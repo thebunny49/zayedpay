@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    marginBottom: 14,
+    marginBottom: 30,
   },
   warningHeader: {flexDirection: 'row', alignItems: 'center', marginBottom: 4},
   warningTitle: {color: '#E11D48', fontFamily: Fonts.Bold, marginLeft: 8, fontSize: 16},
@@ -292,6 +292,7 @@ const styles = StyleSheet.create({
     borderColor: '#D7DBE2',
     paddingHorizontal: 18,
     paddingVertical: 20,
+    
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -352,7 +353,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.Medium,
   },
   hideRow: {
-    marginTop: 20,
+    marginTop: 30,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

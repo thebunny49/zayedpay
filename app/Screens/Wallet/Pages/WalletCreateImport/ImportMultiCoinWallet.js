@@ -9,6 +9,7 @@ import {
   StatusBar,
   ActivityIndicator,
   Platform,
+  Keyboard,
   KeyboardAvoidingView,
   Dimensions,
 } from 'react-native';

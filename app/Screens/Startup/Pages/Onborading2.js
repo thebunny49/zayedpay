@@ -1,4 +1,4 @@
-import React, {useContext} from 'react';
+import React, {useContext, useEffect, useRef} from 'react';
 import {
   SafeAreaView,
   View,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   TouchableWithoutFeedback,
   BackHandler,
+  Image,
+  Animated,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useFocusEffect} from '@react-navigation/native';
@@ -17,6 +19,7 @@ import {useSelector} from 'react-redux';
 import {Colors} from '../../../Global/Theme/Colors';
 import {windowHeight, windowWidth} from '../../../Global/Helper/HelperJSFunc';
 import LinearGradient from 'react-native-linear-gradient';
+import {Images} from '../../../assets/Images/Images';
 
 const Onboarding2 = ({}) => {
   //theme config
@@ -25,6 +28,38 @@ const Onboarding2 = ({}) => {
   const [passwordLength, setPassword] = React.useState(0);
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
   const style = styles(theme);
+  const imageFloatAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loopAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(imageFloatAnim, {
+          toValue: 1,
+          duration: 2200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(imageFloatAnim, {
+          toValue: 0,
+          duration: 2200,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loopAnim.start();
+
+    return () => {
+      loopAnim.stop();
+    };
+  }, [imageFloatAnim]);
+
+  const imageTranslateY = imageFloatAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -8],
+  });
+  const imageScale = imageFloatAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.018],
+  });
 
   useFocusEffect(
     React.useCallback(() => {
@@ -52,7 +87,7 @@ const Onboarding2 = ({}) => {
   return (
     <SafeAreaView style={style.container}>
       <StatusBar
-        barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
+        barStyle={'dark-content'}
         backgroundColor={theme.background}
       />
       <LinearGradient
@@ -68,53 +103,68 @@ const Onboarding2 = ({}) => {
         ]}
         style={style.background}>
         <View style={style.contentWrap}>
-          <View style={style.titleWrap}>
-            <Text style={style.title}>{'Private and\nSecure Wallet'}</Text>
+          <View style={style.brandWrap}>
+         
           </View>
-          <View style={style.infoWrap}>
+
+          <View style={style.heroCard}>
+            <Animated.Image
+              source={Images.onboarding2new}
+              style={[
+                style.heroImage,
+                {
+                  transform: [{translateY: imageTranslateY}, {scale: imageScale}],
+                },
+              ]}
+              resizeMode="contain"
+            />
+               <View style={style.titleWrap}>
+            <Text style={style.title}>{'Private and Secure Wallet'}</Text>
             <Text style={style.description}>
               {
-                'We keep your private keys encrypted and give safe and secure crypto asset management.'
+                'Protect your private keys, create your wallet in seconds, and manage crypto confidently across Web3.'
               }
             </Text>
+          </View>
+          </View>
 
-            <View style={style.actionsWrap}>
-              <AppButton
-                borderRadius={25}
-                marginBottom={5}
-                marginTop={10}
-                alignSelf={'center'}
-                elevation={5}
-                fontSize={14}
-                width={windowWidth * 0.62}
-                fontColor={Colors?.WHITE}
-                fontFamily={Fonts.Medium}
-                height={45}
-                value={'Create New Wallet'}
-                onPress={() => {
-                  if (passwordLength == 0) {
-                    navigation.navigate('SetPasscode', {page: 'CopyPharse'});
-                  } else {
-                    navigation.navigate('CopyPharse');
-                  }
-                }}
-              />
-              <TouchableWithoutFeedback
-                onPress={() => {
-                  if (passwordLength == 0) {
-                    navigation.navigate('SetPasscode', {
-                      page: 'ImportWallet',
-                    });
-                  } else {
-                    navigation.navigate('ImportWallet');
-                  }
-                }}>
-                <Text
-                  style={style.importText}>
-                  I already have wallet
-                </Text>
-              </TouchableWithoutFeedback>
-            </View>
+       
+
+          <View style={style.actionsWrap}>
+            <AppButton
+              borderRadius={14}
+              marginBottom={0}
+              marginTop={10}
+              alignSelf={'center'}
+              elevation={5}
+              fontSize={18}
+              width={windowWidth * 0.88}
+              fontColor={Colors?.WHITE}
+              fontFamily={Fonts.semiBold}
+              height={55}
+              value={'Create New Wallet'}
+              onPress={() => {
+                if (passwordLength == 0) {
+                  navigation.navigate('SetPasscode', {page: 'CopyPharse'});
+                } else {
+                  navigation.navigate('CopyPharse');
+                }
+              }}
+            />
+            <TouchableWithoutFeedback
+              onPress={() => {
+                if (passwordLength == 0) {
+                  navigation.navigate('SetPasscode', {
+                    page: 'ImportWallet',
+                  });
+                } else {
+                  navigation.navigate('ImportWallet');
+                }
+              }}>
+              <Text style={style.importText}>I already have wallet</Text>
+            </TouchableWithoutFeedback>
+
+          
           </View>
         </View>
       </LinearGradient>
@@ -135,46 +185,105 @@ const styles = theme =>
       width: windowWidth,
     },
     contentWrap: {
-      height: windowHeight * 0.87,
+      height: windowHeight * 0.92,
       width: '100%',
-      justifyContent: 'flex-end',
-      paddingHorizontal: 20,
-      paddingBottom: 24,
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingTop: 8,
+      paddingBottom: 22,
+    },
+    brandWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 6,
+    },
+    brandIconWrap: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: Colors.WHITE,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 8,
+    },
+    brandIcon: {
+      width: 16,
+      height: 16,
+    },
+    brandText: {
+      fontFamily: Fonts.semiBold,
+      color: Colors.PRIMARY,
+      fontSize: 12,
+    },
+    heroCard: {
+      marginTop: 8,
+      width: '100%',
+      borderRadius: 24,
+     
+     
+      paddingVertical: 16,
+      paddingHorizontal: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+     
+    },
+    heroImage: {
+      width: '100%',
+      height: windowHeight * 0.32,
     },
     titleWrap: {
       alignItems: 'center',
       justifyContent: 'center',
+      marginTop: 10,
     },
     title: {
-      fontFamily: Fonts.Medium,
+      fontFamily: Fonts.Bold,
       color: theme.text,
-      fontSize: 30,
+      fontSize: 28,
       textAlign: 'center',
-      lineHeight: 38,
-    },
-    infoWrap: {
-      marginTop: 14,
-      backgroundColor: 'transparent',
+      lineHeight: 34,
     },
     description: {
-      fontFamily: Fonts.Regular,
-      color: theme.text,
-      fontSize: 16,
+      fontFamily: Fonts.Medium,
+      color: Colors.GREY,
+      fontSize: 14,
       textAlign: 'center',
-      marginHorizontal: 18,
-      marginTop: 12,
-      lineHeight: 23,
+      marginHorizontal: 14,
+      marginTop: 8,
+      lineHeight: 22,
     },
     actionsWrap: {
       alignSelf: 'center',
       justifyContent: 'center',
-      marginTop: 24,
+      width: '100%',
+      marginTop: 8,
     },
     importText: {
-      marginTop: 10,
+      marginTop: 12,
       fontFamily: Fonts.semiBold,
-      fontSize: 14,
+      fontSize: 13,
       textAlign: 'center',
-      color: theme.text,
+      color: Colors.PRIMARY,
+      paddingVertical:10
+    },
+    paginationWrap: {
+      marginTop: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    paginationActive: {
+      width: 16,
+      height: 5,
+      borderRadius: 4,
+      backgroundColor: Colors.PRIMARY,
+      marginHorizontal: 3,
+    },
+    paginationDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: 'rgba(4,89,186,0.35)',
+      marginHorizontal: 3,
     },
   });

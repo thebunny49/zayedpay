@@ -118,6 +118,11 @@ const WalletHome = props => {
     label: tabList[0]?.name,
   });
 
+  const parseNumericValue = value => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
   useFocusEffect(
     React.useCallback(() => {
       if (
@@ -259,7 +264,7 @@ const WalletHome = props => {
     // console.log('token balance result1', result1);
 
     for (let i = 0; i < filteredNetworks.length; i++) {
-      const {balance, accurateBal} = await getBalance(data[i]);
+      const {balance, accurateBal} = await getBalance(filteredNetworks[i]);
       console.log(accurateBal, 'accurateBal+++');
 
       filteredNetworks[i].balance = parseFloat(balance);
@@ -336,17 +341,25 @@ const WalletHome = props => {
   }
 
   const getFiatBalance = selectedWalletArr => {
-    let fiatArr = [];
-    selectedWalletArr?.map((item, index) => {
-      fiatArr?.push(parseFloat(item.balance * item.fiatVal));
-    });
-    let totalFiatBalance = fiatArr.reduce((a, b) => a + b, 0);
-    if (totalFiatBalance != 0) {
+    const totalFiatBalance = (selectedWalletArr || []).reduce((total, item) => {
+      // Prefer accurateBal for precise live value, fallback to balance.
+      const balanceValue = !isEmpty(item?.accurateBal)
+        ? parseNumericValue(item?.accurateBal)
+        : parseNumericValue(item?.balance);
+      const fiatValue = parseNumericValue(item?.fiatVal);
+      return total + balanceValue * fiatValue;
+    }, 0);
+
+    if (totalFiatBalance > 0) {
       setConvertBal(totalFiatBalance.toFixed(3).toString());
     } else {
       setConvertBal(0);
     }
   };
+
+  useEffect(() => {
+    getFiatBalance(selectedWallet);
+  }, [selectedWallet]);
 
   const getFiatPriceandImage = async data => {
     try {

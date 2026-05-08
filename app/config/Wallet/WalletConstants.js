@@ -32,16 +32,17 @@ if (mode) {
   apiURl = 'https://crywalletbackend.fastsolution.cloud';
   btcApiUrl = 'https://btcapi.fxstwallet.com';
   //rpc urls
-  ETH_RPC = 'https://mainnet.infura.io/v3/db95d69ad3894bc587fe6a236e40a40a';
-  BNB_RPC = 'https://bsc-dataseed1.binance.org/';
+  // Hardcoded testnets for transaction testing
+  ETH_RPC = 'https://ethereum-sepolia.publicnode.com';
+  BNB_RPC = 'https://bsc-testnet.publicnode.com/';
   TRX_RPC = 'https://api.trongrid.io';
   UPRO_RPC = 'https://mainnet-rpc.ultraproscan.io';
   MATIC_RPC = 'https://polygon-rpc.com';
   AVAX_RPC = 'https://api.avax.network/ext/bc/C/rpc';
 
   // explorer urls
-  ETH_EXPLORER = ''; //https://etherscan.io/tx/
-  BSC_EXPLORER = ''; //https://bscscan.com/tx/
+  ETH_EXPLORER = 'https://sepolia.etherscan.io/tx/';
+  BSC_EXPLORER = 'https://testnet.bscscan.com/tx/';
   TRX_EXPLORER = 'https://tronscan.org/#/transaction/';
   MATIC_EXPLORER = 'https://polygonscan.com/tx/';
   AVAX_EXPLORER = 'https://snowtrace.io/tx/';
@@ -49,13 +50,13 @@ if (mode) {
 
   //transaction history api urls
   ETHERSCAN_API =
-    'https://api.etherscan.io/api?module=account&action=txlist&address=';
+    'https://api-sepolia.etherscan.io/api?module=account&action=txlist&address=';
   ETHERSCAN_API_TOKEN =
-    'https://api.etherscan.io/api?module=account&action=tokentx&contractaddress=';
+    'https://api-sepolia.etherscan.io/api?module=account&action=tokentx&contractaddress=';
   BSCSCAN_API =
-    'https://api.bscscan.com/api?module=account&action=txlist&address=';
+    'https://api-testnet.bscscan.com/api?module=account&action=txlist&address=';
   BSCSCAN_API_TOKEN =
-    'https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=';
+    'https://api-testnet.bscscan.com/api?module=account&action=tokentx&contractaddress=';
   TRXSCAN_API = 'https://api.trongrid.io/v1/accounts/';
   MATIC_API =
     'https://api.polygonscan.com/api?module=account&action=txlist&address=';

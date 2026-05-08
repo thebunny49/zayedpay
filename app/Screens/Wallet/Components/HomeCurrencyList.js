@@ -20,8 +20,6 @@ import {
   addWallet,
 } from '../../../Redux/Actions/walletDetailsAction';
 import {updateObjectProperty} from '../../../Global/Helper/HelperJSFunc';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
-import {getCustomTokenNetworks} from '../../../BlockChainActions/Wallet';
 
 const HomeCurrencyList = props => {
   const {
@@ -90,7 +88,7 @@ const HomeCurrencyList = props => {
         <View style={styles.assetCard}>
           <View style={styles.assetIconWrap}>
             {CurrencyImages(
-              item?.imgUrl == '' ? '' : WalletConstants.apiURl + '/' + item?.imgUrl,
+              item?.imgUrl || '',
               item?.tokenType,
               item?.currencySymbol,
             )}

@@ -26,6 +26,7 @@ import {
 } from './TronActions';
 import {selectedCurrencyList} from '../Redux/Actions/selectedcurrencyListAction';
 import {decryptVal} from '../Global/Helper/Encrypt';
+import {getCustomNetworks} from './NetworkStore';
 
 export const generatePhrase = async () => {
   try {
@@ -245,16 +246,18 @@ export const getWalletDetailsWithPhrase = async (
 };
 
 export const getCustomTokenNetworks = async () => {
+  const customNetworks = await getCustomNetworks();
   return {
-    data: networkList,
+    data: [...networkList, ...customNetworks],
     status: true,
   };
 };
 
 export const getTokenList = async () => {
+  const customNetworks = await getCustomNetworks();
   return {
     data: tokenList,
-    networkList: networkList,
+    networkList: [...networkList, ...customNetworks],
     status: true,
   };
 };

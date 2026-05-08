@@ -45,6 +45,7 @@ export const Images = {
   walletNon: require('./Files/walletNon.png'),
   bendImage: require('./Files/Subtract.png'),
   SwapNon: require('./Files/SwapNon.png'),
+  MarketNon: require('./Files/trending.png'),
   settingNon: require('./Files/settingNon.png'),
   Ellipse: require('./Files/Ellipse.png'),
   SwapIMG: require('./Files/SwapIMG.png'),
@@ -53,7 +54,8 @@ export const Images = {
   SwapBTN: require('./Files/SwapBTN.png'),
   BottomCurvePNG: require('./Files/BottomCurve.png'),
   Query: require('./Files/Query.png'),
-  currentLogo: require('./Files/logo.png'),
+  currentLogo: require('./Files/mainlogo.png'),
+  onboarding2new: require('./Files/onboarding2new.png'),
   fxstBack: require('./Files/fxstBack.png'),
 
   //Dark

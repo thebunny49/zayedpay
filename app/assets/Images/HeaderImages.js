@@ -48,7 +48,7 @@ export const setHeaderImage = (imageName, theme) => {
           height: 12,
           width: 12,
           resizeMode: 'contain',
-          tintColor: Colors.WHITE,
+          tintColor: theme?.text || Colors.BLACK,
         }}
       />
     );

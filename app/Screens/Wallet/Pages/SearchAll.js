@@ -40,7 +40,6 @@ import {
   addWallet,
   searchTokenbased,
 } from '../../../Redux/Actions/walletDetailsAction';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import {importWallet} from '../../../Redux/Actions/importWalletAction';
 import {getTokenListApi} from './WalletTokens/Actions';
 import {updateCurrencyData} from '../../../api/Actions';
@@ -296,9 +295,7 @@ const TokenList = props => {
                 height: 40,
               }}>
               {CurrencyImages(
-                isEmpty(item?.imgUrl)
-                  ? ''
-                  : `${WalletConstants.apiURl}/${item?.imgUrl}`,
+                item?.imgUrl || '',
                 item?.tokenType,
                 item?.currencySymbol,
               )}

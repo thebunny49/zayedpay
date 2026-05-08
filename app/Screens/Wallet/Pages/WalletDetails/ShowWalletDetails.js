@@ -7,6 +7,7 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  StyleSheet,
 } from 'react-native';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Images} from '../../../../assets/Images/Images';
@@ -132,52 +133,34 @@ const ShowWalletDetails = props => {
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <ScrollView>
-          <Image
-            source={Images.currentLogo}
-            style={{
-              marginTop: 20,
-              alignSelf: 'center',
-              width: 100,
-              height: 100,
-              borderRadius: 20,
-            }}
-          />
-          <Text
-            style={{
-              marginTop: 5,
-              textAlign: 'center',
-              color: theme.text,
-              fontFamily: Fonts.Bold,
-              fontSize: 16,
-            }}>
-            {name}
-          </Text>
-          <AppButton
-            width={'40%'}
-            height={45}
-            borderRadius={25}
-            marginTop={20}
-            alignSelf={'center'}
-            fontSize={14}
-            fontColor={Colors.WHITE}
-            backgroundColor={theme.primary}
-            fontFamily={Fonts.Bold}
-            value={' EDIT'}
-            onPress={() => openEditModel()}
-          />
+        <ScrollView contentContainerStyle={{paddingBottom: 24}}>
+          <View style={[styles.heroCard, {backgroundColor: theme.cardBackground}]}>
+            <Image source={Images.currentLogo} style={styles.heroLogo} />
+            <Text style={[styles.heroTitle, {color: theme.text}]}>{name}</Text>
+            <Text style={styles.heroSub}>Wallet Settings & Security</Text>
+            <AppButton
+              width={'45%'}
+              height={44}
+              borderRadius={12}
+              marginTop={14}
+              alignSelf={'center'}
+              fontSize={14}
+              fontColor={Colors.WHITE}
+              backgroundColor={theme.primary}
+              fontFamily={Fonts.Bold}
+              value={'Edit Name'}
+              onPress={() => openEditModel()}
+            />
+          </View>
 
           <View
-            style={{
-              marginHorizontal: 20,
-              backgroundColor: theme.cardBackground,
-              shadowColor: Colors.GREY,
-              shadowOffset: {width: 10, height: 20},
-              borderRadius: 5,
-              paddingHorizontal: 10,
-              marginTop: 30,
-              paddingVertical: 15,
-            }}>
+            style={[
+              styles.infoCard,
+              {
+                marginHorizontal: 16,
+                backgroundColor: theme.cardBackground,
+              },
+            ]}>
             <View style={{flexDirection: 'row', alignItems: 'center'}}>
               <View style={{flex: 0.5}}>
                 <Text
@@ -252,7 +235,7 @@ const ShowWalletDetails = props => {
               selectedWalletNameDetails.item.walletType != 'multicoin' && (
                 <TouchableOpacity
                   style={{
-                    paddingVertical: 15,
+                    paddingVertical: 12,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -284,18 +267,18 @@ const ShowWalletDetails = props => {
               )}
           </View>
 
-          <View style={{marginTop: 30}}>
+          <View style={{marginTop: 22}}>
             <AppButton
               backgroundColor={Colors.RED}
-              borderRadius={25}
+              borderRadius={12}
               marginBottom={20}
               marginTop={10}
               alignSelf={'center'}
-              elevation={10}
+              elevation={3}
               fontSize={14}
               fontColor={Colors.WHITE}
               fontWeight={'bold'}
-              width={'90%'}
+              width={'92%'}
               value={'DELETE WALLET'}
               onPress={() => opemRemoveModel()}
             />
@@ -315,8 +298,8 @@ const ShowWalletDetails = props => {
           <View
             style={{
               height: 'auto',
-              backgroundColor: theme.background,
-              borderRadius: 10,
+              backgroundColor: theme.cardBackground,
+              borderRadius: 14,
               paddingHorizontal: 20,
               paddingVertical: 20,
             }}>
@@ -331,10 +314,10 @@ const ShowWalletDetails = props => {
             <Image
               source={Images.Circle}
               style={{
-                marginTop: 20,
+                marginTop: 14,
                 alignSelf: 'center',
-                width: winWidth * 0.3,
-                height: winHeight * 0.15,
+                width: winWidth * 0.22,
+                height: winHeight * 0.1,
               }}
             />
 
@@ -351,14 +334,14 @@ const ShowWalletDetails = props => {
                 }}
                 placeholder={'Wallet Name'}
                 borderWidth={0}
-                borderRadius={8}
-                height={55}
+                borderRadius={10}
+                height={50}
                 alignSelf={'center'}
               />
 
               <AppButton
                 width={'100%'}
-                borderRadius={25}
+                borderRadius={12}
                 marginBottom={5}
                 marginTop={10}
                 alignSelf={'center'}
@@ -403,8 +386,8 @@ const ShowWalletDetails = props => {
           <View
             style={{
               height: 'auto',
-              backgroundColor: theme.background,
-              borderRadius: 10,
+              backgroundColor: theme.cardBackground,
+              borderRadius: 14,
               paddingHorizontal: 20,
               paddingVertical: 20,
             }}>
@@ -420,7 +403,7 @@ const ShowWalletDetails = props => {
             </Text>
             <AppButton
               width={'100%'}
-              borderRadius={25}
+              borderRadius={12}
               marginBottom={5}
               marginTop={30}
               alignSelf={'center'}
@@ -454,3 +437,40 @@ const ShowWalletDetails = props => {
 };
 
 export default ShowWalletDetails;
+
+const styles = StyleSheet.create({
+  heroCard: {
+    marginHorizontal: 16,
+    marginTop: 14,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  heroLogo: {
+    width: 84,
+    height: 84,
+    borderRadius: 18,
+  },
+  heroTitle: {
+    marginTop: 10,
+    fontFamily: Fonts.Bold,
+    fontSize: 18,
+  },
+  heroSub: {
+    marginTop: 4,
+    color: Colors.GREY,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+  },
+  infoCard: {
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    marginTop: 18,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+});

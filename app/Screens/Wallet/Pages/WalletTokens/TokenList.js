@@ -7,6 +7,7 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
@@ -16,7 +17,7 @@ import ToggleSwitch from 'toggle-switch-react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import uuid from 'react-native-uuid';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {
   addValuestoArrofObj,
   deleteObjectFromArray,
@@ -26,13 +27,10 @@ import {
 } from '../../../../Global/Helper/HelperJSFunc';
 import {useDispatch, useSelector} from 'react-redux';
 import {
-  fetchBalanceAndOtherDetails,
   getCustomTokenNetworks,
-  getTokenList,
 } from '../../../../BlockChainActions/Wallet';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {addWallet} from '../../../../Redux/Actions/walletDetailsAction';
-import {WalletConstants} from '../../../../config/Wallet/WalletConstants';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {getTokenListApi} from './Actions';
 
@@ -45,12 +43,8 @@ const TokenList = props => {
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
-  const defaultCurrencyRedux = useSelector(
-    state => state.defaultCurrencyReducer.defaultCurrency,
-  );
   const [tokenList, setTokenList] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [load, setLoad] = useState(false);
 
   const [addCustomTokenOptionVisible, setAddCustomTokenOptionVisible] =
     useState(false);
@@ -72,7 +66,7 @@ const TokenList = props => {
         const itemData2 = item?.currencySymbol?.toUpperCase();
 
         const textData = searchQuery.toUpperCase();
-        return itemData.indexOf(textData) || itemData2.indexOf(textData);
+        return itemData.includes(textData) || itemData2.includes(textData);
       })
     : tokenList;
 
@@ -297,127 +291,104 @@ const TokenList = props => {
   // console.log(filterdData.length, 'filterdData.length++++');
 
   return (
-    <SafeAreaView style={style.container}>
-      <AppHeader
-        name={'Manage Assets'}
-        leftImage={'back'}
-        rightImage={addCustomTokenOptionVisible ? 'AddTokens' : ''}
-      />
-      <KeyboardAwareScrollView showsVerticalScrollIndicator={false}>
-        <Search onChangeText={onChangeSearch} value={searchQuery} />
-
-        {filterdData.length == 0 && refreshing == false && (
-          <View
-            style={{flex: 1, alignSelf: 'center', justifyContent: 'center'}}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                fontSize: 14,
-                color: Colors.GREY,
-              }}>
-              No Datas Found !
-            </Text>
+    <>
+      <SafeAreaView style={style.topSafeArea} />
+      <SafeAreaView style={style.container}>
+        <AppMainHeader
+          name={'Manage Assets'}
+          leftImage={'backMain'}
+          rightImage={addCustomTokenOptionVisible ? 'AddTokens' : ''}
+        />
+        <KeyboardAwareScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={style.contentContainer}>
+          <View style={style.searchWrap}>
+            <View style={style.searchInner}>
+              <Search onChangeText={onChangeSearch} value={searchQuery} />
+            </View>
           </View>
-        )}
 
-        <View style={{marginTop: 10}} />
-        {filterdData.length == 0 && refreshing == true ? (
-          <View style={{alignItems: 'center'}}>
-            <ActivityIndicator color={theme.text} size="large" />
-          </View>
-        ) : (
-          <FlatList
-            data={filterdData}
-            showsVerticalScrollIndicator={false}
-            renderItem={({item, index}) => (
-              <View
-                style={{
-                  flex: 1,
-                  // Try setting `flexDirection` to `"row"`.
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  marginHorizontal: 20,
-                  marginVertical: 20,
-                  marginTop: 10,
-                }}>
-                <View style={{flex: 0.8}}>
-                  <View
-                    style={{
-                      backgroundColor: Colors.GREY,
-                      borderRadius: 50,
-                      alignSelf: 'center',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      width: 40,
-                      height: 40,
-                    }}>
-                    {CurrencyImages(
-                      isEmpty(item?.imgUrl)
-                        ? ''
-                        : `${WalletConstants.apiURl}/${item?.imgUrl}`,
-                      item?.tokenType,
-                      item?.currencySymbol,
-                    )}
+          {filterdData.length == 0 && refreshing == false && (
+            <View style={style.emptyWrap}>
+              <Text style={style.emptyTitle}>No Assets Found !</Text>
+            </View>
+          )}
+
+          {filterdData.length == 0 && refreshing == true ? (
+            <View style={style.loaderWrap}>
+              <ActivityIndicator color={theme.text} size="large" />
+            </View>
+          ) : (
+            <FlatList
+              data={filterdData}
+              keyExtractor={(item, index) =>
+                `${item?.contractAddress || item?.currencySymbol || index}`
+              }
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={style.listContent}
+              renderItem={({item, index}) => (
+                <TouchableOpacity activeOpacity={0.95} style={style.tokenCard}>
+                  <View style={style.leftCol}>
+                    <View style={style.tokenIconOuter}>
+                      {CurrencyImages(
+                        item?.imgUrl || '',
+                        item?.tokenType,
+                        item?.currencySymbol,
+                      )}
+                    </View>
                   </View>
-                </View>
-                <View style={{flex: 3}}>
-                  <View style={{flexDirection: 'row'}}>
-                    <Text style={style.currencySymbolTxt}>
-                      {!isEmpty(item?.currencySymbol)
-                        ? item?.currencySymbol
-                        : item?.currency}
-                    </Text>
-
-                    {!isEmpty(item?.contractAddress) && (
-                      <View
-                        style={{
-                          backgroundColor: Colors.PRIMARY,
-                          marginHorizontal: 5,
-                          borderRadius: 5,
-                          alignSelf: 'center',
-                          padding: 2,
-                        }}>
-                        <Text style={style.tokenTypeTxt}>
-                          {item?.tokenType}
+                  <View style={style.rightCol}>
+                    <View style={style.rowTop}>
+                      <View style={style.nameWrap}>
+                        <Text style={style.currencySymbolTxt}>
+                          {!isEmpty(item?.currencySymbol)
+                            ? item?.currencySymbol
+                            : item?.currency}
                         </Text>
                       </View>
-                    )}
-                  </View>
 
-                  <Text style={style.currencyNameTxt}>
-                    {item?.currencyName}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: 'flex-end',
-                  }}>
-                  <ToggleSwitch
-                    isOn={item?.enabledStatus}
-                    onColor={theme.primary}
-                    offColor={Colors.GREY}
-                    circleColor={theme.background}
-                    size="medium"
-                    onToggle={value => toggleFunction(item, index, value)}
-                  />
-                </View>
-              </View>
-            )}
-            refreshControl={
-              <RefreshControl
-                refreshing={load}
-                onRefresh={() => {
-                  token_list_func();
-                }}
-                progressBackgroundColor={Colors.PRIMARY}
-                colors={[Colors.BLACK]}
-              />
-            }
-          />
-        )}
-      </KeyboardAwareScrollView>
-    </SafeAreaView>
+                      {!isEmpty(item?.contractAddress) && (
+                        <View style={style.tokenTypeBadge}>
+                          <Text style={style.tokenTypeTxt}>
+                            {item?.tokenType}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <View style={style.rowBottom}>
+                      <Text style={style.currencyNameTxt}>
+                        {item?.currencyName}
+                      </Text>
+                      <View style={style.toggleWrap}>
+                        <ToggleSwitch
+                          isOn={item?.enabledStatus}
+                          onColor={theme.primary || Colors.PRIMARY}
+                          offColor={'#D1D5DB'}
+                          circleColor={theme.background}
+                          size="medium"
+                          onToggle={value => toggleFunction(item, index, value)}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              )}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={() => {
+                    token_list_func();
+                  }}
+                  progressBackgroundColor={Colors.PRIMARY}
+                  colors={[Colors.BLACK]}
+                />
+              }
+            />
+          )}
+        </KeyboardAwareScrollView>
+      </SafeAreaView>
+    </>
   );
 };
 
@@ -425,75 +396,118 @@ export default TokenList;
 
 const styles = theme =>
   StyleSheet.create({
+    topSafeArea: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
     },
-    multiTxt: {
-      fontFamily: Fonts.Medium,
-      fontSize: 18,
-      marginHorizontal: 20,
-      alignSelf: 'center',
-      color: theme.text,
+    contentContainer: {
+      paddingBottom: 20,
     },
-    cardView: {
-      flexDirection: 'row',
-      marginTop: '8%',
+    searchWrap: {
+      marginBottom: 10,
+      marginTop: 10,
     },
-    currencyName: {
-      fontFamily: Fonts.Medium,
-      fontSize: 18,
-      alignSelf: 'center',
-      marginHorizontal: 20,
-      color: theme.text,
+    searchInner: {
+      marginHorizontal: 16,
     },
-    flex: {
-      flexDirection: 'row',
+    listContent: {
+      paddingBottom: 10,
     },
-    logoStyle: {
-      width: 30,
-      height: 30,
-      borderRadius: 20,
-    },
-    cardContainer: {
-      width: '100%',
-      alignSelf: 'center',
-    },
-    flatListView2: {
-      flexDirection: 'row',
+    loaderWrap: {
       alignItems: 'center',
-      marginHorizontal: 15,
+      marginTop: 16,
     },
-    flatListView: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginTop: '3%',
-      padding: 10,
-    },
-    IcnView: {
-      flexDirection: 'row',
+    emptyWrap: {
+      marginTop: 20,
       alignItems: 'center',
-      marginTop: '2%',
-      marginHorizontal: 20,
+      justifyContent: 'center',
     },
-    customTokenTxt: {
+    emptyTitle: {
+      fontFamily: Fonts.Bold,
       fontSize: 14,
       color: Colors.GREY,
-      fontFamily: Fonts.Bold,
+    },
+    tokenCard: {
+      borderRadius: 14,
+      elevation: 1,
+      shadowColor: Colors.GREY,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginHorizontal: 16,
+      marginTop: 4,
+      borderWidth: 1,
+      borderColor: Colors.CARDCOLOR,
+      backgroundColor:
+        theme.theme === 'dark' ? theme.PrimaryCardColor : Colors.CARDCOLOR,
+    },
+    leftCol: {
+      flex: 0.18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tokenIconOuter: {
+      backgroundColor: Colors.CARDCOLOR,
+      borderRadius: 50,
+      alignSelf: 'center',
+      justifyContent: 'center',
+      alignItems: 'center',
+      width: 38,
+      height: 38,
+    },
+    rightCol: {
+      flex: 0.82,
+    },
+    rowTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    rowBottom: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 2,
+      justifyContent: 'space-between',
+    },
+    nameWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     currencyNameTxt: {
       fontSize: 12,
       color: Colors.GREY,
       fontFamily: Fonts.semiBold,
+      flex: 1,
+      paddingRight: 8,
     },
     currencySymbolTxt: {
       fontSize: 16,
       color: theme.text,
-      fontFamily: Fonts.semiBold,
+      fontFamily: Fonts.Bold,
+    },
+    tokenTypeBadge: {
+      marginLeft: 6,
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      backgroundColor: Colors.PRIMARY,
     },
     tokenTypeTxt: {
       fontSize: 10,
       color: Colors.WHITE,
       fontFamily: Fonts.semiBold,
+    },
+    toggleWrap: {
+      alignItems: 'flex-end',
+      justifyContent: 'center',
     },
   });

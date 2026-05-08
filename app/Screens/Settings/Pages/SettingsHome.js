@@ -473,7 +473,7 @@ const SettingsHome = props => {
               </View>
             </TouchableWithoutFeedback>
 
-            <TouchableWithoutFeedback onPress={() => {}}>
+            {/* <TouchableWithoutFeedback onPress={() => {}}>
               <View
                 style={{
                   marginTop: 10,
@@ -550,7 +550,7 @@ const SettingsHome = props => {
                   </View>
                 </View>
               </View>
-            </TouchableWithoutFeedback>
+            </TouchableWithoutFeedback> */}
             <TouchableWithoutFeedback
               onPress={() => {
                 props.navigation.navigate('Support');
@@ -689,7 +689,7 @@ const SettingsHome = props => {
                       color: theme.greenText,
                       fontSize: 12,
                     }}>
-                    About FXST Wallet
+                    About ZayedPay Wallet
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>

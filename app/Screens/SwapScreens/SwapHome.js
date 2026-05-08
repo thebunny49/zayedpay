@@ -56,8 +56,11 @@ const SwapHome = props => {
   );
 
   useEffect(() => {
+    if (!networkName) {
+      return;
+    }
     getAdminFee();
-  }, [walletDetails, walletList[selectedWalletIndex], networkName]);
+  }, [networkName]);
 
   //getting selected wallet details
   const getWalletData = () => {
@@ -73,23 +76,32 @@ const SwapHome = props => {
     );
 
     var network = [];
-    var networkOne = [];
-
-    if (ethIndex != -1) {
+    if (ethIndex !== -1) {
       network.push('ETH');
     }
-    if (bnbIndex != -1) {
+    if (bnbIndex !== -1) {
       network.push('BNB');
     }
 
-    setnetworkLists(network);
+    setnetworkLists(prev => {
+      if (
+        prev.length === network.length &&
+        prev.every((item, index) => item === network[index])
+      ) {
+        return prev;
+      }
+      return network;
+    });
 
-    if (networkName == '' || networkName == undefined) {
-      setNetworkName(network[0]);
-    } else {
-      setNetworkName(networkName);
+    if (!network.length) {
+      setNetworkName('');
+      return;
     }
-  }, [walletDetails, walletList[selectedWalletIndex], networkName]);
+
+    if (!networkName || !network.includes(networkName)) {
+      setNetworkName(network[0]);
+    }
+  }, [walletDetails, networkName]);
 
   const clearState = () => {
     setNetworkName('');
@@ -140,23 +152,40 @@ const SwapHome = props => {
         backgroundColor={theme.background}
       />
       <View style={{marginTop: 10}} /> */}
-      <AppMainHeader name={'FX Swap'} leftImage={'backMain'} />
+      <AppMainHeader name={'Zayedpay Swap'} leftImage={'backMain'} />
       <View
         style={{
-          marginTop: 5,
+          marginTop: 8,
+          marginHorizontal: 12,
+          borderRadius: 14,
+          backgroundColor: '#F7F8FB',
+          borderWidth: 1,
+          borderColor: '#E6E9EF',
+          paddingHorizontal: 12,
+          paddingVertical: 10,
           alignItems: 'center',
           flexDirection: 'row',
           justifyContent: 'space-between',
-          marginHorizontal: 20,
         }}>
-        <Text
-          style={{
-            fontFamily: Fonts.semiBold,
-            color: theme.text,
-            fontSize: 14,
-          }}>
-          Choose Network
-        </Text>
+        <View>
+          <Text
+            style={{
+              fontFamily: Fonts.Regular,
+              color: '#667085',
+              fontSize: 12,
+            }}>
+            Network
+          </Text>
+          <Text
+            style={{
+              fontFamily: Fonts.semiBold,
+              color: '#101828',
+              fontSize: 18,
+              marginTop: 2,
+            }}>
+            {networkName == 'BNB' ? 'BNB Smart Chain' : 'Ethereum'}
+          </Text>
+        </View>
         <View
           style={{
             width: '50%',
@@ -182,19 +211,17 @@ const SwapHome = props => {
               );
             }}
             buttonStyle={{
-              // borderWidth: 0.5,
-              borderRadius: 10,
+              borderRadius: 12,
               marginHorizontal: 5,
-              // borderColor: Colors.LIGHTGREEN,
-              backgroundColor: theme.SwapCardColor,
+              backgroundColor: '#ECEFF5',
               width: '75%',
-              height: 40,
+              height: 44,
             }}
             buttonTextStyle={{
-              color: theme.text,
+              color: '#101828',
               fontFamily: Fonts.Bold,
               textAlign: 'left',
-              fontSize: 12,
+              fontSize: 13,
             }}
             dropdownStyle={{
               backgroundColor: theme.background,

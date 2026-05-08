@@ -11,6 +11,9 @@ import themeContext from '../Global/Theme/themeContext';
 import theme from '../Global/Theme/theme';
 import {Colors} from '../Global/Theme/Colors';
 import {getThemeStatus, saveTheme} from '../Global/Theme/setTheme';
+import {enableScreens} from 'react-native-screens';
+
+enableScreens(true);
 
 const Routes = () => {
   const [mode, setMode] = useState(false);
@@ -27,7 +30,7 @@ const Routes = () => {
     return () => {
       EventRegister.removeEventListener(eventListener);
     };
-  });
+  }, []);
 
   const checkThemeStatus = async () => {
     const {status} = await getThemeStatus();

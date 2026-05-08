@@ -84,8 +84,7 @@ const getBalance = async currencyDetails => {
   };
 
   const {rpcUrl} = await getEvmRpcURls(params);
-  const providerBNB = ethers.getDefaultProvider(rpcUrl);
-  const providerETH = ethers.getDefaultProvider(rpcUrl);
+  const provider = !isEmpty(rpcUrl) ? new ethers.JsonRpcProvider(rpcUrl) : null;
 
   let address = currencyDetails?.walletaddress;
   let contractAddress = currencyDetails?.contractAddress;
@@ -105,11 +104,11 @@ const getBalance = async currencyDetails => {
   if (isEmpty(contractAddress)) {
     try {
       if (tokenType == 'BEP20') {
-        balance = await providerBNB.getBalance(address);
+        balance = await provider.getBalance(address);
         balance = ethers.formatEther(balance);
         balance = await convert(balance);
       } else if (tokenType == 'ERC20') {
-        balance = await providerETH.getBalance(address);
+        balance = await provider.getBalance(address);
         balance = ethers.formatEther(balance);
         balance = await convert(balance);
         console.log(balance, 'balance+++eth');
@@ -129,12 +128,12 @@ const getBalance = async currencyDetails => {
   else {
     try {
       if (tokenType == 'BEP20') {
-        contract = new ethers.Contract(contractAddress, BEP20, providerBNB);
+        contract = new ethers.Contract(contractAddress, BEP20, provider);
         balance = await contract.balanceOf(address);
         let decimals = await contract.decimals();
         balance = ethers.formatUnits(balance, decimals);
       } else if (tokenType == 'ERC20') {
-        contract = new ethers.Contract(contractAddress, BEP20, providerETH);
+        contract = new ethers.Contract(contractAddress, BEP20, provider);
         balance = await contract.balanceOf(address);
         let decimals = await contract.decimals();
         balance = ethers.formatUnits(balance, decimals);

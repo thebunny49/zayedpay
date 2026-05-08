@@ -5,6 +5,7 @@ import {
   SafeAreaView,
   TouchableOpacity,
   FlatList,
+  StyleSheet,
 } from 'react-native';
 import {Colors} from '../../../../Global/Theme/Colors';
 import themeContext from '../../../../Global/Theme/themeContext';
@@ -14,15 +15,128 @@ import {useFocusEffect} from '@react-navigation/native';
 import {addCurrencyDetails} from '../../../../Redux/Actions/walletDetailsAction';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import isEmpty from '../../../../Global/Helper/isEmpty';
-import {WalletConstants} from '../../../../config/Wallet/WalletConstants';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+
+const styles = theme =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    contentContainer: {
+      paddingBottom: 20,
+    },
+    searchWrap: {
+      marginBottom: 10,
+      marginTop: 10,
+    },
+    searchInner: {
+      marginHorizontal: 16,
+    },
+    listWrapper: {
+      flex: 1,
+    },
+    emptyText: {
+      color: Colors.GREY,
+      fontFamily: Fonts.Bold,
+      fontSize: 14,
+      alignSelf: 'center',
+      marginTop: 20,
+    },
+    tokenCard: {
+      borderRadius: 14,
+      elevation: 1,
+      shadowColor: Colors.GREY,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginHorizontal: 16,
+      marginTop: 4,
+      borderWidth: 1,
+      borderColor: Colors.CARDCOLOR,
+    },
+    tokenIconOuter: {
+      backgroundColor: Colors.CARDCOLOR,
+      borderRadius: 50,
+      alignSelf: 'center',
+      justifyContent: 'center',
+      alignItems: 'center',
+      width: 38,
+      height: 38,
+    },
+    leftCol: {
+      flex: 0.18,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rightCol: {
+      flex: 0.82,
+    },
+    rowTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 4,
+    },
+    rowBottom: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 2,
+    },
+    nameWrap: {
+      flex: 0.5,
+    },
+    amountWrap: {
+      flex: 0.5,
+      alignItems: 'flex-end',
+    },
+    tokenSymbol: {
+      fontFamily: Fonts.Bold,
+      fontSize: 14,
+      textAlign: 'left',
+    },
+    tokenBalance: {
+      fontFamily: Fonts.Bold,
+      fontSize: 14,
+    },
+    fiatLeftWrap: {
+      flex: 0.5,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    fiatRightWrap: {
+      flex: 0.5,
+      alignItems: 'flex-end',
+    },
+    fiatValue: {
+      fontFamily: Fonts.semiBold,
+      color: Colors.GREY,
+      textAlign: 'left',
+      fontSize: 12,
+    },
+    fiatTotal: {
+      fontFamily: Fonts.semiBold,
+      color: Colors.GREY,
+      fontSize: 12,
+    },
+    changeText: {
+      fontFamily: Fonts.semiBold,
+      marginHorizontal: 5,
+      fontSize: 12,
+    },
+  });
 
 const SendList = props => {
   //theme config
   const theme = useContext(themeContext);
+  const style = styles(theme);
   const navigation = useNavigation();
 
   const defaultCurrencyRedux = useSelector(
@@ -99,98 +213,60 @@ const SendList = props => {
           navigation.navigate('WalletSend');
         }}>
         <View
-          style={{
-            backgroundColor:
-              theme.theme == 'dark'
-                ? theme.PrimaryCardColor
-                : theme.cardBackground,
-            borderRadius: 5,
-            elevation: 1,
-            shadowColor: Colors.GREY,
-            shadowOffset: {width: 0, height: 2},
-            marginBottom: 10,
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 10,
-            paddingVertical: 10,
-            marginHorizontal: 20,
-            marginTop: 2,
-          }}>
-          <View style={{flex: 0.15}}>
+          style={[
+            style.tokenCard,
+            {
+              backgroundColor:
+                theme.theme === 'dark'
+                  ? theme.PrimaryCardColor
+                  : Colors.CARDCOLOR,
+            },
+          ]}>
+          <View style={style.leftCol}>
             <View
-              style={{
-                backgroundColor: Colors.GREY,
-                borderRadius: 50,
-                alignSelf: 'center',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: 35,
-                height: 35,
-              }}>
+              style={style.tokenIconOuter}>
               {CurrencyImages(
-                item?.imgUrl == ''
-                  ? ''
-                  : WalletConstants.apiURl + '/' + item?.imgUrl,
+                item?.imgUrl || '',
                 item?.tokenType,
                 item?.currencySymbol,
               )}
             </View>
           </View>
-          <View style={{flex: 0.8}}>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
-              <View style={{flex: 0.5}}>
+          <View style={style.rightCol}>
+            <View style={style.rowTop}>
+              <View style={style.nameWrap}>
                 <Text
                   style={{
-                    fontFamily: Fonts.Bold,
+                    ...style.tokenSymbol,
                     color: theme.text,
-                    textAlign: 'left',
-                    fontSize: 14,
                   }}>
                   {item.currencySymbol?.length > 10
                     ? item.currencySymbol?.slice(0, 8) + '...'
                     : item.currencySymbol}
                 </Text>
               </View>
-              <View style={{flex: 0.5}}>
-                <View
-                  style={{
-                    alignSelf: 'flex-end',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.Bold,
-                      color: theme.text,
-                      fontSize: 14,
-                    }}>
-                    {item.currencySymbol == 'BTC'
-                      ? item.balance?.toFixed(6)
-                      : item.currencySymbol == 'BNB'
-                      ? item.balance?.toFixed(4)
-                      : item.currencySymbol == 'ETH'
-                      ? item.balance?.toFixed(5)
-                      : item.currencySymbol == 'TRX'
-                      ? item.balance?.toFixed(3)
-                      : item.balance?.toFixed(3)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
-              <View
-                style={{
-                  flex: 0.5,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                }}>
+              <View style={style.amountWrap}>
                 <Text
                   style={{
-                    fontFamily: Fonts.semiBold,
-                    color: Colors.GREY,
-                    textAlign: 'left',
-                    fontSize: 12,
+                    ...style.tokenBalance,
+                    color: theme.text,
                   }}>
+                  {item.currencySymbol == 'BTC'
+                    ? item.balance?.toFixed(6)
+                    : item.currencySymbol == 'BNB'
+                    ? item.balance?.toFixed(4)
+                    : item.currencySymbol == 'ETH'
+                    ? item.balance?.toFixed(5)
+                    : item.currencySymbol == 'TRX'
+                    ? item.balance?.toFixed(3)
+                    : item.balance?.toFixed(3)}
+                </Text>
+              </View>
+            </View>
+            <View style={style.rowBottom}>
+              <View style={style.fiatLeftWrap}>
+                <Text
+                  style={style.fiatValue}>
                   {defaultCurrency}
                   {isNaN(parseFloat(item.fiatVal).toFixed(2)) == false
                     ? parseFloat(item.fiatVal).toFixed(2)
@@ -199,27 +275,21 @@ const SendList = props => {
 
                 <Text
                   style={{
-                    fontFamily: Fonts.semiBold,
+                    ...style.changeText,
                     color: item.change > 0 ? Colors.GREEN : Colors.RED,
-                    marginHorizontal: 5,
-                    fontSize: 12,
                   }}>
                   {item.change > 0 && '+'}
                   {item.change != '' ? item.change + '%' : ''}
                 </Text>
               </View>
-              <View style={{flex: 0.5}}>
+              <View style={style.fiatRightWrap}>
                 <View
                   style={{
                     alignSelf: 'flex-end',
                   }}>
                   <>
                     <Text
-                      style={{
-                        fontFamily: Fonts.semiBold,
-                        color: Colors.GREY,
-                        fontSize: 12,
-                      }}>
+                      style={style.fiatTotal}>
                       {defaultCurrency}
                       {(item.balance * parseFloat(item?.fiatVal)).toFixed(2)}
                     </Text>
@@ -237,24 +307,28 @@ const SendList = props => {
       <SafeAreaView
         style={{
           flex: 0,
-          backgroundColor: theme.background,
+          backgroundColor: Colors.PRIMARY,
         }}
       />
 
-      <AppHeader name={'Send'} leftImage={'back'} />
       <SafeAreaView
         style={{
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <KeyboardAwareScrollView showsVerticalScrollIndicator={false}>
-          <View style={{marginBottom: 10, marginTop: 10}}>
-            <View style={{marginHorizontal: 20}}>
+        <AppMainHeader name={'Send'} leftImage={'backMain'} />
+      <SafeAreaView
+        style={style.container}>
+        <KeyboardAwareScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={style.contentContainer}>
+          <View style={style.searchWrap}>
+            <View style={style.searchInner}>
               <Search onChangeText={onChangeSearch} value={searchQuery} />
             </View>
           </View>
 
-          <View style={{flex: 1}}>
+          <View style={style.listWrapper}>
             {filterdData.length != 0 && balValStatus != false ? (
               <FlatList
                 data={filterdData}
@@ -268,20 +342,14 @@ const SendList = props => {
               />
             ) : (
               <View>
-                <Text
-                  style={{
-                    color: Colors.GREY,
-                    fontFamily: Fonts.Bold,
-                    fontSize: 14,
-                    alignSelf: 'center',
-                    marginTop: 20,
-                  }}>
+                <Text style={style.emptyText}>
                   No Assets Found !
                 </Text>
               </View>
             )}
           </View>
         </KeyboardAwareScrollView>
+      </SafeAreaView>
       </SafeAreaView>
     </>
   );

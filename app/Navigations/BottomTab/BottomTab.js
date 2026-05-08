@@ -1,5 +1,5 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import React, {useContext, useEffect, useRef} from 'react';
+import React, {useContext, useMemo} from 'react';
 import {
   Image,
   SafeAreaView,
@@ -8,9 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Icon, {AppIcons} from '../../Global/Components/AppIcons';
 import {Colors} from '../../Global/Theme/Colors';
-import * as Animatable from 'react-native-animatable';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import themeContext from '../../Global/Theme/themeContext';
 import {Images} from '../../assets/Images/Images';
@@ -42,17 +40,17 @@ const OptionLists = [
   },
   {
     route: 'SwapHome',
-    label: 'FX Swap',
+    label: 'Zayedpay Swap',
     selectedimage: Images?.SwapSelect,
     nonimage: Images?.SwapNon,
-    // component: SwapHome,
-    component: EmptyScreen,
+    component: SwapHome,
+    // component: EmptyScreen,
   },
   {
     route: 'Market',
     label: 'Market',
-    selectedimage: Images?.SwapSelect,
-    nonimage: Images?.SwapNon,
+    selectedimage: Images?.MarketNon,
+    nonimage: Images?.MarketNon,
     component: Market,
   },
   {
@@ -60,8 +58,8 @@ const OptionLists = [
     label: 'Settings',
     selectedimage: Images?.settingSelect,
     nonimage: Images?.settingNon,
-    // component: SettingsHome,
-    component: EmptyScreen,
+    component: SettingsHome,
+    // component: EmptyScreen,
   },
 ];
 
@@ -105,20 +103,13 @@ const TabButton = props => {
       ) : (
         <View style={styles.btn}>
           <Image
-            style={[styles.icon, focused ? styles.iconFocused : null]}
-            source={
-              index === 0
-                ? focused
-                  ? Images?.walletSelect
-                  : Images?.walletNon
-                : index === 1
-                ? focused
-                  ? Images?.layerSelect
-                  : Images?.layerNon
-                : focused
-                ? Images?.settingSelect
-                : Images?.settingNon
-            }
+            style={[
+              styles.icon,
+              {
+                tintColor: focused ? '#111827' : '#9CA3AF',
+              },
+            ]}
+            source={focused ? item.selectedimage : item.nonimage}
           />
           <Text style={[styles.tabLabel, focused ? styles.tabLabelFocused : null]}>
             {item.label}
@@ -137,15 +128,18 @@ export default function BottomTab() {
     state => state.walletIndexReducer.index,
   );
 
-  const filteredWallet = walletDetails[selectedWalletIndex]?.filter(
-    (item, index) => {
-      if (item?.currencySymbol == 'ETH' || item?.currencySymbol == 'BNB') {
-        return item;
-      }
-    },
+  const filteredWallet = useMemo(
+    () =>
+      walletDetails?.[selectedWalletIndex]?.filter(
+        item => item?.currencySymbol == 'ETH' || item?.currencySymbol == 'BNB',
+      ) || [],
+    [walletDetails, selectedWalletIndex],
   );
 
-  const TabArr = filteredWallet?.length > 0 ? OptionLists : OptionLists2;
+  const TabArr = useMemo(
+    () => (filteredWallet?.length > 0 ? OptionLists : OptionLists2),
+    [filteredWallet?.length],
+  );
 
   return (
     <SafeAreaView style={{flex: 1}}>
@@ -153,6 +147,8 @@ export default function BottomTab() {
         screenOptions={{
           tabBarHideOnKeyboard: true,
           headerShown: false,
+          lazy: true,
+          freezeOnBlur: true,
           tabBarStyle: {
             height: 74 + insets.bottom,
             backgroundColor: '#F4F6FA',
@@ -214,17 +210,14 @@ const styles = StyleSheet.create({
     width: 20,
     resizeMode: 'contain',
   },
-  iconFocused: {
-    tintColor: '#2A8FE8',
-  },
   tabLabel: {
     marginTop: 3,
     fontFamily: Fonts.Medium,
     fontSize: 10,
-    color: '#9AA3B2',
+    color: '#9CA3AF',
   },
   tabLabelFocused: {
-    color: '#2A8FE8',
+    color: '#111827',
   },
   centerButton: {
     width: 46,

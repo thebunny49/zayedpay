@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   FlatList,
   Alert,
+  Modal,
 } from 'react-native';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Images} from '../../../../assets/Images/Images';
@@ -34,7 +35,7 @@ import uuid from 'react-native-uuid';
 import {updateInnerArray} from '../../../../Global/Helper/HelperJSFunc';
 import {getMarkCapId} from '../../../../FiatActions/CoinmarketCap';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
-import {WalletConstants} from '../../../../config/Wallet/WalletConstants';
+import {saveCustomNetwork} from '../../../../BlockChainActions/NetworkStore';
 
 const AddCustomToken = props => {
   //theme config
@@ -53,6 +54,13 @@ const AddCustomToken = props => {
   const [evmType, setEvmType] = useState('');
   const [netWorkName, setNetWorkName] = useState('');
   const [capId, setCapId] = useState('');
+  const [allowManualTokenInput, setAllowManualTokenInput] = useState(false);
+  const [showNetworkModal, setShowNetworkModal] = useState(false);
+  const [customNetworkName, setCustomNetworkName] = useState('');
+  const [customNetworkSymbol, setCustomNetworkSymbol] = useState('');
+  const [customNetworkRpc, setCustomNetworkRpc] = useState('');
+  const [customNetworkExplorer, setCustomNetworkExplorer] = useState('');
+  const [customNetworkType, setCustomNetworkType] = useState('ERC20');
 
   const walletList = useSelector(state => state.walletReducer.walletList);
   const defaultCurrencyRedux = useSelector(
@@ -118,6 +126,7 @@ const AddCustomToken = props => {
     setTokenSymbol('');
     setDecimals('');
     setSearchQuery('');
+    setAllowManualTokenInput(false);
   };
 
   //for getting token details by pasting contract address
@@ -145,8 +154,13 @@ const AddCustomToken = props => {
       setDecimals(decimal);
       setTokenSymbol(tokenSymbol);
       setCapId(tokenId);
+      setAllowManualTokenInput(false);
     } else {
-      Toast.show(msg);
+      setTokenName('');
+      setTokenSymbol('');
+      setDecimals('');
+      setAllowManualTokenInput(true);
+      Toast.show(msg || 'Auto-fetch failed. Enter token details manually.');
       setLoader(false);
     }
   };
@@ -295,7 +309,46 @@ const AddCustomToken = props => {
       }
     }
   };
-  let image = tokenSymbol ? WalletConstants.apiURl + '/' + imgUrl : imgUrl;
+
+  const resetCustomNetworkForm = () => {
+    setCustomNetworkName('');
+    setCustomNetworkSymbol('');
+    setCustomNetworkRpc('');
+    setCustomNetworkExplorer('');
+    setCustomNetworkType('ERC20');
+  };
+
+  const handleAddCustomNetwork = async () => {
+    const name = customNetworkName?.trim();
+    const symbol = customNetworkSymbol?.trim()?.toUpperCase();
+    const rpcUrl = customNetworkRpc?.trim();
+    const explorerURL = customNetworkExplorer?.trim();
+    if (isEmpty(name) || isEmpty(symbol) || isEmpty(rpcUrl)) {
+      Toast.show('Please fill network name, symbol and RPC URL');
+      return;
+    }
+    const {status, msg} = await saveCustomNetwork({
+      currencyName: name,
+      currencySymbol: symbol,
+      tokenType: customNetworkType,
+      evmType: symbol,
+      imgUrl: '',
+      rpcUrl: rpcUrl,
+      explorerURL: explorerURL,
+    });
+    if (!status) {
+      Toast.show(msg || 'Unable to add custom network');
+      return;
+    }
+    await setSelectedNetwork();
+    setTokenType(customNetworkType);
+    setNetWorkName(name);
+    setImgUrl('');
+    setEvmType(symbol);
+    setShowNetworkModal(false);
+    resetCustomNetworkForm();
+    Toast.show('Custom network added');
+  };
   return (
     <SafeAreaView
       style={{
@@ -348,7 +401,7 @@ const AddCustomToken = props => {
                 alignItems: 'center',
               }}>
               {CurrencyImages(
-                imgUrl != '' ? image : '',
+                imgUrl || '',
                 tokenType,
                 netWorkName,
               )}
@@ -414,7 +467,7 @@ const AddCustomToken = props => {
           onChangeText={tokenName => {
             setTokenName(tokenName);
           }}
-          editable={false}
+          editable={allowManualTokenInput}
           borderColor={'transparent'}
           borderRadius={8}
           height={55}
@@ -430,7 +483,7 @@ const AddCustomToken = props => {
           onChangeText={tokenSymbol => {
             setTokenSymbol(tokenSymbol);
           }}
-          editable={false}
+          editable={allowManualTokenInput}
           borderColor={'transparent'}
           borderRadius={8}
           height={55}
@@ -448,7 +501,7 @@ const AddCustomToken = props => {
           }}
           maxLength={6}
           borderColor={'transparent'}
-          editable={false}
+          editable={allowManualTokenInput}
           borderRadius={8}
           height={55}
           alignSelf={'center'}
@@ -538,14 +591,35 @@ const AddCustomToken = props => {
           },
         }}>
         <View>
-          <Text
+          <View
             style={{
               marginHorizontal: 20,
-              fontFamily: Fonts.semiBold,
-              color: Colors.GREY,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}>
-            Select Network
-          </Text>
+            <Text
+              style={{
+                fontFamily: Fonts.semiBold,
+                color: Colors.GREY,
+              }}>
+              Select Network
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                refRBSheet.current.close();
+                setShowNetworkModal(true);
+              }}>
+              <Text
+                style={{
+                  fontFamily: Fonts.semiBold,
+                  color: Colors.PRIMARY,
+                  fontSize: 12,
+                }}>
+                + Add Custom Network
+              </Text>
+            </TouchableOpacity>
+          </View>
           <View style={{marginTop: 10, marginHorizontal: 20}}>
             <Search onChangeText={onChangeSearch} value={searchQuery} />
           </View>
@@ -614,6 +688,164 @@ const AddCustomToken = props => {
           </View>
         </View>
       </RBSheet>
+
+      <Modal
+        transparent
+        visible={showNetworkModal}
+        animationType="fade"
+        onRequestClose={() => setShowNetworkModal(false)}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.45)',
+            justifyContent: 'center',
+            paddingHorizontal: 16,
+          }}>
+          <View
+            style={{
+              borderRadius: 16,
+              backgroundColor: theme.background,
+              paddingHorizontal: 14,
+              paddingVertical: 16,
+            }}>
+            <Text
+              style={{
+                fontFamily: Fonts.semiBold,
+                color: theme.text,
+                fontSize: 16,
+                marginBottom: 8,
+              }}>
+              Add Custom Network
+            </Text>
+
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'Network Name (e.g. Polygon)'}
+              value={customNetworkName}
+              onChangeText={setCustomNetworkName}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'Symbol (e.g. MATIC)'}
+              value={customNetworkSymbol}
+              onChangeText={setCustomNetworkSymbol}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'RPC URL'}
+              value={customNetworkRpc}
+              onChangeText={setCustomNetworkRpc}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'Explorer URL (optional)'}
+              value={customNetworkExplorer}
+              onChangeText={setCustomNetworkExplorer}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+
+            <View
+              style={{
+                flexDirection: 'row',
+                marginTop: 4,
+                marginBottom: 8,
+              }}>
+              <TouchableOpacity
+                onPress={() => setCustomNetworkType('ERC20')}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  marginRight: 8,
+                  backgroundColor:
+                    customNetworkType === 'ERC20'
+                      ? Colors.PRIMARY
+                      : theme.cardBackground,
+                }}>
+                <Text
+                  style={{
+                    color:
+                      customNetworkType === 'ERC20' ? Colors.WHITE : theme.text,
+                    fontFamily: Fonts.semiBold,
+                    fontSize: 12,
+                  }}>
+                  EVM (ERC20 style)
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setCustomNetworkType('BEP20')}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor:
+                    customNetworkType === 'BEP20'
+                      ? Colors.PRIMARY
+                      : theme.cardBackground,
+                }}>
+                <Text
+                  style={{
+                    color:
+                      customNetworkType === 'BEP20' ? Colors.WHITE : theme.text,
+                    fontFamily: Fonts.semiBold,
+                    fontSize: 12,
+                  }}>
+                  EVM (BEP20 style)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+              <AppButton
+                value={'Cancel'}
+                width={'48%'}
+                height={44}
+                borderRadius={10}
+                backgroundColor={theme.cardBackground}
+                fontColor={theme.text}
+                fontFamily={Fonts.semiBold}
+                onPress={() => {
+                  setShowNetworkModal(false);
+                  resetCustomNetworkForm();
+                }}
+              />
+              <AppButton
+                value={'Save'}
+                width={'48%'}
+                height={44}
+                borderRadius={10}
+                backgroundColor={Colors.PRIMARY}
+                fontColor={Colors.WHITE}
+                fontFamily={Fonts.semiBold}
+                onPress={handleAddCustomNetwork}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
