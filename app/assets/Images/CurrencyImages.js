@@ -3,30 +3,112 @@ import {Image, ImageBackground} from 'react-native';
 import {Images} from './Images';
 import isEmpty from '../../Global/Helper/isEmpty';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
+import {getCapIdForSymbol} from '../../config/Wallet/CoinMarketCapIds';
 
-export const CurrencyImages = (url, tokenType, currencySymbol) => {
+/** CoinMarketCap static coin icon (64px). */
+export const coinMarketCapIconUrl = capId => {
+  const id =
+    capId !== null && capId !== undefined && capId !== ''
+      ? String(capId).trim()
+      : '';
+  if (!id || id === '0') {
+    return '';
+  }
+  return `https://s2.coinmarketcap.com/static/img/coins/64x64/${id}.png`;
+};
+
+/** Trust Wallet asset repo (matches API paths like blockchains/ethereum/...). */
+export const trustWalletIconUrl = imgUrl => {
+  const path = (imgUrl || '').trim();
+  if (!path.startsWith('blockchains/')) {
+    return '';
+  }
+  return `https://raw.githubusercontent.com/trustwallet/assets/master/${path}`;
+};
+
+const SYMBOL_ICON_MAP = {
+  BTC: coinMarketCapIconUrl(1),
+  ETH: coinMarketCapIconUrl(1027),
+  BNB: coinMarketCapIconUrl(1839),
+  TRX: coinMarketCapIconUrl(1958),
+  USDT: coinMarketCapIconUrl(825),
+  USDC: coinMarketCapIconUrl(3408),
+};
+
+const normalizeBackendImgUrl = url => {
+  if (isEmpty(url)) {
+    return '';
+  }
+  const raw = `${url}`.trim();
+  if (raw.startsWith('http')) {
+    return raw;
+  }
+  return `${WalletConstants.apiURl}/${raw}`.replace(/([^:]\/)\/+/g, '$1');
+};
+
+const resolveCapId = (capId, currencySymbol) => {
+  if (capId !== null && capId !== undefined && capId !== '' && capId !== 0) {
+    return capId;
+  }
+  return getCapIdForSymbol(currencySymbol);
+};
+
+/** Resolve icon URL: CMC → Trust Wallet path → backend → symbol fallback. */
+export const resolveCurrencyIconUrl = (url, currencySymbol, capId) => {
+  const resolvedCapId = resolveCapId(capId, currencySymbol);
+  const cmcUrl = coinMarketCapIconUrl(resolvedCapId);
+  if (!isEmpty(cmcUrl)) {
+    return cmcUrl;
+  }
+
+  const trustUrl = trustWalletIconUrl(url);
+  if (!isEmpty(trustUrl)) {
+    return trustUrl;
+  }
+
+  const backendUrl = normalizeBackendImgUrl(url);
+  if (!isEmpty(backendUrl)) {
+    return backendUrl;
+  }
+
   const formattedSymbol = (currencySymbol || '').toUpperCase();
-  const symbolIconMap = {
-    BTC: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1.png',
-    ETH: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1027.png',
-    BNB: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1839.png',
-    TRX: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1958.png',
-    USDT: 'https://s2.coinmarketcap.com/static/img/coins/64x64/825.png',
-    USDC: 'https://s2.coinmarketcap.com/static/img/coins/64x64/3408.png',
-  };
-  const normalizedUrl = !isEmpty(url)
-    ? `${url}`.startsWith('http')
-      ? url
-      : `${WalletConstants.apiURl}/${url}`.replace(/([^:]\/)\/+/g, '$1')
-    : '';
-  const remoteIconUrl = !isEmpty(normalizedUrl)
-    ? normalizedUrl
-    : symbolIconMap[formattedSymbol] || '';
-  const FallbackCurrencyImage = () => {
-    const [hasError, setHasError] = useState(false);
-    const showFallback = hasError || isEmpty(remoteIconUrl);
+  return SYMBOL_ICON_MAP[formattedSymbol] || '';
+};
 
-    if (showFallback) {
+const collectIconCandidates = (url, currencySymbol, capId) => {
+  const seen = new Set();
+  const list = [];
+  const add = candidate => {
+    if (isEmpty(candidate) || seen.has(candidate)) {
+      return;
+    }
+    seen.add(candidate);
+    list.push(candidate);
+  };
+
+  add(resolveCurrencyIconUrl(url, currencySymbol, capId));
+
+  const resolvedCapId = resolveCapId(capId, currencySymbol);
+  add(coinMarketCapIconUrl(resolvedCapId));
+  add(trustWalletIconUrl(url));
+  add(normalizeBackendImgUrl(url));
+
+  const formattedSymbol = (currencySymbol || '').toUpperCase();
+  add(SYMBOL_ICON_MAP[formattedSymbol]);
+
+  return list;
+};
+
+export const CurrencyImages = (url, tokenType, currencySymbol, capId) => {
+  const candidates = collectIconCandidates(url, currencySymbol, capId);
+  const primaryUrl = candidates[0] || '';
+
+  const TokenIcon = () => {
+    const [index, setIndex] = useState(0);
+    const uri = candidates[index] || '';
+    const failed = index >= candidates.length;
+
+    if (failed || isEmpty(uri)) {
       return (
         <ImageBackground
           style={{
@@ -47,13 +129,17 @@ export const CurrencyImages = (url, tokenType, currencySymbol) => {
           height: 28,
           borderRadius: 20,
         }}
-        source={{
-          uri: remoteIconUrl,
+        source={{uri}}
+        onError={() => {
+          setIndex(prev => prev + 1);
         }}
-        onError={() => setHasError(true)}
       />
     );
   };
 
-  return <FallbackCurrencyImage />;
+  return (
+    <TokenIcon
+      key={`${currencySymbol || ''}_${capId || ''}_${url || ''}_${candidates.join('|')}`}
+    />
+  );
 };

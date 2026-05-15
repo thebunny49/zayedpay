@@ -20,8 +20,13 @@ import {
   addWallet,
 } from '../../../Redux/Actions/walletDetailsAction';
 import {updateObjectProperty} from '../../../Global/Helper/HelperJSFunc';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const HomeCurrencyList = props => {
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, valueTextAlign, numericWritingDirection, isRtl} =
+    useDirection();
   const {
     filterdData,
     onScroll,
@@ -85,22 +90,23 @@ const HomeCurrencyList = props => {
           setWalletDetailsinRedux(item);
           navigation.navigate('WalletHistory');
         }}>
-        <View style={styles.assetCard}>
+        <View style={[styles.assetCard, {flexDirection: rowDirection}]}>
           <View style={styles.assetIconWrap}>
             {CurrencyImages(
               item?.imgUrl || '',
               item?.tokenType,
               item?.currencySymbol,
+              item?.capId,
             )}
           </View>
 
           <View style={styles.assetInfo}>
-            <Text style={[styles.assetName, {color: theme.text}]}>
+            <Text style={[styles.assetName, {color: theme.text, textAlign}]}>
               {item.currencyName?.length > 14
                 ? item.currencyName?.slice(0, 14) + '...'
                 : item.currencyName || item.currencySymbol}
             </Text>
-            <Text style={styles.assetSub}>
+            <Text style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}>
               {!isEmpty(item?.balance)
                 ? item.currencySymbol == 'BTC'
                   ? item.balance?.toFixed(4)
@@ -112,11 +118,23 @@ const HomeCurrencyList = props => {
             </Text>
           </View>
 
-          <View style={styles.assetRight}>
+          <View
+            style={[
+              styles.assetRight,
+              {alignItems: isRtl ? 'flex-start' : 'flex-end'},
+            ]}>
             {loader ? (
               <CardSkeleton />
             ) : (
-              <Text style={[styles.assetAmount, {color: theme.text}]}>
+              <Text
+                style={[
+                  styles.assetAmount,
+                  {
+                    color: theme.text,
+                    textAlign: valueTextAlign,
+                    writingDirection: numericWritingDirection,
+                  },
+                ]}>
                 {defaultCurrency}
                 {!isEmpty(item.balance * parseFloat(item?.fiatVal))
                   ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
@@ -128,6 +146,7 @@ const HomeCurrencyList = props => {
             <Text
               style={[
                 styles.assetChange,
+                {textAlign: valueTextAlign, writingDirection: numericWritingDirection},
                 {color: !isEmpty(item.change) && item.change > 0 ? Colors.GREEN : Colors.RED},
               ]}>
               {!isEmpty(item.change) ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%` : '~ 0%'}
@@ -157,7 +176,7 @@ const HomeCurrencyList = props => {
           }}>
           <Text
             style={{fontFamily: Fonts.semiBold, color: theme.text, fontSize: 12}}>
-            + Import Custom Token
+            {t('walletHome.importCustomToken')}
           </Text>
         </TouchableOpacity>
 
@@ -219,13 +238,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginEnd: 10,
     overflow: 'hidden',
   },
-  assetInfo: {flex: 1},
+  assetInfo: {flex: 1, minWidth: 0},
   assetName: {fontFamily: Fonts.Bold, fontSize: 16},
   assetSub: {marginTop: 2, fontFamily: Fonts.Medium, color: '#6B7280', fontSize: 13},
-  assetRight: {alignItems: 'flex-end'},
+  assetRight: {flexShrink: 0, minWidth: 72},
   assetAmount: {fontFamily: Fonts.Bold, fontSize: 16},
   assetChange: {marginTop: 2, fontFamily: Fonts.semiBold, fontSize: 13},
 });

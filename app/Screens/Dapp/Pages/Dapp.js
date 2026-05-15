@@ -41,9 +41,44 @@ import {Searchbar} from 'react-native-paper';
 import AppLoader from '../../../Global/Components/AppLoader';
 import DappSkeletonLoader from '../Components/DappSkeleton';
 import LinearGradient from 'react-native-linear-gradient';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
+
+const CATEGORY_LABEL_KEYS = {
+  Defi: 'dapps.categories.defi',
+  DeFi: 'dapps.categories.defi',
+  'Smart Chain': 'dapps.categories.smartChain',
+  Marketplaces: 'dapps.categories.marketplaces',
+  All: 'dapps.categories.all',
+};
+
+const DAPP_DESC_KEYS = {
+  powerpool: 'dapps.cards.powerpoolDesc',
+  pancakeswap: 'dapps.cards.pancakeswapDesc',
+  venus: 'dapps.cards.venusDesc',
+  surntf: 'dapps.cards.surntfDesc',
+};
+
+const normalizeDappTitleKey = title =>
+  String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+const translateCategoryName = (name, t) => {
+  const trimmed = name?.trim?.();
+  const key = CATEGORY_LABEL_KEYS[trimmed];
+  return key ? t(key) : trimmed || '';
+};
+
+const translateDappDescription = (title, description, t) => {
+  const mapKey = DAPP_DESC_KEYS[normalizeDappTitleKey(title)];
+  return mapKey ? t(mapKey) : description;
+};
 
 const Dapp = props => {
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
   const style = styles(theme);
   const dispatch = useDispatch();
   const [category, setCategries] = useState([]);
@@ -216,11 +251,11 @@ const Dapp = props => {
             start={{x: 0, y: 0.5}}
             end={{x: 1, y: 0.5}}
             style={style.tabPillActive}>
-            <Text style={style.tabTextActive}>{item.categoryName}</Text>
+            <Text style={style.tabTextActive}>{translateCategoryName(item.categoryName, t)}</Text>
           </LinearGradient>
         ) : (
           <View style={style.tabPill}>
-            <Text style={style.tabText}>{item.categoryName}</Text>
+            <Text style={style.tabText}>{translateCategoryName(item.categoryName, t)}</Text>
           </View>
         )}
       </TouchableOpacity>
@@ -242,13 +277,19 @@ const Dapp = props => {
             ethersJsContent: ethersJsContent,
           });
         }}
-        style={style.dappCard}>
+        style={[style.dappCard, {flexDirection: rowDirection}]}>
         <View style={style.dappIconWrap}>
           {formSvgUrl(WalletConstants.apiURl, item?.appimage)}
         </View>
-        <View style={style.dappTextWrap}>
-          <Text style={style.dappTitle}>{item.title}</Text>
-          <Text style={style.dappDesc}>{item.description}</Text>
+        <View
+          style={[
+            style.dappTextWrap,
+            {marginLeft: isRtl ? 0 : 10, marginRight: isRtl ? 10 : 0},
+          ]}>
+          <Text style={[style.dappTitle, {textAlign}]}>{item.title}</Text>
+          <Text style={[style.dappDesc, {textAlign}]}>
+            {translateDappDescription(item.title, item.description, t)}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -256,9 +297,14 @@ const Dapp = props => {
 
   const renderItemWithCategory = ({item}) => (
     <View style={style.sectionWrap}>
-      <View style={style.sectionHeader}>
-        <Text style={style.categorys}>{item?.categoryName}</Text>
-        <Icon type={AppIcons.Feather} name={'chevron-up'} size={18} color={'#111827'} />
+      <View style={[style.sectionHeader, {flexDirection: rowDirection}]}>
+        <Text style={[style.categorys, {textAlign}]}>{translateCategoryName(item?.categoryName, t)}</Text>
+        <Icon
+          type={AppIcons.Feather}
+          name={isRtl ? 'chevron-down' : 'chevron-up'}
+          size={18}
+          color={'#111827'}
+        />
       </View>
       <FlatList
         data={item?.dapps}
@@ -291,11 +337,11 @@ const Dapp = props => {
           style={{flex: 1}}
           scrollEnabled={true}
           showsVerticalScrollIndicator={false}>
-      <AppMainHeader name={'Dapps'} leftImage={'backMain'} />
+      <AppMainHeader name={t('dapps.title')} leftImage={'backMain'} />
 
           <View style={{marginHorizontal: 12, marginTop: 10}}>
             <Searchbar
-              placeholder="Search URL"
+              placeholder={t('dapps.searchUrlPlaceholder')}
               style={{
                 backgroundColor: '#FFFFFF',
                 alignSelf: 'flex-start',
@@ -312,6 +358,7 @@ const Dapp = props => {
                 color: '#111827',
                 fontSize: 14,
                 fontFamily: Fonts.Medium,
+                textAlign,
               }}
               selectionColor={'#111827'}
               onChangeText={redirecturl => setUrl(redirecturl)}

@@ -8,6 +8,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../localization/DirectionProvider';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../Global/Components/AppIcons';
 import {Fonts} from '../../assets/Fonts/Fonts';
@@ -56,12 +58,39 @@ const STAKE_POOLS = [
   },
 ];
 
-const FILTERS = ['All', 'Flexible', 'Locked'];
+const FILTER_IDS = ['All', 'Flexible', 'Locked'];
 
 const Staking = () => {
   const theme = useContext(themeContext);
   const navigation = useNavigation();
+  const {t} = useTranslation();
+  const {rowDirection, isRtl} = useDirection();
   const [activeFilter, setActiveFilter] = useState('All');
+
+  const formatLockup = raw => {
+    if (!raw) {
+      return '';
+    }
+    const s = String(raw).trim();
+    if (s.toLowerCase() === 'flexible') {
+      return t('staking.lockupFlexible');
+    }
+    const m = s.match(/^(\d+)\s*days?$/i);
+    if (m) {
+      return t('staking.lockupDays', {count: Number(m[1])});
+    }
+    return s;
+  };
+
+  const filterLabel = id => {
+    if (id === 'All') {
+      return t('staking.filterAll');
+    }
+    if (id === 'Flexible') {
+      return t('staking.filterFlexible');
+    }
+    return t('staking.filterLocked');
+  };
 
   const filteredPools = useMemo(() => {
     if (activeFilter === 'All') {
@@ -75,7 +104,7 @@ const Staking = () => {
 
   const renderPool = pool => (
     <View key={pool.id} style={styles.poolCard}>
-      <View style={styles.poolHeader}>
+      <View style={[styles.poolHeader, {flexDirection: rowDirection}]}>
         <View
           style={[
             styles.poolBadge,
@@ -87,41 +116,43 @@ const Staking = () => {
         </View>
         <View style={styles.poolHeaderText}>
           <Text style={styles.poolName}>{pool.name}</Text>
-          <Text style={styles.poolSub}>Stake {pool.symbol} • Earn rewards</Text>
+          <Text style={styles.poolSub}>
+            {t('staking.poolSub', {symbol: pool.symbol})}
+          </Text>
         </View>
         <View style={styles.poolApyWrap}>
           <Text style={styles.poolApy}>{pool.apy.toFixed(1)}%</Text>
-          <Text style={styles.poolApyLabel}>APY</Text>
+          <Text style={styles.poolApyLabel}>{t('staking.apyLabel')}</Text>
         </View>
       </View>
 
-      <View style={styles.poolMetaRow}>
+      <View style={[styles.poolMetaRow, {flexDirection: rowDirection}]}>
         <View style={styles.poolMetaItem}>
-          <Text style={styles.poolMetaLabel}>Min stake</Text>
+          <Text style={styles.poolMetaLabel}>{t('staking.minStake')}</Text>
           <Text style={styles.poolMetaValue}>{pool.minStake}</Text>
         </View>
         <View style={styles.poolMetaDivider} />
         <View style={styles.poolMetaItem}>
-          <Text style={styles.poolMetaLabel}>Lockup</Text>
-          <Text style={styles.poolMetaValue}>{pool.lockup}</Text>
+          <Text style={styles.poolMetaLabel}>{t('staking.lockup')}</Text>
+          <Text style={styles.poolMetaValue}>{formatLockup(pool.lockup)}</Text>
         </View>
         <View style={styles.poolMetaDivider} />
         <View style={styles.poolMetaItem}>
-          <Text style={styles.poolMetaLabel}>Network</Text>
+          <Text style={styles.poolMetaLabel}>{t('staking.network')}</Text>
           <Text style={styles.poolMetaValue}>{pool.symbol}</Text>
         </View>
       </View>
 
       <TouchableOpacity
         activeOpacity={0.9}
-        style={[styles.stakeBtn, {backgroundColor: pool.accent}]}
+        style={[styles.stakeBtn, {backgroundColor: pool.accent, flexDirection: rowDirection}]}
         onPress={() => {
           navigation.navigate('StakingOverview', {pool});
         }}>
-        <Text style={styles.stakeBtnText}>Stake {pool.symbol}</Text>
+        <Text style={styles.stakeBtnText}>{t('staking.stakeToken', {symbol: pool.symbol})}</Text>
         <Icon
           type={AppIcons.Feather}
-          name={'arrow-right'}
+          name={isRtl ? 'arrow-left' : 'arrow-right'}
           size={16}
           color={'#FFFFFF'}
         />
@@ -131,17 +162,17 @@ const Staking = () => {
 
   return (
     <SafeAreaView style={[styles.container, {backgroundColor: theme.background}]}>
-      <AppMainHeader name={'Staking'} leftImage={'backMain'} />
+      <AppMainHeader name={t('staking.title')} leftImage={'backMain'} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.heroCard}>
-          <View style={styles.heroTop}>
+          <View style={[styles.heroTop, {flexDirection: rowDirection}]}>
             <View>
-              <Text style={styles.heroLabel}>Total Staked</Text>
+              <Text style={styles.heroLabel}>{t('staking.totalStaked')}</Text>
               <Text style={styles.heroValue}>$0.00</Text>
-              <Text style={styles.heroSub}>≈ 0 across 0 pools</Text>
+              <Text style={styles.heroSub}>{t('staking.heroSub', {amount: 0, count: 0})}</Text>
             </View>
             <View style={styles.heroIconWrap}>
               <Icon
@@ -153,23 +184,23 @@ const Staking = () => {
             </View>
           </View>
 
-          <View style={styles.heroStatsRow}>
+          <View style={[styles.heroStatsRow, {flexDirection: rowDirection}]}>
             <View style={styles.heroStat}>
-              <Text style={styles.heroStatLabel}>Rewards earned</Text>
+              <Text style={styles.heroStatLabel}>{t('staking.rewardsEarned')}</Text>
               <Text style={styles.heroStatValue}>$0.00</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStat}>
-              <Text style={styles.heroStatLabel}>Avg. APY</Text>
+              <Text style={styles.heroStatLabel}>{t('staking.avgApy')}</Text>
               <Text style={styles.heroStatValue}>5.9%</Text>
             </View>
           </View>
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Available Pools</Text>
-          <View style={styles.filterRow}>
-            {FILTERS.map(item => {
+        <View style={[styles.sectionHeader, {flexDirection: rowDirection}]}>
+          <Text style={styles.sectionTitle}>{t('staking.availablePools')}</Text>
+          <View style={[styles.filterRow, {flexDirection: rowDirection}]}>
+            {FILTER_IDS.map(item => {
               const isActive = item === activeFilter;
               return (
                 <TouchableOpacity
@@ -185,7 +216,7 @@ const Staking = () => {
                       styles.filterChipText,
                       isActive && styles.filterChipTextActive,
                     ]}>
-                    {item}
+                    {filterLabel(item)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -201,13 +232,13 @@ const Staking = () => {
               size={32}
               color={'#9CA3AF'}
             />
-            <Text style={styles.emptyText}>No pools match this filter</Text>
+            <Text style={styles.emptyText}>{t('staking.emptyFilter')}</Text>
           </View>
         ) : (
           filteredPools.map(renderPool)
         )}
 
-        <View style={styles.infoCard}>
+        <View style={[styles.infoCard, {flexDirection: rowDirection}]}>
           <View style={styles.infoIconWrap}>
             <Icon
               type={AppIcons.Feather}
@@ -217,11 +248,8 @@ const Staking = () => {
             />
           </View>
           <View style={styles.infoTextWrap}>
-            <Text style={styles.infoTitle}>About staking</Text>
-            <Text style={styles.infoBody}>
-              Earn passive rewards by locking your assets in supported pools.
-              APYs are estimates and may vary based on network conditions.
-            </Text>
+            <Text style={styles.infoTitle}>{t('staking.aboutTitle')}</Text>
+            <Text style={styles.infoBody}>{t('staking.aboutBody')}</Text>
           </View>
         </View>
       </ScrollView>

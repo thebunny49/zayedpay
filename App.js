@@ -1,4 +1,4 @@
-import React, {useContext, useEffect} from 'react';
+import React, {useContext} from 'react';
 import Routes from './app/Navigations/Routes';
 import {Provider} from 'react-redux';
 import {TabContextProvider} from './app/Navigations/TabContent';
@@ -19,12 +19,13 @@ import {Images} from './app/assets/Images/Images';
 import {SvgXml} from 'react-native-svg';
 import {Colors} from './app/Global/Theme/Colors';
 import themeContext from './app/Global/Theme/themeContext';
+import {DirectionProvider} from './app/localization/DirectionProvider';
+import LanguageHydrationGate from './app/localization/LanguageHydrationGate';
 
 const persistor = persistStore(setupStore);
 const App = () => {
   const netInfo = useNetInfo();
   const theme = useContext(themeContext);
-  //check network
 
   const RenderLoader = () => {
     return (
@@ -72,9 +73,13 @@ const App = () => {
   return (
     <Provider store={setupStore}>
       <PersistGate loading={RenderLoader()} persistor={persistor}>
-        <TabContextProvider>
-          {netInfo?.isConnected == false ? <OfflineNotice /> : <Routes />}
-        </TabContextProvider>
+        <LanguageHydrationGate>
+          <TabContextProvider>
+            <DirectionProvider>
+              {netInfo?.isConnected == false ? <OfflineNotice /> : <Routes />}
+            </DirectionProvider>
+          </TabContextProvider>
+        </LanguageHydrationGate>
       </PersistGate>
     </Provider>
   );

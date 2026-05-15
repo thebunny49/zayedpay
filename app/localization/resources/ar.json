@@ -1,0 +1,303 @@
+{
+  "common": {
+    "english": "الانجليزية",
+    "arabic": "العربية",
+    "language": "اللغة",
+    "ok": "حسناً",
+    "restartRequiredTitle": "تم تحديث اللغة",
+    "restartRequiredMessage": "سيتم إعادة تشغيل التطبيق عند الضغط على حسناً لتطبيق اتجاه الواجهة الجديد.",
+    "manualRestartMessage": "أغلق التطبيق بالكامل ثم افتحه مرة أخرى لتطبيق اتجاه الواجهة الجديد.",
+    "layoutApplyTitle": "جارٍ تطبيق اللغة",
+    "layoutApplySubtitle": "سنعيد تشغيل التطبيق قصيرًا ليتوافق التنقل والواجهة مع اختيارك.",
+    "continueLabel": "متابعة"
+  },
+  "walletList": {
+    "title": "محافظي",
+    "switchingWallet": "جارٍ تبديل المحفظة…",
+    "hint": "اضغط محفظة للتبديل. استخدم القائمة لفتح التفاصيل."
+  },
+  "onboarding": {
+    "title": "محفظة خاصة وآمنة",
+    "description": "احمِ مفاتيحك الخاصة، وأنشئ محفظتك خلال ثوانٍ، وأدر العملات الرقمية بثقة عبر ويب 3.",
+    "createWallet": "إنشاء محفظة جديدة",
+    "alreadyHaveWallet": "لدي محفظة بالفعل",
+    "switchLanguage": "اللغة"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "preference": "التفضيلات",
+    "languageLabel": "اللغة",
+    "languageDescription": "اختر لغة التطبيق",
+    "walletTitle": "المحفظة",
+    "securityTitle": "الأمان",
+    "securityDescription": "البصمة ورمز المرور",
+    "currencyTitle": "العملة",
+    "currencyDescription": "اختر العملة الافتراضية",
+    "queryTitle": "نموذج الاستفسار",
+    "queryDescription": "ارفع استفساراتك",
+    "aboutUsTitle": "من نحن",
+    "aboutUsDescription": "حول محفظة زايد باي"
+  },
+  "security": {
+    "title": "الأمان",
+    "passcode": "رمز المرور",
+    "fingerprint": "البصمة",
+    "biometricEnabled": "تم تفعيل المصادقة الحيوية بنجاح",
+    "biometricDisabled": "تم تعطيل المصادقة الحيوية بنجاح",
+    "enterPasscode": {
+      "title": "أدخل رمز المرور",
+      "subtitle": "أدخل الرمز المكون من 6 أرقام لفتح المحفظة.",
+      "progress": "أدخل 6 أرقام ({{count}}/6)",
+      "biometricHint": "فتح القفل بالبصمة متاح إذا كان مفعلاً.",
+      "tryAgainIn": "حاول مرة أخرى خلال {{seconds}} ثانية",
+      "mismatch": "رمز المرور غير متطابق!",
+      "confirmFingerprint": "تأكيد البصمة"
+    }
+  },
+  "fiat": {
+    "title": "العملة",
+    "noCurrenciesFound": "لا توجد عملات!"
+  },
+  "aboutUs": {
+    "title": "من نحن",
+    "subtitle": "محفظة الجيل الجديد لمستخدمي العملات الرقمية وWeb3",
+    "missionTitle": "رسالتنا",
+    "missionContent": "ZayedPay هي منصة محفظة رقمية آمنة وسهلة الاستخدام، صُممت لتبسيط إدارة الأصول الرقمية. تدعم إرسال واستقبال العملات، واستيراد وتصدير محافظ Web3، وتنظيم المحافظ عبر قوائم عملات قابلة للتخصيص. ومع تكامل التطبيقات اللامركزية (Dapp) وخاصية المبادلة وميزات الأمان المتقدمة، تقدم ZayedPay تجربة موثوقة وشاملة لإدارة الأصول الرقمية.",
+    "keyFeaturesTitle": "المزايا الرئيسية",
+    "versionLine": "الإصدار {{version}} - مبني للويب اللامركزي",
+    "features": {
+      "multiChain": "إدارة الأصول متعددة الشبكات",
+      "secureFlow": "تدفق آمن للإرسال والاستقبال",
+      "importExport": "استيراد وتصدير محافظ Web3",
+      "dappSupport": "دعم مدمج لتصفح تطبيقات Dapp",
+      "fastSwap": "تجربة مبادلة سريعة للعملات"
+    }
+  },
+  "dapps": {
+    "title": "التطبيقات اللامركزية",
+    "searchUrlPlaceholder": "ابحث عن رابط",
+    "categories": {
+      "defi": "التمويل اللامركزي DeFi",
+      "smartChain": "سلسلة BNB الذكية",
+      "marketplaces": "الأسواق",
+      "all": "الكل"
+    },
+    "cards": {
+      "powerpoolDesc": "شبكة لامركزية لتنفيذ المعاملات تلقائيًا وبدون غاز، وحسابات خارج السلسلة لتطبيقات DeFi وWeb3 والمستخدمين.",
+      "pancakeswapDesc": "تداول واربح وامتلك العملات الرقمية عبر منصة DEX متعددة الشبكات.",
+      "venusDesc": "لننمو معًا مع Venus Prime",
+      "surntfDesc": "مشروع SURNFT للرموز غير القابلة للاستبدال مدعوم بالذكاء الاصطناعي على BNB Chain. استخدم خيالك لإنشاء صور مذهلة في أي وقت وأي مكان."
+    }
+  },
+  "walletHome": {
+    "tabs": {
+      "tokens": "العملات",
+      "dapps": "التطبيقات"
+    },
+    "searchPlaceholder": "بحث",
+    "noTokensFound": "لا توجد عملات!",
+    "enableAssets": "تفعيل الأصول",
+    "exchange": "التبادل",
+    "importCustomToken": "+ استيراد عملة مخصصة",
+    "dappDefaultTitle": "تطبيق",
+    "fallbackDapps": {
+      "pancakeSwap1": {
+        "title": "بانكيك سواب",
+        "desc": "تداول واربح وامتلك العملات الرقمية عبر منصة تداول متعددة الشبكات."
+      },
+      "uniswap1": {
+        "title": "يونيسواب",
+        "desc": "بدّل واربح وابنِ على بروتوكول التداول اللامركزي الرائد."
+      },
+      "pancakeSwap2": {
+        "title": "بانكيك سواب",
+        "desc": "تداول أكثر من 400 عملة فورًا بدون تسجيل وبرسوم منخفضة."
+      },
+      "uniswap2": {
+        "title": "يونيسواب",
+        "desc": "بدّل واربح وابنِ على بروتوكول التداول اللامركزي."
+      }
+    },
+    "modals": {
+      "transferCryptoTitle": "تحويل العملات",
+      "transferCryptoDescription": "اكتملت المعاملة بنجاح. يمكنك عرض تفاصيل المعاملة بالضغط بالاسفل",
+      "viewDetails": "عرض التفاصيل",
+      "close": "إغلاق",
+      "success": "نجاح"
+    },
+    "header": {
+      "appName": "زايد باي",
+      "chooseWallet": "اختر المحفظة",
+      "walletsTitle": "المحافظ",
+      "noWalletsFound": "لم يتم العثور على محافظ",
+      "addNewWallet": "إضافة محفظة جديدة",
+      "totalBalance": "إجمالي الرصيد",
+      "addressCopied": "تم نسخ العنوان",
+      "defaultAccount": "الحساب 1",
+      "defaultAddress": "0x742d...0EbE2",
+      "accountPrefix": "الحساب",
+      "singleCoin": "عملة واحدة",
+      "multiCoin": "متعدد العملات",
+      "zeroAssets": "0 أصل",
+      "assetsCount_zero": "{{count}} أصل",
+      "assetsCount_one": "{{count}} أصل",
+      "assetsCount_two": "{{count}} أصلان",
+      "assetsCount_few": "{{count}} أصول",
+      "assetsCount_many": "{{count}} أصل",
+      "assetsCount_other": "{{count}} أصل",
+      "actions": {
+        "staking": "الستيكينج",
+        "swap": "المبادلة",
+        "send": "إرسال",
+        "receive": "استلام"
+      }
+    }
+  },
+  "tabs": {
+    "wallet": "المحفظة",
+    "dapp": "التطبيقات",
+    "swap": "مبادلة زايد باي",
+    "market": "السوق",
+    "settings": "الإعدادات",
+    "home": "الرئيسية"
+  },
+  "swapScreen": {
+    "title": "مبادلة زايد باي",
+    "network": "الشبكة",
+    "pay": "ادفع",
+    "receive": "استلم",
+    "balance": "الرصيد :",
+    "selectToken": "اختر",
+    "exchangeRate": "سعر الصرف",
+    "minimumReceived": "الحد الأدنى المستلم",
+    "maximumSold": "الحد الأقصى للبيع",
+    "slippageTolerance": "تحمل الانزلاق السعري",
+    "liquidityProviderFee": "رسوم مزود السيولة",
+    "priceImpact": "تأثير السعر",
+    "adminFee": "رسوم المنصة",
+    "adminFeeAmount": "مبلغ رسوم المنصة",
+    "minimumReceivedColon": "الحد الأدنى المستلم :",
+    "maximumSoldColon": "الحد الأقصى للبيع :",
+    "priceImpactColon": "تأثير السعر :",
+    "priceColon": "السعر : ",
+    "confirmSwap": "تأكيد المبادلة",
+    "insufficientLiquidity": "سيولة غير كافية لهذه الصفقة",
+    "insufficientBalance": "رصيد غير كافٍ {{token}}.",
+    "insufficientBalanceAlt": "رصيد {{token}} غير كافٍ.",
+    "priceImpactTooHigh": "تأثير السعر مرتفع جداً",
+    "outputEstimated": "المخرجات تقديرية. ستستلم على الأقل {{amount}} {{symbol}} وإلا ستُلغى المعاملة.",
+    "inputEstimated": "المدخلات تقديرية. ستبيع على الأكثر {{amount}} {{symbol}} وإلا ستُلغى المعاملة.",
+    "notePriceRevert": "ستُعاد المعاملة إذا حدث تحرك سعري كبير وغير ملائم قبل تأكيدها",
+    "noteSlippage": "ارتفاع تحمل الانزلاق السعري يساعد على نجاح المعاملات، لكن قد لا تحصل على أفضل سعر. استخدمه بحذر.",
+    "noteLiquidityFee": "تتراوح الرسوم بين ٠.١٪ و٠.٠١٪ حسب مستوى رسوم المجمع. يمكنك مراجعة مستوى الرسوم عبر أيقونة التكبير ضمن قسم \"المسار\". تفصيل الرسوم واقتصاد الرمز. زايد باي لا تفرض رسوماً على التداول، بينما يفرض صانعو السوق رسماً ضمنياً بين ٠.٠٥٪ و٠.٢٥٪ (غير العملات المستقرة) / ٠.٠١٪ (المستقرة) ضمن الأسعار المعروضة.",
+    "notePriceImpact": "الفرق بين سعر السوق والسعر المقدر بسبب حجم الصفقة. لا انزلاق سعري مقابل عرض صانع السوق",
+    "swapDoneSuccess": "تمت المبادلة بنجاح",
+    "searchTokens": "ابحث عن الرموز"
+  },
+  "walletHistory": {
+    "today": "اليوم",
+    "loadingChart": "جاري تحميل الرسم البياني...",
+    "noChartData": "لا توجد بيانات للرسم البياني",
+    "buy": "شراء",
+    "swap": "تبديل",
+    "send": "إرسال",
+    "receive": "استلام",
+    "tokenDetails": "تفاصيل العملة",
+    "marketDetails": "تفاصيل السوق",
+    "contractAddress": "عنوان العقد",
+    "tokenDecimal": "منازل العشرية",
+    "tokenPrice": "سعر العملة",
+    "change24h": "التغير خلال 24 ساعة",
+    "portfolioValue": "قيمة المحفظة",
+    "activityTitle": "نشاط {{name}}",
+    "nativeToken": "عملة أصلية",
+    "noTransactions": "لا توجد معاملات",
+    "screenTitle": "{{name}} {{symbol}} ({{tokenType}})"
+  },
+  "marketScreen": {
+    "title": "السوق",
+    "searchPlaceholder": "ابحث عن الرمز بالاسم أو الرمز المختصر",
+    "loadingInfo": "جاري تحميل بيانات السوق...",
+    "currentPrice": "السعر الحالي",
+    "marketCap": "القيمة السوقية",
+    "volume24h": "حجم التداول خلال 24 ساعة",
+    "circulatingSupply": "المعروض المتداول",
+    "allTimeHigh": "أعلى سعر تاريخي",
+    "marketCapRank": "ترتيب القيمة السوقية",
+    "allTokens": "كل الرموز",
+    "noTokensFound": "لا توجد رموز"
+  },
+  "staking": {
+    "title": "الستيكينج",
+    "totalStaked": "إجمالي المستثمر",
+    "heroSub": "≈ {{amount}} عبر {{count}} مجمعًا",
+    "rewardsEarned": "المكافآت المكتسبة",
+    "avgApy": "متوسط العائد السنوي",
+    "availablePools": "المجمعات المتاحة",
+    "filterAll": "الكل",
+    "filterFlexible": "مرن",
+    "filterLocked": "مقفل",
+    "poolSub": "استخدم {{symbol}} • اربح مكافآت",
+    "stakeToken": "استخدم {{symbol}}",
+    "minStake": "الحد الأدنى للاستيك",
+    "lockup": "مدة القفل",
+    "network": "الشبكة",
+    "apyLabel": "العائد السنوي",
+    "emptyFilter": "لا توجد مجمعات مطابقة لهذا التصفية",
+    "aboutTitle": "حول الستيكينج",
+    "aboutBody": "اربح مكافآت سلبية عبر قفل أصولك في مجمعات مدعومة. العوائد السنوية تقديرية وقد تتغير حسب ظروف الشبكة.",
+    "lockupFlexible": "مرن",
+    "lockupDays": "{{count}} يومًا",
+    "lockupDays_one": "يوم واحد",
+    "lockupDays_two": "يومان",
+    "lockupDays_few": "{{count}} أيام",
+    "lockupDays_many": "{{count}} يومًا",
+    "lockupDays_other": "{{count}} يومًا"
+  },
+  "stakingDetail": {
+    "title": "الستيكينج",
+    "tabStake": "ستيك",
+    "tabUnstake": "إلغاء الاستيك",
+    "stakingHeading": "ستيكينج {{symbol}}",
+    "apr": "{{apy}}% APR",
+    "stakedAmount": "المبلغ المستثمر",
+    "pendingRewards": "المكافآت المعلقة",
+    "estDaily": "التقدير اليومي",
+    "amountPlaceholder": "مبلغ {{symbol}} (الحد الأدنى {{min}})",
+    "lockPeriod": "مدة القفل",
+    "nextReward": "المكافأة التالية",
+    "minStakeShort": "الحد الأدنى للاستيك",
+    "estGasFee": "رسوم الغاز التقديرية",
+    "recentRewards": "المكافآت الأخيرة",
+    "stakingReward": "مكافأة الستيكينج",
+    "backToPools": "العودة إلى المجمعات",
+    "chooseLockPeriod": "اختر مدة القفل",
+    "apyLockupLine": "العائد السنوي {{apy}}%",
+    "summaryTotalStake": "إجمالي الاستيك",
+    "summaryStaked": "المستثمر",
+    "summaryBalance": "الرصيد",
+    "summaryAfterUnstake": "بعد إلغاء الاستيك",
+    "timeYesterday": "أمس",
+    "timeDaysAgo": "منذ {{count}} يومًا",
+    "lockup12": "12 شهرًا",
+    "lockup24": "24 شهرًا",
+    "lockup48": "48 شهرًا",
+    "lockup84": "84 شهرًا",
+    "submitStake": "ستيك {{symbol}}",
+    "submitUnstake": "ألغِ استيك {{symbol}}",
+    "alertInvalidTitle": "مبلغ غير صالح",
+    "alertInvalidBody": "يرجى إدخال مبلغ صالح.",
+    "alertBelowMinTitle": "أقل من الحد الأدنى",
+    "alertBelowMinBody": "الحد الأدنى للاستيك هو {{min}}.",
+    "alertStakeSuccessTitle": "تم الاستيك بنجاح",
+    "alertStakeSuccessBody": "تمت إضافة {{amount}} {{symbol}} لمدة {{lockup}}.",
+    "alertInsufficientTitle": "رصيد الستيك غير كافٍ",
+    "alertInsufficientBody": "لديك فقط {{amount}} {{symbol}} في الستيك.",
+    "alertUnstakeSuccessTitle": "تم إلغاء الستيك بنجاح",
+    "alertUnstakeSuccessBody": "تمت إزالة {{amount}} {{symbol}} من الستيك.",
+    "lockupWithApy": "{{lockup}} ({{apy}}%)",
+    "nextRewardSample": "2 س 15 د",
+    "estGasSample": "~$3.20",
+    "estDailyApprox": "~{{amount}} {{symbol}}"
+  }
+}

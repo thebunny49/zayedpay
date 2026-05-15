@@ -42,10 +42,19 @@ import {DappListApi, DappcategoryApi, updateCurrencyData} from '../../../api/Act
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import LinearGradient from 'react-native-linear-gradient';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 let intervalId;
-const tabList = [{id: 0, name: 'Tokens'}];
 const WalletHome = props => {
+  const {t} = useTranslation();
+  const {rowDirection, textAlign: rtlTextAlign, isRtl} = useDirection();
+  const tabGradientStart = isRtl ? {x: 1, y: 0.5} : {x: 0, y: 0.5};
+  const tabGradientEnd = isRtl ? {x: 0, y: 0.5} : {x: 1, y: 0.5};
+  const tabList = [
+    {id: 0, name: t('walletHome.tabs.tokens')},
+    {id: 1, name: t('walletHome.tabs.dapps')},
+  ];
   //redux
   const dispatch = useDispatch();
 
@@ -426,29 +435,29 @@ const WalletHome = props => {
   const fallbackDappListData = [
     {
       id: '1',
-      title: 'PancakeSwap',
-      desc: 'Trade, earn and own crypto on the all-in-one multichain DEX',
+      title: t('walletHome.fallbackDapps.pancakeSwap1.title'),
+      desc: t('walletHome.fallbackDapps.pancakeSwap1.desc'),
       iconLabel: '🐰',
       iconBg: '#66D9EA',
     },
     {
       id: '2',
-      title: 'Uniswap',
-      desc: 'Swap, earn, and build on the leading decentralized crypto trading protocol.',
+      title: t('walletHome.fallbackDapps.uniswap1.title'),
+      desc: t('walletHome.fallbackDapps.uniswap1.desc'),
       iconLabel: '🦄',
       iconBg: '#FF2D9B',
     },
     {
       id: '3',
-      title: 'PancakeSwap',
-      desc: 'Trade 400+ tokens instantly. No registration. Enjoy low fees and fast transactions.',
+      title: t('walletHome.fallbackDapps.pancakeSwap2.title'),
+      desc: t('walletHome.fallbackDapps.pancakeSwap2.desc'),
       iconLabel: '🥞',
       iconBg: '#9CA3AF',
     },
     {
       id: '4',
-      title: 'Uniswap',
-      desc: 'Swap, earn, and build on the leading decentralized trading protocol.',
+      title: t('walletHome.fallbackDapps.uniswap2.title'),
+      desc: t('walletHome.fallbackDapps.uniswap2.desc'),
       iconLabel: '🦄',
       iconBg: '#FF2D9B',
     },
@@ -481,7 +490,7 @@ const WalletHome = props => {
 
       const topFive = mergedDapps.slice(0, 5).map((item, index) => ({
         id: String(item?._id || item?.id || index + 1),
-        title: item?.title || 'Dapp',
+        title: item?.title || t('walletHome.dappDefaultTitle'),
         desc: item?.description || '',
         iconLabel: index % 2 === 0 ? '🌐' : '🦄',
         iconBg: index % 2 === 0 ? '#66D9EA' : '#FF2D9B',
@@ -541,7 +550,7 @@ const WalletHome = props => {
             <View
               style={{
                 marginHorizontal: 10,
-                flexDirection: 'row',
+                flexDirection: rowDirection,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 backgroundColor:
@@ -564,8 +573,8 @@ const WalletHome = props => {
                 {SelectBTN == 0 ? (
                   <LinearGradient
                     colors={['#0133A0', '#0459BA', '#0774CC', '#5BC4EB']}
-                    start={{x: 0, y: 0.5}}
-                    end={{x: 1, y: 0.5}}
+                    start={tabGradientStart}
+                    end={tabGradientEnd}
                     style={{
                       width: '50%',
                       paddingVertical: 10,
@@ -578,7 +587,7 @@ const WalletHome = props => {
                         color: Colors.WHITE,
                         textAlign: 'center',
                       }}>
-                      Tokens
+                      {t('walletHome.tabs.tokens')}
                     </Text>
                   </LinearGradient>
                 ) : (
@@ -596,7 +605,7 @@ const WalletHome = props => {
                         color: Colors.PRIMARY,
                         textAlign: 'center',
                       }}>
-                      Tokens
+                      {t('walletHome.tabs.tokens')}
                     </Text>
                   </View>
                 )}
@@ -609,8 +618,8 @@ const WalletHome = props => {
                   {SelectBTN == 1 ? (
                     <LinearGradient
                       colors={['#0133A0', '#0459BA', '#0774CC', '#5BC4EB']}
-                      start={{x: 0, y: 0.5}}
-                      end={{x: 1, y: 0.5}}
+                      start={tabGradientStart}
+                      end={tabGradientEnd}
                       style={{
                         width: '50%',
                         paddingVertical: 10,
@@ -623,7 +632,7 @@ const WalletHome = props => {
                           color: Colors.WHITE,
                           textAlign: 'center',
                         }}>
-                        Dapps
+                        {t('walletHome.tabs.dapps')}
                       </Text>
                     </LinearGradient>
                   ) : (
@@ -641,7 +650,7 @@ const WalletHome = props => {
                           color: theme.theme == 'dark' ? Colors.WHITE : Colors.BLACK,
                           textAlign: 'center',
                         }}>
-                        Dapps
+                        {t('walletHome.tabs.dapps')}
                       </Text>
                     </View>
                   )}
@@ -652,7 +661,7 @@ const WalletHome = props => {
           <KeyboardAwareScrollView scrollEnabled={false}>
             <View
               style={{
-                flexDirection: 'row',
+                flexDirection: rowDirection,
                 alignItems: 'center',
                 marginTop: 10,
               }}>
@@ -664,6 +673,7 @@ const WalletHome = props => {
                     }}>
                     <Search
                       onChangeText={onChangeSearch}
+                      placeholder={t('walletHome.searchPlaceholder')}
                       backgroundColor={theme.PrimaryCardColor}
                       placeholderTextColor={theme.text}
                       iconColor={theme.text}
@@ -690,7 +700,7 @@ const WalletHome = props => {
                     style={{
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginEnd: 10,
+                      marginStart: 10,
                     }}>
                     {theme.theme != 'dark' ? (
                       <Image
@@ -731,7 +741,7 @@ const WalletHome = props => {
                   color: Colors.GREY,
                   marginTop: 40,
                 }}>
-                No Tokens Found!
+                {t('walletHome.noTokensFound')}
               </Text>
               <TouchableOpacity
                 onPress={() => {
@@ -745,7 +755,7 @@ const WalletHome = props => {
                     color: theme.text,
                     marginTop: 5,
                   }}>
-                  Enable Assets
+                  {t('walletHome.enableAssets')}
                 </Text>
               </TouchableOpacity>
             </>
@@ -773,7 +783,7 @@ const WalletHome = props => {
                 }}>
                 <View
                   style={{
-                    flexDirection: 'row',
+                    flexDirection: rowDirection,
                     justifyContent: 'space-between',
                     alignItems: 'center',
                   }}>
@@ -783,7 +793,7 @@ const WalletHome = props => {
                       fontSize: 32 / 2,
                       color: '#1F2937',
                     }}>
-                    Exchange
+                    {t('walletHome.exchange')}
                   </Text>
                   <Icon type={AppIcons.Feather} name={'chevron-up'} size={18} color={'#111827'} />
                 </View>
@@ -810,7 +820,7 @@ const WalletHome = props => {
                       paddingHorizontal: 14,
                       paddingVertical: 14,
                       marginBottom: 12,
-                      flexDirection: 'row',
+                      flexDirection: rowDirection,
                       alignItems: 'center',
                       shadowColor: '#000',
                       shadowOffset: {width: 0, height: 2},
@@ -841,12 +851,13 @@ const WalletHome = props => {
                         <Text style={{fontSize: 22}}>{item.iconLabel}</Text>
                       </View>
                     </View>
-                    <View style={{flex: 1, marginLeft: 14}}>
+                    <View style={{flex: 1, marginStart: 14}}>
                       <Text
                         style={{
                           fontFamily: Fonts.Bold,
                           fontSize: 14,
                           color: '#111827',
+                          textAlign: rtlTextAlign,
                         }}>
                         {item.title}
                       </Text>
@@ -857,6 +868,7 @@ const WalletHome = props => {
                           fontSize: 12,
                           lineHeight: 18,
                           color: '#667085',
+                          textAlign: rtlTextAlign,
                         }}>
                         {item.desc}
                       </Text>
@@ -873,9 +885,9 @@ const WalletHome = props => {
           <AppModel
             setModalVisible={setModalVisible}
             modalVisible={modalVisible}
-            title={'Transfer Crypto'}
+            title={t('walletHome.modals.transferCryptoTitle')}
             description={
-              'Transaction successfully completed. You can view transaction details by click below'
+              t('walletHome.modals.transferCryptoDescription')
             }
             isokBtn={true}
             isokBtnFun={() => {
@@ -889,20 +901,20 @@ const WalletHome = props => {
               });
             }}
             iscloseBtn={true}
-            okTitle={'View Details'}
+            okTitle={t('walletHome.modals.viewDetails')}
             iscloseBtnFun={() => {
               setModalVisible(!modalVisible);
               dispatch(setTransactionStatus({}));
             }}
             icnName={'checkcircle'}
             icnType={AppIcons.AntDesign}
-            closeTitle={'Close'}
+            closeTitle={t('walletHome.modals.close')}
           />
         ) : (
           <AppModel
             setModalVisible={setModalVisible}
             modalVisible={modalVisible}
-            title={'Success'}
+            title={t('walletHome.modals.success')}
             description={successTransactionDetails?.msg}
             iscloseBtn={true}
             iscloseBtnFun={() => {
@@ -910,7 +922,7 @@ const WalletHome = props => {
               setModalVisible(!modalVisible);
               dispatch(setTransactionStatus({}));
             }}
-            closeTitle={'Close'}
+            closeTitle={t('walletHome.modals.close')}
             icnName={'checkcircle'}
             icnType={AppIcons.AntDesign}
           />

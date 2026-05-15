@@ -19,6 +19,7 @@ import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const styles = theme =>
   StyleSheet.create({
@@ -100,7 +101,6 @@ const styles = theme =>
     tokenSymbol: {
       fontFamily: Fonts.Bold,
       fontSize: 14,
-      textAlign: 'left',
     },
     tokenBalance: {
       fontFamily: Fonts.Bold,
@@ -118,7 +118,6 @@ const styles = theme =>
     fiatValue: {
       fontFamily: Fonts.semiBold,
       color: Colors.GREY,
-      textAlign: 'left',
       fontSize: 12,
     },
     fiatTotal: {
@@ -138,6 +137,8 @@ const SendList = props => {
   const theme = useContext(themeContext);
   const style = styles(theme);
   const navigation = useNavigation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
+  const endAlign = isRtl ? 'flex-start' : 'flex-end';
 
   const defaultCurrencyRedux = useSelector(
     state => state.defaultCurrencyReducer.defaultCurrency,
@@ -216,6 +217,7 @@ const SendList = props => {
           style={[
             style.tokenCard,
             {
+              flexDirection: rowDirection,
               backgroundColor:
                 theme.theme === 'dark'
                   ? theme.PrimaryCardColor
@@ -229,27 +231,30 @@ const SendList = props => {
                 item?.imgUrl || '',
                 item?.tokenType,
                 item?.currencySymbol,
+                item?.capId,
               )}
             </View>
           </View>
           <View style={style.rightCol}>
-            <View style={style.rowTop}>
+            <View style={[style.rowTop, {flexDirection: rowDirection}]}>
               <View style={style.nameWrap}>
                 <Text
                   style={{
                     ...style.tokenSymbol,
                     color: theme.text,
+                    textAlign,
                   }}>
                   {item.currencySymbol?.length > 10
                     ? item.currencySymbol?.slice(0, 8) + '...'
                     : item.currencySymbol}
                 </Text>
               </View>
-              <View style={style.amountWrap}>
+              <View style={[style.amountWrap, {alignItems: endAlign}]}>
                 <Text
                   style={{
                     ...style.tokenBalance,
                     color: theme.text,
+                    textAlign,
                   }}>
                   {item.currencySymbol == 'BTC'
                     ? item.balance?.toFixed(6)
@@ -263,10 +268,10 @@ const SendList = props => {
                 </Text>
               </View>
             </View>
-            <View style={style.rowBottom}>
-              <View style={style.fiatLeftWrap}>
+            <View style={[style.rowBottom, {flexDirection: rowDirection}]}>
+              <View style={[style.fiatLeftWrap, {flexDirection: rowDirection}]}>
                 <Text
-                  style={style.fiatValue}>
+                  style={[style.fiatValue, {textAlign}]}>
                   {defaultCurrency}
                   {isNaN(parseFloat(item.fiatVal).toFixed(2)) == false
                     ? parseFloat(item.fiatVal).toFixed(2)
@@ -282,14 +287,14 @@ const SendList = props => {
                   {item.change != '' ? item.change + '%' : ''}
                 </Text>
               </View>
-              <View style={style.fiatRightWrap}>
+              <View style={[style.fiatRightWrap, {alignItems: endAlign}]}>
                 <View
                   style={{
-                    alignSelf: 'flex-end',
+                    alignSelf: endAlign,
                   }}>
                   <>
                     <Text
-                      style={style.fiatTotal}>
+                      style={[style.fiatTotal, {textAlign}]}>
                       {defaultCurrency}
                       {(item.balance * parseFloat(item?.fiatVal)).toFixed(2)}
                     </Text>

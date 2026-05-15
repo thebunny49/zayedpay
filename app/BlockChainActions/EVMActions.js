@@ -39,27 +39,70 @@ export async function getEvmRpcURls(params) {
   let curApiUrl;
   let tokenApiUrl;
   let explorerURL;
-  if (tokenType === 'ERC20') {
+
+  const evmKey = (evmType || '').toString().toUpperCase();
+  const nameKey = (currencyName || '').toString().toLowerCase();
+
+  // Many chains use tokenType "ERC20" in the app; pick RPC by chain identity first.
+  const isPolygonLike =
+    evmKey === 'MATIC' ||
+    evmKey === 'POLYGON' ||
+    nameKey.includes('polygon');
+  const isAvaxLike =
+    evmKey === 'AVAX' ||
+    evmKey === 'AVAXC' ||
+    nameKey.includes('avalanche');
+  const isBscLike =
+    tokenType === 'BEP20' ||
+    evmKey === 'BNB' ||
+    evmKey === 'BSC' ||
+    nameKey.includes('bnb smart') ||
+    nameKey.includes('smart chain');
+  const isEthLike =
+    evmKey === 'ETH' ||
+    nameKey === 'ethereum' ||
+    (tokenType === 'ERC20' && !isPolygonLike && !isAvaxLike && !isBscLike);
+
+  if (isBscLike) {
+    console.log('called beb20   +++++++++++123');
+    rpcUrl = WalletConstants.BNB_RPC;
+    curApiUrl = WalletConstants.BSCSCAN_API;
+    tokenApiUrl = WalletConstants.BSCSCAN_API_TOKEN;
+    explorerURL = WalletConstants.BSC_EXPLORER;
+  } else if (isPolygonLike) {
+    rpcUrl = WalletConstants.MATIC_RPC;
+    curApiUrl = WalletConstants.MATIC_API;
+    tokenApiUrl = WalletConstants.MATIC_API_TOKEN;
+    explorerURL = WalletConstants.MATIC_EXPLORER;
+  } else if (isAvaxLike) {
+    rpcUrl = WalletConstants.AVAX_RPC;
+    curApiUrl = WalletConstants.AVAX_API;
+    tokenApiUrl = WalletConstants.AVAX_API_TOKEN;
+    explorerURL = WalletConstants.AVAX_EXPLORER;
+  } else if (tokenType === 'ERC20' || isEthLike) {
     console.log('called erc20');
     rpcUrl = WalletConstants.ETH_RPC;
     curApiUrl = WalletConstants.ETHERSCAN_API;
     tokenApiUrl = WalletConstants.ETHERSCAN_API_TOKEN;
     explorerURL = WalletConstants.ETH_EXPLORER;
   }
-  if (tokenType === 'BEP20') {
-    console.log('called beb20   +++++++++++123');
-    rpcUrl = WalletConstants.BNB_RPC;
-    curApiUrl = WalletConstants.BSCSCAN_API;
-    tokenApiUrl = WalletConstants.BSCSCAN_API_TOKEN;
-    explorerURL = WalletConstants.BSC_EXPLORER;
-  }
   try {
     const customNetworks = await getCustomNetworks();
-    const customConfig = customNetworks?.find(
+    // Prefer an exact match on both fields when possible (avoids wrong RPC from loose OR).
+    let customConfig = customNetworks?.find(
       item =>
-        (!isEmpty(evmType) && item?.evmType === evmType) ||
-        (!isEmpty(currencyName) && item?.currencyName === currencyName),
+        !isEmpty(evmType) &&
+        !isEmpty(currencyName) &&
+        item?.evmType === evmType &&
+        item?.currencyName === currencyName,
     );
+    if (!customConfig) {
+      customConfig = customNetworks?.find(
+        item =>
+          (!isEmpty(evmType) && item?.evmType === evmType) ||
+          (!isEmpty(currencyName) && item?.currencyName === currencyName),
+      );
+    }
     if (customConfig?.rpcUrl) {
       rpcUrl = customConfig?.rpcUrl;
     }

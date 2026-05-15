@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState, useCallback, useContext} from 'react';
+import React, {useEffect, useMemo, useState, useCallback} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -7,14 +7,16 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {Fonts} from '../../assets/Fonts/Fonts';
-import themeContext from '../../Global/Theme/themeContext';
 import {Colors} from '../../Global/Theme/Colors';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
+import Search from '../../Global/Components/Search';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../localization/DirectionProvider';
+import {DetailRow} from '../../localization/primitives';
 
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const LIST_VS_CURRENCY = 'usd';
@@ -48,15 +50,17 @@ const formatPercent = value => {
   return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`;
 };
 
-const InfoRow = ({label, value}) => (
-  <View style={styles.infoRow}>
-    <Text style={styles.infoLabel}>{label}</Text>
-    <Text style={styles.infoValue}>{value}</Text>
-  </View>
-);
-
 const Market = () => {
-  const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {
+    rowDirection,
+    textAlign,
+    isRtl,
+    writingDirection,
+    valueTextAlign,
+    numericWritingDirection,
+  } = useDirection();
+
   const [tokens, setTokens] = useState([]);
   const [selectedTokenId, setSelectedTokenId] = useState(null);
   const [selectedTokenInfo, setSelectedTokenInfo] = useState(null);
@@ -151,20 +155,37 @@ const Market = () => {
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => setSelectedTokenId(item.id)}
-        style={[styles.tokenRow, isSelected && styles.tokenRowSelected]}>
-        <View style={styles.tokenMainLeft}>
+        style={[
+          styles.tokenRow,
+          isSelected && styles.tokenRowSelected,
+          {flexDirection: rowDirection},
+        ]}>
+        <View style={[styles.tokenMainLeft, {flexDirection: rowDirection}]}>
           <Image source={{uri: item?.image}} style={styles.tokenIcon} />
           <View style={styles.tokenNameWrap}>
-            <Text style={styles.tokenName}>{item?.name || '-'}</Text>
-            <Text style={styles.tokenSymbol}>{(item?.symbol || '').toUpperCase()}</Text>
+            <Text style={[styles.tokenName, {textAlign, writingDirection}]}>
+              {item?.name || '-'}
+            </Text>
+            <Text
+              style={[styles.tokenSymbol, {textAlign, writingDirection: 'ltr'}]}>
+              {(item?.symbol || '').toUpperCase()}
+            </Text>
           </View>
         </View>
-        <View style={styles.tokenMainRight}>
-          <Text style={styles.tokenPrice}>{formatCurrency(item?.current_price)}</Text>
+        <View
+          style={[styles.tokenMainRight, isRtl && styles.tokenMainRightRtl]}>
+          <Text
+            style={[
+              styles.tokenPrice,
+              {textAlign: valueTextAlign, writingDirection: numericWritingDirection},
+            ]}>
+            {formatCurrency(item?.current_price)}
+          </Text>
           <Text
             style={[
               styles.tokenChange,
               change24h >= 0 ? styles.positiveText : styles.negativeText,
+              {textAlign: valueTextAlign, writingDirection: numericWritingDirection},
             ]}>
             {formatPercent(change24h)}
           </Text>
@@ -178,37 +199,49 @@ const Market = () => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-        <AppMainHeader name={'Market'} leftImage={'backMain'} />
+      <SafeAreaView style={styles.topInset} />
+      <AppMainHeader name={t('marketScreen.title')} leftImage={'backMain'} />
       <SafeAreaView style={[styles.container]}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search token by name or symbol"
-          placeholderTextColor="#9CA3AF"
-          style={styles.searchInput}
-        />
+        <View style={styles.searchWrap}>
+          <Search
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('marketScreen.searchPlaceholder')}
+            backgroundColor="#FFFFFF"
+            placeholderTextColor="#9CA3AF"
+            iconColor="#6B7280"
+            borderColor="#D6DEE8"
+            borderRadius={14}
+            elevation={0}
+            color="#111827"
+            style={styles.searchBarSurface}
+          />
+        </View>
 
         {loadingInfo && (
-          <View style={styles.infoLoadingRow}>
+          <View style={[styles.infoLoadingRow, {flexDirection: rowDirection}]}>
             <ActivityIndicator size="small" color="#0459BA" />
-            <Text style={styles.infoLoadingText}>Loading market info...</Text>
+            <Text style={[styles.infoLoadingText, {textAlign, writingDirection}]}>
+              {t('marketScreen.loadingInfo')}
+            </Text>
           </View>
         )}
 
         {selectedToken && (
           <View style={styles.infoCard}>
-            <View style={styles.infoHeader}>
-              <View style={styles.infoHeaderLeft}>
-                <Image source={{uri: selectedToken?.image}} style={styles.infoTokenIcon} />
+            <View style={[styles.infoHeader, {flexDirection: rowDirection}]}>
+              <View
+                style={[styles.infoHeaderLeft, {flexDirection: rowDirection}]}>
+                <Image
+                  source={{uri: selectedToken?.image}}
+                  style={styles.infoTokenIcon}
+                />
                 <View>
-                  <Text style={styles.infoTitle}>{selectedToken?.name || '-'}</Text>
-                  <Text style={styles.infoSubTitle}>
+                  <Text style={[styles.infoTitle, {textAlign, writingDirection}]}>
+                    {selectedToken?.name || '-'}
+                  </Text>
+                  <Text
+                    style={[styles.infoSubTitle, {textAlign, writingDirection: 'ltr'}]}>
                     {(selectedToken?.symbol || '').toUpperCase()}
                   </Text>
                 </View>
@@ -216,33 +249,52 @@ const Market = () => {
               <Text
                 style={[
                   styles.infoChangeChip,
-                  selectedChange24h >= 0 ? styles.chipPositive : styles.chipNegative,
+                  selectedChange24h >= 0
+                    ? styles.chipPositive
+                    : styles.chipNegative,
+                  {writingDirection: 'ltr', textAlign: 'center'},
                 ]}>
                 {formatPercent(selectedChange24h)}
               </Text>
             </View>
 
-            <Text style={styles.currentPriceText}>
+            <Text
+              style={[
+                styles.currentPriceText,
+                {textAlign, writingDirection: 'ltr'},
+              ]}>
               {formatCurrency(marketData?.current_price?.usd)}
             </Text>
 
-            <InfoRow
-              label="Current Price"
+            <DetailRow
+              label={t('marketScreen.currentPrice')}
               value={formatCurrency(marketData?.current_price?.usd)}
+              style={styles.infoRowBorder}
             />
-            <InfoRow label="Market Cap" value={`$${formatNumber(marketData?.market_cap?.usd)}`} />
-            <InfoRow
-              label="24h Volume"
+            <DetailRow
+              label={t('marketScreen.marketCap')}
+              value={`$${formatNumber(marketData?.market_cap?.usd)}`}
+              style={styles.infoRowBorder}
+            />
+            <DetailRow
+              label={t('marketScreen.volume24h')}
               value={`$${formatNumber(marketData?.total_volume?.usd)}`}
+              style={styles.infoRowBorder}
             />
-            <InfoRow
-              label="Circulating Supply"
+            <DetailRow
+              label={t('marketScreen.circulatingSupply')}
               value={formatNumber(marketData?.circulating_supply)}
+              style={styles.infoRowBorder}
             />
-            <InfoRow label="All Time High" value={formatCurrency(marketData?.ath?.usd)} />
-            <InfoRow
-              label="Market Cap Rank"
+            <DetailRow
+              label={t('marketScreen.allTimeHigh')}
+              value={formatCurrency(marketData?.ath?.usd)}
+              style={styles.infoRowBorder}
+            />
+            <DetailRow
+              label={t('marketScreen.marketCapRank')}
               value={`#${selectedTokenInfo?.market_cap_rank || '-'}`}
+              style={styles.infoRowBorder}
             />
           </View>
         )}
@@ -258,9 +310,19 @@ const Market = () => {
             renderItem={renderTokenItem}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListHeaderComponent={<Text style={styles.listTitle}>All Tokens</Text>}
-            ListEmptyComponent={<Text style={styles.emptyText}>No tokens found</Text>}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            }
+            ListHeaderComponent={
+              <Text style={[styles.listTitle, {textAlign, writingDirection}]}>
+                {t('marketScreen.allTokens')}
+              </Text>
+            }
+            ListEmptyComponent={
+              <Text style={[styles.emptyText, {textAlign, writingDirection}]}>
+                {t('marketScreen.noTokensFound')}
+              </Text>
+            }
           />
         )}
       </SafeAreaView>
@@ -277,17 +339,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 4,
   },
-  searchInput: {
+  topInset: {
+    flex: 0,
+    backgroundColor: Colors.PRIMARY,
+  },
+  searchWrap: {
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  searchBarSurface: {
     borderWidth: 1,
     borderColor: '#D6DEE8',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    color: '#111827',
-    marginBottom: 10,
-    marginTop: 10,
-    backgroundColor: '#FFFFFF',
-    fontFamily: Fonts.Medium,
   },
   infoLoadingRow: {
     flexDirection: 'row',
@@ -295,7 +357,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   infoLoadingText: {
-    marginLeft: 8,
+    marginStart: 8,
     color: '#6B7280',
     fontSize: 12,
   },
@@ -326,7 +388,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    marginRight: 8,
+    marginEnd: 8,
   },
   infoTitle: {
     color: '#111827',
@@ -359,27 +421,11 @@ const styles = StyleSheet.create({
     fontSize: 28 / 2,
     marginBottom: 4,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  infoRowBorder: {
     marginTop: 6,
     borderTopWidth: 1,
     borderTopColor: '#EEF2F7',
     paddingTop: 6,
-  },
-  infoLabel: {
-    color: '#4B5563',
-    fontSize: 13,
-    fontFamily: Fonts.Medium,
-  },
-  infoValue: {
-    color: '#111827',
-    fontSize: 13,
-    fontFamily: Fonts.Bold,
-    marginLeft: 8,
-    maxWidth: '58%',
-    textAlign: 'right',
   },
   listContent: {
     paddingBottom: 120,
@@ -416,13 +462,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8,
+    marginEnd: 8,
   },
   tokenIcon: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    marginRight: 8,
+    marginEnd: 8,
   },
   tokenNameWrap: {
     flex: 1,
@@ -441,6 +487,9 @@ const styles = StyleSheet.create({
   tokenMainRight: {
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  tokenMainRightRtl: {
+    alignItems: 'flex-start',
   },
   tokenPrice: {
     color: '#111827',

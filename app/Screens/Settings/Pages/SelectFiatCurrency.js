@@ -16,10 +16,14 @@ import AppHeader from '../../../Global/Components/AppHeader';
 import {useSelector, useDispatch} from 'react-redux';
 import {setDefaultCurrency} from '../../../Redux/Actions/walletDetailsAction';
 import {fiatDataList} from '../../../BlockChainActions/WalletDatas';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const SelectFiatCurrency = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
   const dispatch = useDispatch();
   const defaultCurrencyRedux = useSelector(
     state => state.defaultCurrencyReducer.defaultCurrency,
@@ -90,7 +94,7 @@ const SelectFiatCurrency = props => {
             shadowColor: Colors.GREY,
             shadowOffset: {width: 0, height: 2},
             marginBottom: 10,
-            flexDirection: 'row',
+            flexDirection: rowDirection,
             alignItems: 'center',
             paddingHorizontal: 10,
             paddingVertical: 10,
@@ -121,19 +125,19 @@ const SelectFiatCurrency = props => {
               </Text>
             </View>
           </View>
-          <View style={{flex: 0.85}}>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <View style={{flex: 0.85}}>
+            <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
               <View
                 style={{
                   flex: 0.8,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                 }}>
                 <Text
                   style={{
                     fontFamily: Fonts.semiBold,
                     color: theme.text,
-                    textAlign: 'left',
+                    textAlign,
                   }}>
                   {item.symbol}
                 </Text>
@@ -142,13 +146,13 @@ const SelectFiatCurrency = props => {
                     marginHorizontal: 5,
                     fontFamily: Fonts.semiBold,
                     color: Colors.GREY,
-                    textAlign: 'left',
+                    textAlign,
                   }}>
                   - {item.Name}
                 </Text>
               </View>
               <View style={{flex: 0.2}}>
-                <View style={{alignSelf: 'flex-end'}}>
+                <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                   <RadioButton
                     value="first"
                     status={defaultCode == item.Code ? 'checked' : 'unchecked'}
@@ -175,7 +179,7 @@ const SelectFiatCurrency = props => {
         }}
       />
 
-      <AppHeader name={'Currency'} leftImage={'back'} />
+      <AppHeader name={t('fiat.title')} leftImage={'back'} />
       <SafeAreaView
         style={{
           flex: 1,
@@ -195,7 +199,7 @@ const SelectFiatCurrency = props => {
                 fontSize: 14,
                 color: theme.text,
               }}>
-              No Currencies Found !
+              {t('fiat.noCurrenciesFound')}
             </Text>
           </View>
         )}

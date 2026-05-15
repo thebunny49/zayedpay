@@ -15,10 +15,14 @@ import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDispatch, useSelector} from 'react-redux';
 import {setBiometric} from '../../../Redux/Actions/walletDetailsAction';
 import Toast from 'react-native-simple-toast';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const SecurityHome = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
   const dispatch = useDispatch();
   const [passcodeStatus, setPasscodeStatus] = useState(false);
   const [biometricStatus, setBiometricStatus] = useState(false);
@@ -63,8 +67,8 @@ const SecurityHome = props => {
     dispatch(setBiometric(value));
     Toast.showWithGravity(
       value
-        ? 'Biometric Enabled Successfully'
-        : 'Biometric Disabled Successfully',
+        ? t('security.biometricEnabled')
+        : t('security.biometricDisabled'),
       Toast.LONG,
       Toast.CENTER,
     );
@@ -95,7 +99,7 @@ const SecurityHome = props => {
         }}
       />
 
-      <AppHeader name={'Security'} leftImage={'back'} />
+      <AppHeader name={t('security.title')} leftImage={'back'} />
       <SafeAreaView
         style={{
           flex: 1,
@@ -106,7 +110,7 @@ const SecurityHome = props => {
             <View
               style={{
                 marginTop: 20,
-                flexDirection: 'row',
+                flexDirection: rowDirection,
                 alignItems: 'center',
                 backgroundColor: theme.PrimaryCardColor,
                 marginHorizontal: 10,
@@ -139,12 +143,13 @@ const SecurityHome = props => {
                     fontFamily: Fonts.semiBold,
                     color: theme.text,
                     fontSize: 14,
+                    textAlign,
                   }}>
-                  Passcode
+                  {t('security.passcode')}
                 </Text>
               </View>
               <View style={{flex: 0.1}}>
-                <View style={{alignSelf: 'flex-end'}}>
+                <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                   <ToggleSwitch
                     isOn={passcodeStatus}
                     onColor={theme.primary}
@@ -168,7 +173,7 @@ const SecurityHome = props => {
               <View
                 style={{
                   marginTop: 20,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -202,12 +207,13 @@ const SecurityHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    Finger print
+                    {t('security.fingerprint')}
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <ToggleSwitch
                       isOn={biometricStatus}
                       onColor={theme.primary}

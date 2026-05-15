@@ -49,7 +49,6 @@ const AddCustomToken = props => {
   const [decimals, setDecimals] = useState('');
   const [isLoading, setLoader] = useState('');
   const [walletType, setWalletType] = useState('');
-  const [timer, setTimer] = useState(null);
   const [tokenType, setTokenType] = useState('');
   const [evmType, setEvmType] = useState('');
   const [netWorkName, setNetWorkName] = useState('');
@@ -61,6 +60,15 @@ const AddCustomToken = props => {
   const [customNetworkRpc, setCustomNetworkRpc] = useState('');
   const [customNetworkExplorer, setCustomNetworkExplorer] = useState('');
   const [customNetworkType, setCustomNetworkType] = useState('ERC20');
+
+  // Refs: debounced fetch must use latest network (avoid stale tokenType/evmType after switching chain).
+  const tokenTypeRef = useRef(tokenType);
+  const netWorkNameRef = useRef(netWorkName);
+  const evmTypeRef = useRef(evmType);
+  const fetchDebounceRef = useRef(null);
+  tokenTypeRef.current = tokenType;
+  netWorkNameRef.current = netWorkName;
+  evmTypeRef.current = evmType;
 
   const walletList = useSelector(state => state.walletReducer.walletList);
   const defaultCurrencyRedux = useSelector(
@@ -95,29 +103,47 @@ const AddCustomToken = props => {
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (fetchDebounceRef.current) {
+        clearTimeout(fetchDebounceRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isEmpty(currencyListFromRedux) || !isEmpty(walletList)) {
       setSelectedNetwork();
     }
   }, [netWorkName, walletList, currencyListFromRedux]);
 
   const fetchCopiedText = async () => {
+    if (fetchDebounceRef.current) {
+      clearTimeout(fetchDebounceRef.current);
+      fetchDebounceRef.current = null;
+    }
     clearState();
-    const text = await Clipboard.getString();
+    const text = (await Clipboard.getString()).trim();
     setContractAddress(text);
-    reterivecustomtokenApi(text);
+    if (!isEmpty(text)) {
+      reterivecustomtokenApi(text);
+    }
   };
 
   const inputChanged = e => {
-    setContractAddress(e);
-    clearTimeout(timer);
-    const newTimer = setTimeout(() => {
-      if (!isEmpty(e)) {
-        reterivecustomtokenApi(e);
+    const raw = typeof e === 'string' ? e : '';
+    setContractAddress(raw);
+    if (fetchDebounceRef.current) {
+      clearTimeout(fetchDebounceRef.current);
+    }
+    fetchDebounceRef.current = setTimeout(() => {
+      fetchDebounceRef.current = null;
+      const trimmed = raw.trim();
+      if (!isEmpty(trimmed)) {
+        reterivecustomtokenApi(trimmed);
       } else {
         clearState();
       }
     }, 2000);
-    setTimer(newTimer);
   };
 
   const clearState = () => {
@@ -131,22 +157,26 @@ const AddCustomToken = props => {
 
   //for getting token details by pasting contract address
   const reterivecustomtokenApi = async text => {
+    const trimmed = (text || '').trim();
+    if (isEmpty(trimmed)) {
+      return;
+    }
     const trxPrivKey = currencyListFromRedux?.filter((item, index) => {
       return item.tokenType == 'TRC20';
     });
     setLoader(true);
     let params = {
-      contractAddress: text,
-      tokenType: tokenType,
+      contractAddress: trimmed,
+      tokenType: tokenTypeRef.current,
       privKey: trxPrivKey[0]?.privKey,
-      currencyName: netWorkName,
-      evmType: evmType,
+      currencyName: netWorkNameRef.current,
+      evmType: evmTypeRef.current,
     };
     const {status, tokenName, decimal, tokenSymbol, msg} = await getTokenInfo(
       params,
     );
 
-    const {tokenId} = await getMarkCapId(text);
+    const {tokenId} = await getMarkCapId(trimmed);
     setLoader(false);
     if (status) {
       console.log(tokenId, 'tokenId');
@@ -404,6 +434,7 @@ const AddCustomToken = props => {
                 imgUrl || '',
                 tokenType,
                 netWorkName,
+                capId,
               )}
               <Text
                 style={{
@@ -605,7 +636,7 @@ const AddCustomToken = props => {
               }}>
               Select Network
             </Text>
-            <TouchableOpacity
+            {/* <TouchableOpacity
               onPress={() => {
                 refRBSheet.current.close();
                 setShowNetworkModal(true);
@@ -618,7 +649,7 @@ const AddCustomToken = props => {
                 }}>
                 + Add Custom Network
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </View>
           <View style={{marginTop: 10, marginHorizontal: 20}}>
             <Search onChangeText={onChangeSearch} value={searchQuery} />
@@ -631,6 +662,10 @@ const AddCustomToken = props => {
                 <View>
                   <TouchableOpacity
                     onPress={() => {
+                      if (fetchDebounceRef.current) {
+                        clearTimeout(fetchDebounceRef.current);
+                        fetchDebounceRef.current = null;
+                      }
                       clearState();
                       setTokenType(item.tokenType);
                       setNetWorkName(item.currencyName);
@@ -651,7 +686,12 @@ const AddCustomToken = props => {
                         marginTop: 10,
                       }}>
                       <View style={{flex: 0.15}}>
-                        {CurrencyImages(item?.imgUrl, item?.tokenType)}
+                        {CurrencyImages(
+                          item?.imgUrl,
+                          item?.tokenType,
+                          item?.currencySymbol,
+                          item?.capId,
+                        )}
                       </View>
                       <View style={{flex: 0.85}}>
                         <View

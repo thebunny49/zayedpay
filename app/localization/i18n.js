@@ -1,0 +1,92 @@
+import i18n from 'i18next';
+import {initReactI18next} from 'react-i18next';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as RNLocalize from 'react-native-localize';
+
+import en from './resources/en.json';
+import ar from './resources/ar.json';
+import {
+  applyLayoutDirection,
+  isNativeLayoutSynced,
+  languageIsRtl,
+  needsLayoutRestart,
+} from './layoutDirection';
+
+export const LANGUAGE_STORAGE_KEY = 'fxwallet_language';
+export const RTL_LANGUAGES = ['ar'];
+export const DEFAULT_LANGUAGE = 'en';
+
+export {applyLayoutDirection, isNativeLayoutSynced, languageIsRtl, needsLayoutRestart};
+
+const resources = {
+  en: {translation: en},
+  ar: {translation: ar},
+};
+
+const getDeviceLanguage = () => {
+  const locale = RNLocalize.getLocales()?.[0]?.languageCode;
+  if (locale && resources[locale]) {
+    return locale;
+  }
+  return DEFAULT_LANGUAGE;
+};
+
+// Language + native RTL are applied in hydrateStoredLanguage before any UI mounts.
+// Do NOT call applyLayoutDirection here — importing this file runs before AsyncStorage
+// is read, and applying the device locale (often "en") would reset I18nManager after
+// an Arabic restart and cause the broken layout until a JS reload.
+i18n.use(initReactI18next).init({
+  compatibilityJSON: 'v3',
+  resources,
+  lng: DEFAULT_LANGUAGE,
+  fallbackLng: DEFAULT_LANGUAGE,
+  interpolation: {
+    escapeValue: false,
+  },
+});
+
+export const hydrateStoredLanguage = async () => {
+  let language = i18n.language;
+
+  try {
+    const savedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const nextLanguage =
+      savedLanguage && resources[savedLanguage]
+        ? savedLanguage
+        : getDeviceLanguage();
+
+    applyLayoutDirection(nextLanguage);
+
+    if (nextLanguage !== i18n.language) {
+      await i18n.changeLanguage(nextLanguage);
+    }
+
+    language = nextLanguage;
+  } catch (error) {
+    // Keep default language when storage read fails.
+  }
+
+  const needsRestart = needsLayoutRestart(language);
+
+  return {language, needsLayoutRestart: needsRestart};
+};
+
+export const setAppLanguage = async language => {
+  if (!resources[language]) {
+    return {rtlChanged: false, needsLayoutRestart: false, language: i18n.language};
+  }
+
+  await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  applyLayoutDirection(language);
+  await i18n.changeLanguage(language);
+
+  const needsRestart = needsLayoutRestart(language);
+
+  return {
+    rtlChanged: needsRestart,
+    needsLayoutRestart: needsRestart,
+    language,
+  };
+};
+
+export default i18n;

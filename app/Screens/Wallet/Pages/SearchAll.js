@@ -298,6 +298,7 @@ const TokenList = props => {
                 item?.imgUrl || '',
                 item?.tokenType,
                 item?.currencySymbol,
+                item?.capId,
               )}
             </View>
           </View>

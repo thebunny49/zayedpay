@@ -20,10 +20,16 @@ import {useDispatch, useSelector} from 'react-redux';
 import isEmpty from '../../../Global/Helper/isEmpty';
 import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import {Images} from '../../../assets/Images/Images';
+import {useTranslation} from 'react-i18next';
+import LanguageSwitcher from '../../../localization/LanguageSwitcher';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const SettingsHome = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
+  const chevronName = isRtl ? 'chevron-left' : 'chevron-right';
   const [mode, setMode] = useState(
     global.themeData != null &&
       (global.themeData == 'false' || global.themeData == false)
@@ -92,7 +98,7 @@ const SettingsHome = props => {
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <AppMainHeader name={'Settings'} leftImage={'backMain'} />
+        <AppMainHeader name={t('settings.title')} leftImage={'backMain'} />
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={{marginHorizontal: 10}}>
             <TouchableWithoutFeedback
@@ -102,7 +108,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -147,8 +153,9 @@ const SettingsHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    Wallet
+                    {t('settings.walletTitle')}
                   </Text>
                   {walletDetails?.length != 0 && (
                     <Text
@@ -156,16 +163,17 @@ const SettingsHome = props => {
                         fontFamily: Fonts.Medium,
                         color: theme.greenText,
                         fontSize: 12,
+                        textAlign,
                       }}>
                       {walletDetails?.[0]?.walletName?.slice(0, 20)}
                     </Text>
                   )}
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <Icon
                       type={AppIcons.EvilIcons}
-                      name={'chevron-right'}
+                      name={chevronName}
                       color={theme.text}
                       size={30}
                     />
@@ -179,9 +187,75 @@ const SettingsHome = props => {
                   fontFamily: Fonts.semiBold,
                   color: theme.text,
                   fontSize: 14,
+                  textAlign,
                 }}>
-                Preference
+                {t('settings.preference')}
               </Text>
+            </View>
+            <View
+              style={{
+                marginTop: 10,
+                flexDirection: rowDirection,
+                alignItems: 'center',
+                backgroundColor: theme.PrimaryCardColor,
+                marginHorizontal: 10,
+                paddingVertical: 10,
+                borderRadius: 10,
+                elevation: 1,
+                shadowColor: Colors.GREY,
+                shadowOffset: {width: 0, height: 2},
+              }}>
+              <View style={{flex: 0.15}}>
+                <View
+                  style={{
+                    padding: 10,
+                    alignSelf: 'flex-start',
+                  }}>
+                  {theme.theme != 'dark' ? (
+                    <Image
+                      source={Images.Currencys}
+                      style={{
+                        height: 30,
+                        width: 30,
+                        resizeMode: 'contain',
+                      }}
+                    />
+                  ) : (
+                    <Image
+                      source={Images.DarkCurreny}
+                      style={{
+                        height: 30,
+                        width: 30,
+                        resizeMode: 'contain',
+                      }}
+                    />
+                  )}
+                </View>
+              </View>
+              <View style={{flex: 0.45, marginHorizontal: 10}}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.semiBold,
+                    color: theme.text,
+                    fontSize: 14,
+                    marginBottom: 2,
+                    textAlign,
+                  }}>
+                  {t('settings.languageLabel')}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: Fonts.Medium,
+                    color: theme.greenText,
+                    fontSize: 12,
+                    textAlign,
+                  }}>
+                  {t('settings.languageDescription')}
+                </Text>
+              </View>
+              <View style={{flex: 0.4, alignItems: isRtl ? 'flex-start' : 'flex-end'}}>
+                <LanguageSwitcher compact />
+              </View>
             </View>
             <TouchableWithoutFeedback
               onPress={() => {
@@ -190,7 +264,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -235,23 +309,25 @@ const SettingsHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    Security
+                    {t('settings.securityTitle')}
                   </Text>
                   <Text
                     style={{
                       fontFamily: Fonts.Medium,
                       color: theme.greenText,
                       fontSize: 12,
+                      textAlign,
                     }}>
-                    Biometric and Passcode
+                    {t('settings.securityDescription')}
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <Icon
                       type={AppIcons.EvilIcons}
-                      name={'chevron-right'}
+                      name={chevronName}
                       color={theme.text}
                       size={30}
                     />
@@ -264,7 +340,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -336,7 +412,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -403,7 +479,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -448,23 +524,25 @@ const SettingsHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    Currency
+                    {t('settings.currencyTitle')}
                   </Text>
                   <Text
                     style={{
                       fontFamily: Fonts.Medium,
                       color: theme.greenText,
                       fontSize: 12,
+                      textAlign,
                     }}>
-                    Choose Default Fiat Currency
+                    {t('settings.currencyDescription')}
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <Icon
                       type={AppIcons.EvilIcons}
-                      name={'chevron-right'}
+                      name={chevronName}
                       color={theme.text}
                       size={30}
                     />
@@ -477,7 +555,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -558,7 +636,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -603,23 +681,25 @@ const SettingsHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    Query Form
+                    {t('settings.queryTitle')}
                   </Text>
                   <Text
                     style={{
                       fontFamily: Fonts.Medium,
                       color: theme.greenText,
                       fontSize: 12,
+                      textAlign,
                     }}>
-                    Raise Your Queries
+                    {t('settings.queryDescription')}
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <Icon
                       type={AppIcons.EvilIcons}
-                      name={'chevron-right'}
+                      name={chevronName}
                       color={theme.text}
                       size={30}
                     />
@@ -635,7 +715,7 @@ const SettingsHome = props => {
               <View
                 style={{
                   marginTop: 10,
-                  flexDirection: 'row',
+                  flexDirection: rowDirection,
                   alignItems: 'center',
                   backgroundColor: theme.PrimaryCardColor,
                   marginHorizontal: 10,
@@ -680,23 +760,25 @@ const SettingsHome = props => {
                       fontFamily: Fonts.semiBold,
                       color: theme.text,
                       fontSize: 14,
+                      textAlign,
                     }}>
-                    About Us
+                    {t('settings.aboutUsTitle')}
                   </Text>
                   <Text
                     style={{
                       fontFamily: Fonts.Medium,
                       color: theme.greenText,
                       fontSize: 12,
+                      textAlign,
                     }}>
-                    About ZayedPay Wallet
+                    {t('settings.aboutUsDescription')}
                   </Text>
                 </View>
                 <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: 'flex-end'}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
                     <Icon
                       type={AppIcons.EvilIcons}
-                      name={'chevron-right'}
+                      name={chevronName}
                       color={theme.text}
                       size={30}
                     />

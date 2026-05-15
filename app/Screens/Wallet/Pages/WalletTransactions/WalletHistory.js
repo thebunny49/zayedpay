@@ -31,10 +31,23 @@ import Svg, {
   Stop,
   Circle,
 } from 'react-native-svg';
+import {useDirection} from '../../../../localization/DirectionProvider';
+import {DetailRow} from '../../../../localization/primitives';
+import {useTranslation} from 'react-i18next';
 
 const WalletHistory = props => {
+  const {t} = useTranslation();
   //theme config
   const theme = useContext(themeContext);
+  const {
+    rowDirection,
+    textAlign,
+    isRtl,
+    writingDirection,
+    valueTextAlign,
+    numericWritingDirection,
+  } = useDirection();
+  const dateTextAlign = valueTextAlign;
 
   //redux
   const walletDetailsFromRedux = useSelector(
@@ -323,7 +336,13 @@ const WalletHistory = props => {
         0,
         6,
       )}...${walletDetailsFromRedux.contractAddress.slice(-6)}`
-    : 'Native token';
+    : t('walletHistory.nativeToken');
+
+  const screenTitle = t('walletHistory.screenTitle', {
+    name: walletDetailsFromRedux?.currencyName || '',
+    symbol: walletDetailsFromRedux?.currencySymbol || '',
+    tokenType: walletDetailsFromRedux?.tokenType || '',
+  });
 
   const _renderItem = ({item, index}) => {
     const isReceive =
@@ -353,29 +372,32 @@ const WalletHistory = props => {
             },
           ]}>
           <View style={{flex: 1}}>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
               <View style={{flex: 0.5}}>
-                <Text style={[styles.txType, {color: theme.text}]}>
+                <Text style={[styles.txType, {color: theme.text, textAlign}]}>
                   {item.procesType ? item.procesType : ''}
                 </Text>
               </View>
 
-              <View style={{flex: 0.5}}>
-                <View style={styles.txAmountWrap}>
-                  <Text
-                    style={[
-                      styles.txAmount,
-                      {color: isReceive ? Colors.GREEN : Colors.RED},
-                    ]}>
-                    {isReceive ? '+' : '-'} {parseFloat(item.value).toFixed(6)}{' '}
-                    {walletDetailsFromRedux.currencySymbol}
-                  </Text>
-                </View>
+              <View style={{flex: 0.5, alignItems: isRtl ? 'flex-start' : 'flex-end'}}>
+                <Text
+                  style={[
+                    styles.txAmount,
+                    {
+                      color: isReceive ? Colors.GREEN : Colors.RED,
+                      textAlign: valueTextAlign,
+                      writingDirection: numericWritingDirection,
+                    },
+                  ]}>
+                  {isReceive ? '+' : '-'} {parseFloat(item.value).toFixed(6)}{' '}
+                  {walletDetailsFromRedux.currencySymbol}
+                </Text>
               </View>
             </View>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
               <View style={{flex: 0.5}}>
-                <Text style={styles.txHash}>
+                <Text
+                  style={[styles.txHash, {textAlign, writingDirection: 'ltr'}]}>
                   {item.hash && item.hash.substring(0, 8)}...
                   {item.hash.substring(item.hash.length - 8)}
                 </Text>
@@ -383,9 +405,13 @@ const WalletHistory = props => {
               <View
                 style={{
                   flex: 0.5,
-                  alignSelf: 'flex-end',
+                  alignSelf: isRtl ? 'flex-start' : 'flex-end',
                 }}>
-                <Text style={styles.txDate}>
+                <Text
+                  style={[
+                    styles.txDate,
+                    {textAlign: dateTextAlign, writingDirection: 'ltr'},
+                  ]}>
                   {item.timeStamp ? formatTime(item.timeStamp) : ''}
                 </Text>
               </View>
@@ -401,25 +427,36 @@ const WalletHistory = props => {
   const renderActivityHeader = () => (
     <>
       <View style={styles.heroWrap}>
-        <View style={styles.tokenTitleRow}>
+        <View style={[styles.tokenTitleRow, {flexDirection: rowDirection}]}>
           {CurrencyImages(
             walletDetailsFromRedux?.imgUrl || '',
             walletDetailsFromRedux?.tokenType,
             walletDetailsFromRedux?.currencySymbol,
+            walletDetailsFromRedux?.capId,
           )}
-          <View style={{marginLeft: 10}}>
-            <Text style={[styles.heroTokenName, {color: theme.text}]}>
+          <View style={{marginStart: 10}}>
+            <Text style={[styles.heroTokenName, {color: theme.text, textAlign}]}>
               {walletDetailsFromRedux?.currencyName || walletDetailsFromRedux?.currencySymbol}
             </Text>
-            <Text style={styles.heroTokenDate}>Today</Text>
+            <Text style={[styles.heroTokenDate, {textAlign, writingDirection}]}>
+              {t('walletHistory.today')}
+            </Text>
           </View>
         </View>
-        <Text style={[styles.heroFiatValue, {color: theme.text}]}>
+        <Text
+          style={[
+            styles.heroFiatValue,
+            {color: theme.text, textAlign, writingDirection: 'ltr'},
+          ]}>
           {fiatSymbol}
           {totalFiatValue}
         </Text>
-        <View style={styles.heroChangeRow}>
-          <Text style={[styles.heroTokenAmount, {color: theme.text}]}>
+        <View style={[styles.heroChangeRow, {flexDirection: rowDirection}]}>
+          <Text
+            style={[
+              styles.heroTokenAmount,
+              {color: theme.text, textAlign, writingDirection: 'ltr'},
+            ]}>
             {walletDetailsFromRedux?.balance || 0} {walletDetailsFromRedux?.currencySymbol}
           </Text>
           <Text
@@ -427,6 +464,8 @@ const WalletHistory = props => {
               styles.heroPercent,
               {
                 color: Number(chartDelta) >= 0 ? Colors.GREEN : Colors.RED,
+                marginStart: 10,
+                writingDirection: numericWritingDirection,
               },
             ]}>
             ({Number(chartDelta) > 0 ? '+' : ''}
@@ -445,7 +484,9 @@ const WalletHistory = props => {
         ]}>
         <View style={styles.chartArea}>
           {chartLoading ? (
-            <Text style={styles.chartLoaderText}>Loading chart...</Text>
+            <Text style={[styles.chartLoaderText, {textAlign, writingDirection}]}>
+              {t('walletHistory.loadingChart')}
+            </Text>
           ) : chartPoints.length > 1 ? (
             <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
               <Defs>
@@ -471,10 +512,12 @@ const WalletHistory = props => {
               />
             </Svg>
           ) : (
-            <Text style={styles.chartLoaderText}>No chart data</Text>
+            <Text style={[styles.chartLoaderText, {textAlign, writingDirection}]}>
+              {t('walletHistory.noChartData')}
+            </Text>
           )}
         </View>
-        <View style={styles.rangeRow}>
+        <View style={[styles.rangeRow, {flexDirection: rowDirection}]}>
           {['1D', '1W', '1M', '3M', '1Y', '3Y'].map((label, idx) => (
             <TouchableOpacity
               key={label}
@@ -504,12 +547,14 @@ const WalletHistory = props => {
         </View>
       </View>
 
-      <View style={styles.quickActionRow}>
+      <View style={[styles.quickActionRow, {flexDirection: rowDirection}]}>
         <TouchableOpacity style={styles.quickActionItem}>
           <View style={styles.quickActionIconWrap}>
             <Icon type={AppIcons.Feather} name={'dollar-sign'} size={18} color={'#10B981'} />
           </View>
-          <Text style={styles.quickActionText}>Buy</Text>
+          <Text style={[styles.quickActionText, {writingDirection}]}>
+            {t('walletHistory.buy')}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.quickActionItem}
@@ -517,15 +562,21 @@ const WalletHistory = props => {
           <View style={styles.quickActionIconWrap}>
             <Icon type={AppIcons.Feather} name={'shuffle'} size={18} color={'#111827'} />
           </View>
-          <Text style={styles.quickActionText}>Swap</Text>
+          <Text style={[styles.quickActionText, {writingDirection}]}>
+            {t('walletHistory.swap')}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.quickActionItem}
           onPress={() => props.navigation.navigate('WalletSend')}>
           <View style={styles.quickActionIconWrap}>
-            <Icon type={AppIcons.Feather} name={'send'} size={18} color={'#0EA5E9'} />
+            <View style={isRtl ? {transform: [{scaleX: -1}]} : null}>
+              <Icon type={AppIcons.Feather} name={'send'} size={18} color={'#0EA5E9'} />
+            </View>
           </View>
-          <Text style={styles.quickActionText}>Send</Text>
+          <Text style={[styles.quickActionText, {writingDirection}]}>
+            {t('walletHistory.send')}
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.quickActionItem}
@@ -533,11 +584,15 @@ const WalletHistory = props => {
           <View style={styles.quickActionIconWrap}>
             <Icon type={AppIcons.Feather} name={'download'} size={18} color={'#F97316'} />
           </View>
-          <Text style={styles.quickActionText}>Receive</Text>
+          <Text style={[styles.quickActionText, {writingDirection}]}>
+            {t('walletHistory.receive')}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={[styles.sectionTitle, {color: theme.text}]}>Token details</Text>
+      <Text style={[styles.sectionTitle, {color: theme.text, textAlign, writingDirection}]}>
+        {t('walletHistory.tokenDetails')}
+      </Text>
       <View
         style={[
           styles.detailCard,
@@ -546,19 +601,21 @@ const WalletHistory = props => {
             borderColor: theme.theme == 'dark' ? '#2D3440' : '#E8ECF2',
           },
         ]}>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailKey}>Contract address</Text>
-          <Text style={[styles.detailValue, {color: theme.text}]}>{shortContract}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailKey}>Token decimal</Text>
-          <Text style={[styles.detailValue, {color: theme.text}]}>
-            {walletDetailsFromRedux?.decimal || 0}
-          </Text>
-        </View>
+        <DetailRow
+          label={t('walletHistory.contractAddress')}
+          value={shortContract}
+          valueColor={theme.text}
+        />
+        <DetailRow
+          label={t('walletHistory.tokenDecimal')}
+          value={String(walletDetailsFromRedux?.decimal || 0)}
+          valueColor={theme.text}
+        />
       </View>
 
-      <Text style={[styles.sectionTitle, {color: theme.text}]}>Market details</Text>
+      <Text style={[styles.sectionTitle, {color: theme.text, textAlign, writingDirection}]}>
+        {t('walletHistory.marketDetails')}
+      </Text>
       <View
         style={[
           styles.detailCard,
@@ -567,40 +624,38 @@ const WalletHistory = props => {
             borderColor: theme.theme == 'dark' ? '#2D3440' : '#E8ECF2',
           },
         ]}>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailKey}>Token price</Text>
-          <Text style={[styles.detailValue, {color: theme.text}]}>
-            {fiatSymbol}
-            {Number(walletDetailsFromRedux?.fiatVal || 0).toFixed(4)}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailKey}>24h change</Text>
-          <Text
-            style={[
-              styles.detailValue,
-              {color: Number(chartDelta) >= 0 ? Colors.GREEN : Colors.RED},
-            ]}>
-            {Number(chartDelta) > 0 ? '+' : ''}
-            {Number(chartDelta).toFixed(2)}%
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailKey}>Portfolio value</Text>
-          <Text style={[styles.detailValue, {color: theme.text}]}>
-            {fiatSymbol}
-            {totalFiatValue}
-          </Text>
-        </View>
+        <DetailRow
+          label={t('walletHistory.tokenPrice')}
+          value={`${fiatSymbol}${Number(walletDetailsFromRedux?.fiatVal || 0).toFixed(4)}`}
+          valueColor={theme.text}
+        />
+        <DetailRow
+          label={t('walletHistory.change24h')}
+          value={`${Number(chartDelta) > 0 ? '+' : ''}${Number(chartDelta).toFixed(2)}%`}
+          valueColor={Number(chartDelta) >= 0 ? Colors.GREEN : Colors.RED}
+        />
+        <DetailRow
+          label={t('walletHistory.portfolioValue')}
+          value={`${fiatSymbol}${totalFiatValue}`}
+          valueColor={theme.text}
+        />
       </View>
 
-      <View style={styles.txHeadingRow}>
+      <View style={[styles.txHeadingRow, {flexDirection: rowDirection}]}>
         <View style={{flex: 1}}>
-          <Text style={[styles.txHeading, {color: theme.text}]}>
-            {walletDetailsFromRedux?.currencyName || walletDetailsFromRedux?.currencySymbol} activity
+          <Text style={[styles.txHeading, {color: theme.text, textAlign, writingDirection}]}>
+            {t('walletHistory.activityTitle', {
+              name:
+                walletDetailsFromRedux?.currencyName ||
+                walletDetailsFromRedux?.currencySymbol,
+            })}
           </Text>
         </View>
-        <Text style={[styles.txCount, {color: theme.text}]}>
+        <Text
+          style={[
+            styles.txCount,
+            {color: theme.text, writingDirection: 'ltr'},
+          ]}>
           {transactionList?.length || 0}
         </Text>
       </View>
@@ -615,14 +670,7 @@ const WalletHistory = props => {
           backgroundColor: Colors.PRIMARY,
         }}
       />
-      <AppMainHeader
-        name={`${
-          walletDetailsFromRedux.currencyName +
-          ' ' +
-          walletDetailsFromRedux.currencySymbol
-        } (${walletDetailsFromRedux.tokenType})`}
-        leftImage={'backMain'}
-      />
+      <AppMainHeader name={screenTitle} leftImage={'backMain'} />
       <SafeAreaView
         style={{
           flex: 1,
@@ -653,7 +701,9 @@ const WalletHistory = props => {
                     borderColor: theme.theme == 'dark' ? '#2D3440' : '#E8ECF2',
                   },
                 ]}>
-                <Text style={styles.emptyText}>You have no transactions</Text>
+                <Text style={[styles.emptyText, {textAlign, writingDirection}]}>
+                  {t('walletHistory.noTransactions')}
+                </Text>
               </View>
             )
           }
@@ -699,7 +749,6 @@ const styles = StyleSheet.create({
     color: '#16A34A',
   },
   heroPercent: {
-    marginLeft: 10,
     fontFamily: Fonts.semiBold,
     fontSize: 13,
   },
@@ -790,23 +839,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  detailKey: {
-    fontFamily: Fonts.Regular,
-    color: '#6B7280',
-    fontSize: 12,
-  },
-  detailValue: {
-    fontFamily: Fonts.Bold,
-    fontSize: 12,
-  },
   txHeadingRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 20,
     marginTop: 18,
@@ -843,13 +876,7 @@ const styles = StyleSheet.create({
   },
   txType: {
     fontFamily: Fonts.semiBold,
-    textAlign: 'left',
     fontSize: 13,
-  },
-  txAmountWrap: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   txAmount: {
     fontFamily: Fonts.Medium,
@@ -857,12 +884,10 @@ const styles = StyleSheet.create({
   txHash: {
     fontFamily: Fonts.semiBold,
     color: Colors.GREY,
-    textAlign: 'left',
     fontSize: 11,
     marginTop: 3,
   },
   txDate: {
-    textAlign: 'right',
     fontSize: 11,
     fontFamily: Fonts.semiBold,
     color: Colors.GREY,

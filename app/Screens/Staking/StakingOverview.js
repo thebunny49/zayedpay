@@ -12,6 +12,8 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {ScrollView} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../localization/DirectionProvider';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
 import themeContext from '../../Global/Theme/themeContext';
 import {Fonts} from '../../assets/Fonts/Fonts';
@@ -26,15 +28,15 @@ const DEFAULT_POOL = {
 };
 
 const LOCKUP_OPTIONS = [
-  {id: '12', label: '12 Months', months: 12, apy: 4.5},
-  {id: '24', label: '24 Months', months: 24, apy: 6.5},
-  {id: '48', label: '48 Months', months: 48, apy: 8.5},
-  {id: '84', label: '84 Months', months: 84, apy: 10.5},
+  {id: '12', months: 12, apy: 4.5},
+  {id: '24', months: 24, apy: 6.5},
+  {id: '48', months: 48, apy: 8.5},
+  {id: '84', months: 84, apy: 10.5},
 ];
 
-const TABS = [
-  {id: 'stake', label: 'Stake'},
-  {id: 'unstake', label: 'Unstake'},
+const TAB_IDS = [
+  {id: 'stake'},
+  {id: 'unstake'},
 ];
 
 const parseMinStake = (value, fallback = 0.1) => {
@@ -50,7 +52,31 @@ const StakingOverview = () => {
   const theme = useContext(themeContext);
   const navigation = useNavigation();
   const route = useRoute();
+  const {t} = useTranslation();
+  const {rowDirection, textAlign: textAlignMain, isRtl} = useDirection();
+  const rewardCol2TextAlign = isRtl ? 'left' : 'right';
   const pool = route?.params?.pool || DEFAULT_POOL;
+
+  const lockupOptionLabel = opt =>
+    opt && opt.id ? t(`stakingDetail.lockup${opt.id}`) : '';
+
+  const formatPoolLockup = raw => {
+    if (!raw) {
+      return '';
+    }
+    const s = String(raw).trim();
+    if (s.toLowerCase() === 'flexible') {
+      return t('staking.lockupFlexible');
+    }
+    const m = s.match(/^(\d+)\s*days?$/i);
+    if (m) {
+      return t('staking.lockupDays', {count: Number(m[1])});
+    }
+    return s;
+  };
+
+  const tabLabel = tabId =>
+    tabId === 'stake' ? t('stakingDetail.tabStake') : t('stakingDetail.tabUnstake');
 
   const minStakeNumeric = useMemo(
     () => parseMinStake(pool?.minStake, parseMinStake(DEFAULT_POOL.minStake)),
@@ -72,14 +98,27 @@ const StakingOverview = () => {
 
   const networkName = pool?.name || DEFAULT_POOL.name;
   const apy = pool?.apy ?? DEFAULT_POOL.apy;
-  const lockPeriod = pool?.lockup || DEFAULT_POOL.lockup;
+  const lockPeriod = formatPoolLockup(pool?.lockup || DEFAULT_POOL.lockup);
   const minStakeValue = pool?.minStake || DEFAULT_POOL.minStake;
 
-  const recentRewards = [
-    {amount: '+0.02', time: 'Yesterday', active: true},
-    {amount: '+0.015', time: '2 days ago'},
-    {amount: '+0.01', time: '3 days ago'},
-  ];
+  const recentRewards = useMemo(
+    () => [
+      {
+        amount: '+0.02',
+        time: t('stakingDetail.timeYesterday'),
+        active: true,
+      },
+      {
+        amount: '+0.015',
+        time: t('stakingDetail.timeDaysAgo', {count: 2}),
+      },
+      {
+        amount: '+0.01',
+        time: t('stakingDetail.timeDaysAgo', {count: 3}),
+      },
+    ],
+    [t],
+  );
 
   const parsedAmount = Number(inputAmount);
   const safeAmount = Number.isFinite(parsedAmount) ? parsedAmount : 0;
@@ -91,15 +130,15 @@ const StakingOverview = () => {
 
   const handleSubmit = () => {
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      Alert.alert('Invalid amount', 'Please enter a valid amount.');
+      Alert.alert(t('stakingDetail.alertInvalidTitle'), t('stakingDetail.alertInvalidBody'));
       return;
     }
 
     if (activeTab === 'stake') {
       if (parsedAmount < minStakeNumeric) {
         Alert.alert(
-          'Below minimum',
-          `Minimum stake is ${minStakeValue}.`,
+          t('stakingDetail.alertBelowMinTitle'),
+          t('stakingDetail.alertBelowMinBody', {min: minStakeValue}),
         );
         return;
       }
@@ -109,34 +148,45 @@ const StakingOverview = () => {
       );
       setInputAmount('');
       Alert.alert(
-        'Stake successful',
-        `Added ${parsedAmount} ${pool.symbol} for ${selectedLockup.label}.`,
+        t('stakingDetail.alertStakeSuccessTitle'),
+        t('stakingDetail.alertStakeSuccessBody', {
+          amount: parsedAmount,
+          symbol: pool.symbol,
+          lockup: lockupOptionLabel(selectedLockup),
+        }),
       );
       return;
     }
 
     if (parsedAmount > stakedAmount) {
       Alert.alert(
-        'Insufficient stake',
-        `You only have ${stakedAmount} ${pool.symbol} staked.`,
+        t('stakingDetail.alertInsufficientTitle'),
+        t('stakingDetail.alertInsufficientBody', {
+          amount: stakedAmount,
+          symbol: pool.symbol,
+        }),
       );
       return;
     }
     setStakedAmount(prev => Math.max(0, Number((prev - parsedAmount).toFixed(6))));
     setInputAmount('');
     Alert.alert(
-      'Unstake successful',
-      `Removed ${parsedAmount} ${pool.symbol} from your stake.`,
+      t('stakingDetail.alertUnstakeSuccessTitle'),
+      t('stakingDetail.alertUnstakeSuccessBody', {
+        amount: parsedAmount,
+        symbol: pool.symbol,
+      }),
     );
   };
 
-  const summaryLeftLabel = activeTab === 'stake' ? 'Total Stake' : 'Staked';
+  const summaryLeftLabel =
+    activeTab === 'stake' ? t('stakingDetail.summaryTotalStake') : t('stakingDetail.summaryStaked');
   const summaryLeftValue =
     activeTab === 'stake'
       ? `${projectedTotal.toFixed(4)} ${pool.symbol}`
       : `${stakedAmount.toFixed(4)} ${pool.symbol}`;
   const summaryRightLabel =
-    activeTab === 'stake' ? 'Balance' : 'After Unstake';
+    activeTab === 'stake' ? t('stakingDetail.summaryBalance') : t('stakingDetail.summaryAfterUnstake');
   const summaryRightValue =
     activeTab === 'stake'
       ? `${walletBalance.toFixed(2)} ${pool.symbol}`
@@ -144,14 +194,14 @@ const StakingOverview = () => {
 
   return (
     <SafeAreaView style={[styles.container, {backgroundColor: theme.background}]}>
-      <AppMainHeader name={'Staking'} leftImage={'backMain'} />
+      <AppMainHeader name={t('stakingDetail.title')} leftImage={'backMain'} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
         <View style={styles.card}>
-          <View style={styles.topRow}>
-            <View style={styles.titleWrap}>
+          <View style={[styles.topRow, {flexDirection: rowDirection}]}>
+            <View style={[styles.titleWrap, {flexDirection: rowDirection}]}>
               <View style={styles.tokenIconWrap}>
                 <Icon
                   type={AppIcons.Feather}
@@ -161,19 +211,27 @@ const StakingOverview = () => {
                 />
               </View>
               <View>
-                <Text style={styles.title}>{pool.symbol} Staking</Text>
-                <Text style={styles.subtitle}>{networkName}</Text>
+                <Text style={[styles.title, {textAlign: textAlignMain}]}>
+                  {t('stakingDetail.stakingHeading', {symbol: pool.symbol})}
+                </Text>
+                <Text style={[styles.subtitle, {textAlign: textAlignMain}]}>
+                  {networkName}
+                </Text>
               </View>
             </View>
-            <View style={styles.aprBadge}>
+            <View style={[styles.aprBadge, {flexDirection: rowDirection}]}>
               <View style={styles.dot} />
-              <Text style={styles.aprText}>{apy}% APR</Text>
+              <Text style={styles.aprText}>
+                {t('stakingDetail.apr', {apy})}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.amountRow}>
-            <Text style={styles.label}>Staked Amount</Text>
-            <Text style={styles.amountValue}>
+          <View style={[styles.amountRow, {flexDirection: rowDirection}]}>
+            <Text style={[styles.label, {textAlign: textAlignMain}]}>
+              {t('stakingDetail.stakedAmount')}
+            </Text>
+            <Text style={[styles.amountValue, {textAlign: textAlignMain}]}>
               {stakedAmount.toFixed(1)} {pool.symbol}
             </Text>
           </View>
@@ -182,19 +240,32 @@ const StakingOverview = () => {
             <View style={[styles.progressFill, {width: `${progress * 100}%`}]} />
           </View>
 
-          <View style={styles.rewardsCard}>
+          <View style={[styles.rewardsCard, {flexDirection: rowDirection}]}>
             <View style={styles.rewardCol}>
-              <Text style={styles.rewardLabel}>Pending Rewards</Text>
-              <Text style={styles.rewardValue}>{pendingRewards.toFixed(6)}</Text>
+              <Text style={[styles.rewardLabel, {textAlign: textAlignMain}]}>
+                {t('stakingDetail.pendingRewards')}
+              </Text>
+              <Text style={[styles.rewardValue, {textAlign: textAlignMain}]}>
+                {pendingRewards.toFixed(6)}
+              </Text>
             </View>
             <View style={styles.rewardColRight}>
-              <Text style={styles.rewardLabel}>Est. Daily</Text>
-              <Text style={styles.dailyReward}>~0.004 {pool.symbol}</Text>
+              <Text
+                style={[styles.rewardLabel, {textAlign: rewardCol2TextAlign}]}>
+                {t('stakingDetail.estDaily')}
+              </Text>
+              <Text
+                style={[styles.dailyReward, {textAlign: rewardCol2TextAlign}]}>
+                {t('stakingDetail.estDailyApprox', {
+                  amount: '0.004',
+                  symbol: pool.symbol,
+                })}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.tabBarRow}>
-            {TABS.map(tab => {
+          <View style={[styles.tabBarRow, {flexDirection: rowDirection}]}>
+            {TAB_IDS.map(tab => {
               const isActive = activeTab === tab.id;
               return (
                 <TouchableOpacity
@@ -210,7 +281,7 @@ const StakingOverview = () => {
                       styles.tabBtnText,
                       isActive && styles.tabBtnTextActive,
                     ]}>
-                    {tab.label}
+                    {tabLabel(tab.id)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -218,7 +289,7 @@ const StakingOverview = () => {
           </View>
 
           <View style={styles.formWrap}>
-            <View style={styles.inputPill}>
+            <View style={[styles.inputPill, {flexDirection: rowDirection}]}>
               <View style={styles.inputIcon}>
                 <Icon
                   type={AppIcons.Feather}
@@ -228,19 +299,25 @@ const StakingOverview = () => {
                 />
               </View>
               <TextInput
-                placeholder={`${pool.symbol} Amount (Min ${minStakeNumeric})`}
+                placeholder={t('stakingDetail.amountPlaceholder', {
+                  symbol: pool.symbol,
+                  min: minStakeNumeric,
+                })}
                 placeholderTextColor={'#94A3B8'}
                 keyboardType="decimal-pad"
                 value={inputAmount}
                 onChangeText={setInputAmount}
-                style={styles.inputField}
+                style={[
+                  styles.inputField,
+                  {textAlign: textAlignMain},
+                ]}
               />
             </View>
 
-            <View style={styles.dropdownRow}>
+            <View style={[styles.dropdownRow, {flexDirection: rowDirection}]}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                style={styles.dropdownPill}
+                style={[styles.dropdownPill, {flexDirection: rowDirection}]}
                 onPress={() => setLockupOpen(true)}>
                 <View style={styles.inputIcon}>
                   <Icon
@@ -250,8 +327,15 @@ const StakingOverview = () => {
                     color={'#64748B'}
                   />
                 </View>
-                <Text style={styles.dropdownText}>
-                  {selectedLockup.label} ({selectedLockup.apy}%)
+                <Text
+                  style={[
+                    styles.dropdownText,
+                    {textAlign: textAlignMain},
+                  ]}>
+                  {t('stakingDetail.lockupWithApy', {
+                    lockup: lockupOptionLabel(selectedLockup),
+                    apy: selectedLockup.apy,
+                  })}
                 </Text>
                 <Icon
                   type={AppIcons.Feather}
@@ -260,17 +344,35 @@ const StakingOverview = () => {
                   color={'#64748B'}
                 />
               </TouchableOpacity>
-              <Text style={styles.apyValueText}>APY {selectedLockup.apy}%</Text>
+              <Text style={styles.apyValueText}>
+                {t('stakingDetail.apyLockupLine', {apy: selectedLockup.apy})}
+              </Text>
             </View>
 
-            <View style={styles.summaryRow}>
+            <View style={[styles.summaryRow, {flexDirection: rowDirection}]}>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>{summaryLeftLabel}</Text>
-                <Text style={styles.summaryValue}>{summaryLeftValue}</Text>
+                <Text style={[styles.summaryLabel, {textAlign: textAlignMain}]}>
+                  {summaryLeftLabel}
+                </Text>
+                <Text style={[styles.summaryValue, {textAlign: textAlignMain}]}>
+                  {summaryLeftValue}
+                </Text>
               </View>
               <View style={styles.summaryItemRight}>
-                <Text style={styles.summaryLabel}>{summaryRightLabel}</Text>
-                <Text style={styles.summaryValue}>{summaryRightValue}</Text>
+                <Text
+                  style={[
+                    styles.summaryLabel,
+                    {textAlign: isRtl ? 'left' : 'right'},
+                  ]}>
+                  {summaryRightLabel}
+                </Text>
+                <Text
+                  style={[
+                    styles.summaryValue,
+                    {textAlign: isRtl ? 'left' : 'right'},
+                  ]}>
+                  {summaryRightValue}
+                </Text>
               </View>
             </View>
 
@@ -278,6 +380,7 @@ const StakingOverview = () => {
               activeOpacity={0.9}
               style={[
                 styles.submitBtn,
+                {flexDirection: rowDirection},
                 activeTab === 'unstake' && styles.submitBtnUnstake,
               ]}
               onPress={handleSubmit}>
@@ -288,68 +391,88 @@ const StakingOverview = () => {
                 color={'#FFFFFF'}
               />
               <Text style={styles.submitBtnText}>
-                {activeTab === 'stake' ? 'Stake' : 'Unstake'} {pool.symbol}
+                {activeTab === 'stake'
+                  ? t('stakingDetail.submitStake', {symbol: pool.symbol})
+                  : t('stakingDetail.submitUnstake', {symbol: pool.symbol})}
               </Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.metricsGrid}>
             <View style={styles.metricCard}>
-              <View style={styles.metricHeader}>
+              <View style={[styles.metricHeader, {flexDirection: rowDirection}]}>
                 <Icon
                   type={AppIcons.Feather}
                   name={'clock'}
                   size={13}
                   color={'#2563EB'}
                 />
-                <Text style={styles.metricLabel}>Lock Period</Text>
+                <Text style={[styles.metricLabel, {textAlign: textAlignMain}]}>
+                  {t('stakingDetail.lockPeriod')}
+                </Text>
               </View>
-              <Text style={styles.metricValue}>{lockPeriod}</Text>
+              <Text style={[styles.metricValue, {textAlign: textAlignMain}]}>
+                {lockPeriod}
+              </Text>
             </View>
 
             <View style={styles.metricCard}>
-              <View style={styles.metricHeader}>
+              <View style={[styles.metricHeader, {flexDirection: rowDirection}]}>
                 <Icon
                   type={AppIcons.Feather}
                   name={'activity'}
                   size={13}
                   color={'#2563EB'}
                 />
-                <Text style={styles.metricLabel}>Next Reward</Text>
+                <Text style={[styles.metricLabel, {textAlign: textAlignMain}]}>
+                  {t('stakingDetail.nextReward')}
+                </Text>
               </View>
-              <Text style={styles.metricValueWarning}>2h 15m</Text>
+              <Text
+                style={[styles.metricValueWarning, {textAlign: textAlignMain}]}>
+                {t('stakingDetail.nextRewardSample')}
+              </Text>
             </View>
 
             <View style={styles.metricCard}>
-              <View style={styles.metricHeader}>
+              <View style={[styles.metricHeader, {flexDirection: rowDirection}]}>
                 <Icon
                   type={AppIcons.Feather}
                   name={'trending-up'}
                   size={13}
                   color={'#2563EB'}
                 />
-                <Text style={styles.metricLabel}>Min. Stake</Text>
+                <Text style={[styles.metricLabel, {textAlign: textAlignMain}]}>
+                  {t('stakingDetail.minStakeShort')}
+                </Text>
               </View>
-              <Text style={styles.metricValue}>{minStakeValue}</Text>
+              <Text style={[styles.metricValue, {textAlign: textAlignMain}]}>
+                {minStakeValue}
+              </Text>
             </View>
 
             <View style={styles.metricCard}>
-              <View style={styles.metricHeader}>
+              <View style={[styles.metricHeader, {flexDirection: rowDirection}]}>
                 <Icon
                   type={AppIcons.Feather}
                   name={'dollar-sign'}
                   size={13}
                   color={'#2563EB'}
                 />
-                <Text style={styles.metricLabel}>Est. Gas Fee</Text>
+                <Text style={[styles.metricLabel, {textAlign: textAlignMain}]}>
+                  {t('stakingDetail.estGasFee')}
+                </Text>
               </View>
-              <Text style={styles.metricValue}>~$3.20</Text>
+              <Text style={[styles.metricValue, {textAlign: textAlignMain}]}>
+                {t('stakingDetail.estGasSample')}
+              </Text>
             </View>
           </View>
         </View>
 
         <View style={styles.recentRewardsCard}>
-          <View style={styles.recentRewardsHeader}>
+          <View
+            style={[styles.recentRewardsHeader, {flexDirection: rowDirection}]}>
             <View style={styles.recentRewardsIcon}>
               <Icon
                 type={AppIcons.Feather}
@@ -358,7 +481,9 @@ const StakingOverview = () => {
                 color={'#1D4ED8'}
               />
             </View>
-            <Text style={styles.recentRewardsTitle}>Recent Rewards</Text>
+            <Text style={[styles.recentRewardsTitle, {textAlign: textAlignMain}]}>
+              {t('stakingDetail.recentRewards')}
+            </Text>
           </View>
 
           <View style={styles.timelineWrap}>
@@ -369,6 +494,7 @@ const StakingOverview = () => {
                   key={`${reward.amount}-${reward.time}`}
                   style={[
                     styles.timelineItem,
+                    {flexDirection: rowDirection},
                     !isLast && styles.timelineItemSpacing,
                   ]}>
                   <View style={styles.timelineMarkerWrap}>
@@ -385,12 +511,25 @@ const StakingOverview = () => {
                       style={[
                         styles.rewardAmountText,
                         reward.active && styles.rewardAmountTextActive,
+                        {textAlign: textAlignMain},
                       ]}>
                       {reward.amount} {pool.symbol}
                     </Text>
-                    <Text style={styles.rewardTypeText}>Staking Reward</Text>
+                    <Text
+                      style={[
+                        styles.rewardTypeText,
+                        {textAlign: textAlignMain},
+                      ]}>
+                      {t('stakingDetail.stakingReward')}
+                    </Text>
                   </View>
-                  <Text style={styles.rewardTimeText}>{reward.time}</Text>
+                  <Text
+                    style={[
+                      styles.rewardTimeText,
+                      {textAlign: rewardCol2TextAlign},
+                    ]}>
+                    {reward.time}
+                  </Text>
                 </View>
               );
             })}
@@ -401,7 +540,9 @@ const StakingOverview = () => {
           style={styles.backBtn}
           activeOpacity={0.9}
           onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>Back to pools</Text>
+          <Text style={[styles.backBtnText, {textAlign: 'center'}]}>
+            {t('stakingDetail.backToPools')}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -414,7 +555,9 @@ const StakingOverview = () => {
           style={styles.modalOverlay}
           onPress={() => setLockupOpen(false)}>
           <Pressable style={styles.modalSheet} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Choose lock period</Text>
+            <Text style={[styles.modalTitle, {textAlign: textAlignMain}]}>
+              {t('stakingDetail.chooseLockPeriod')}
+            </Text>
             {LOCKUP_OPTIONS.map(option => {
               const isActive = option.id === selectedLockup.id;
               return (
@@ -423,13 +566,14 @@ const StakingOverview = () => {
                   activeOpacity={0.85}
                   style={[
                     styles.modalRow,
+                    {flexDirection: rowDirection},
                     isActive && styles.modalRowActive,
                   ]}
                   onPress={() => {
                     setSelectedLockup(option);
                     setLockupOpen(false);
                   }}>
-                  <View style={styles.modalRowLeft}>
+                  <View style={[styles.modalRowLeft, {flexDirection: rowDirection}]}>
                     <View style={styles.modalIcon}>
                       <Icon
                         type={AppIcons.Feather}
@@ -439,9 +583,19 @@ const StakingOverview = () => {
                       />
                     </View>
                     <View>
-                      <Text style={styles.modalRowTitle}>{option.label}</Text>
-                      <Text style={styles.modalRowSub}>
-                        APY {option.apy}%
+                      <Text
+                        style={[
+                          styles.modalRowTitle,
+                          {textAlign: textAlignMain},
+                        ]}>
+                        {lockupOptionLabel(option)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.modalRowSub,
+                          {textAlign: textAlignMain},
+                        ]}>
+                        {t('stakingDetail.apyLockupLine', {apy: option.apy})}
                       </Text>
                     </View>
                   </View>
@@ -497,7 +651,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECF2FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginEnd: 10,
   },
   title: {
     fontFamily: Fonts.Bold,
@@ -523,7 +677,7 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4,
     backgroundColor: '#22C55E',
-    marginRight: 7,
+    marginEnd: 7,
   },
   aprText: {
     fontFamily: Fonts.Bold,
@@ -645,12 +799,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginEnd: 10,
   },
   inputField: {
     flex: 1,
     paddingVertical: 0,
-    paddingRight: 12,
+    paddingEnd: 12,
     fontFamily: Fonts.Medium,
     fontSize: 14,
     color: '#0F172A',
@@ -669,7 +823,7 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 6,
-    paddingRight: 14,
+    paddingEnd: 14,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -680,7 +834,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   apyValueText: {
-    marginLeft: 12,
+    marginStart: 12,
     fontFamily: Fonts.Bold,
     fontSize: 13,
     color: '#0F172A',
@@ -722,7 +876,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#475569',
   },
   submitBtnText: {
-    marginLeft: 8,
+    marginStart: 8,
     fontFamily: Fonts.Bold,
     fontSize: 14,
     color: '#FFFFFF',
@@ -748,7 +902,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricLabel: {
-    marginLeft: 6,
+    marginStart: 6,
     fontFamily: Fonts.Medium,
     fontSize: 12,
     color: '#64748B',
@@ -791,7 +945,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginEnd: 8,
   },
   recentRewardsTitle: {
     fontFamily: Fonts.Bold,
@@ -833,7 +987,7 @@ const styles = StyleSheet.create({
   },
   rewardTextWrap: {
     flex: 1,
-    marginLeft: 12,
+    marginStart: 12,
   },
   rewardAmountText: {
     fontFamily: Fonts.Bold,
@@ -850,7 +1004,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   rewardTimeText: {
-    marginLeft: 8,
+    marginStart: 8,
     paddingTop: 1,
     fontFamily: Fonts.Medium,
     fontSize: 11,
@@ -910,7 +1064,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginEnd: 10,
   },
   modalRowTitle: {
     fontFamily: Fonts.Bold,

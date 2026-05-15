@@ -1,0 +1,296 @@
+{
+  "common": {
+    "english": "English",
+    "arabic": "Arabic",
+    "language": "Language",
+    "ok": "OK",
+    "restartRequiredTitle": "Language updated",
+    "restartRequiredMessage": "The app will restart when you tap OK to apply the new layout direction.",
+    "manualRestartMessage": "Close the app completely and open it again to apply the new layout direction.",
+    "layoutApplyTitle": "Applying your language",
+    "layoutApplySubtitle": "We will refresh the app so navigation and layout match your choice.",
+    "continueLabel": "Continue"
+  },
+  "walletList": {
+    "title": "My wallets",
+    "switchingWallet": "Switching wallet…",
+    "hint": "Tap a wallet to switch. Use the menu to open wallet details."
+  },
+  "onboarding": {
+    "title": "Private and Secure Wallet",
+    "description": "Protect your private keys, create your wallet in seconds, and manage crypto confidently across Web3.",
+    "createWallet": "Create New Wallet",
+    "alreadyHaveWallet": "I already have wallet",
+    "switchLanguage": "Language"
+  },
+  "settings": {
+    "title": "Settings",
+    "preference": "Preference",
+    "languageLabel": "Language",
+    "languageDescription": "Choose app language",
+    "walletTitle": "Wallet",
+    "securityTitle": "Security",
+    "securityDescription": "Biometric and Passcode",
+    "currencyTitle": "Currency",
+    "currencyDescription": "Choose Default Fiat Currency",
+    "queryTitle": "Query Form",
+    "queryDescription": "Raise Your Queries",
+    "aboutUsTitle": "About Us",
+    "aboutUsDescription": "About ZayedPay Wallet"
+  },
+  "security": {
+    "title": "Security",
+    "passcode": "Passcode",
+    "fingerprint": "Fingerprint",
+    "biometricEnabled": "Biometric Enabled Successfully",
+    "biometricDisabled": "Biometric Disabled Successfully",
+    "enterPasscode": {
+      "title": "Enter Passcode",
+      "subtitle": "Enter your 6-digit code to unlock your wallet.",
+      "progress": "Enter 6 digits ({{count}}/6)",
+      "biometricHint": "Biometric unlock is available if enabled.",
+      "tryAgainIn": "Try again in {{seconds}} seconds",
+      "mismatch": "Passcode does not match!",
+      "confirmFingerprint": "Confirm fingerprint"
+    }
+  },
+  "fiat": {
+    "title": "Currency",
+    "noCurrenciesFound": "No Currencies Found !"
+  },
+  "aboutUs": {
+    "title": "About Us",
+    "subtitle": "Next-generation wallet for crypto and Web3 users",
+    "missionTitle": "Our Mission",
+    "missionContent": "ZayedPay is a secure and user-friendly digital wallet platform built to simplify how users manage crypto assets. It supports sending and receiving tokens, importing and exporting Web3 wallets, and organizing portfolios with customizable coin lists. With Dapp integration, token swaps, and advanced security features, ZayedPay delivers a reliable all-in-one experience for digital asset management.",
+    "keyFeaturesTitle": "Key Features",
+    "versionLine": "Version {{version}} - Built for the Decentralized Web",
+    "features": {
+      "multiChain": "Multi-chain asset management",
+      "secureFlow": "Secure send and receive flow",
+      "importExport": "Web3 wallet import and export",
+      "dappSupport": "Built-in Dapp browsing support",
+      "fastSwap": "Fast token swap experience"
+    }
+  },
+  "dapps": {
+    "title": "Dapps",
+    "searchUrlPlaceholder": "Search URL",
+    "categories": {
+      "defi": "Defi",
+      "smartChain": "Smart Chain",
+      "marketplaces": "Marketplaces",
+      "all": "All"
+    },
+    "cards": {
+      "powerpoolDesc": "Decentralized network for guaranteed automatic, gasless, transaction execution and off-chain computations for DeFi/Web3 apps and individuals.",
+      "pancakeswapDesc": "Trade, earn and own crypto on the all-in-one multichain DEX",
+      "venusDesc": "Let's grow together with Venus Prime",
+      "surntfDesc": "SURNFT is an AI-powered NFT project on BNB Chain. Use your imagination to create stunning pictures anytime, anywhere."
+    }
+  },
+  "walletHome": {
+    "tabs": {
+      "tokens": "Tokens",
+      "dapps": "Dapps"
+    },
+    "searchPlaceholder": "Search",
+    "noTokensFound": "No Tokens Found!",
+    "enableAssets": "Enable Assets",
+    "exchange": "Exchange",
+    "importCustomToken": "+ Import Custom Token",
+    "dappDefaultTitle": "Dapp",
+    "fallbackDapps": {
+      "pancakeSwap1": {
+        "title": "PancakeSwap",
+        "desc": "Trade, earn and own crypto on the all-in-one multichain DEX"
+      },
+      "uniswap1": {
+        "title": "Uniswap",
+        "desc": "Swap, earn, and build on the leading decentralized crypto trading protocol."
+      },
+      "pancakeSwap2": {
+        "title": "PancakeSwap",
+        "desc": "Trade 400+ tokens instantly. No registration. Enjoy low fees and fast transactions."
+      },
+      "uniswap2": {
+        "title": "Uniswap",
+        "desc": "Swap, earn, and build on the leading decentralized trading protocol."
+      }
+    },
+    "modals": {
+      "transferCryptoTitle": "Transfer Crypto",
+      "transferCryptoDescription": "Transaction successfully completed. You can view transaction details by click below",
+      "viewDetails": "View Details",
+      "close": "Close",
+      "success": "Success"
+    },
+    "header": {
+      "appName": "Zayedpay",
+      "chooseWallet": "Choose wallet",
+      "walletsTitle": "Wallets",
+      "noWalletsFound": "No wallets found",
+      "addNewWallet": "Add new wallet",
+      "totalBalance": "Total Balance",
+      "addressCopied": "Address copied",
+      "defaultAccount": "Account 1",
+      "defaultAddress": "0x742d...0EbE2",
+      "accountPrefix": "Account",
+      "singleCoin": "Single-coin",
+      "multiCoin": "Multi-coin",
+      "zeroAssets": "0 Assets",
+      "assetsCount_one": "{{count}} Asset",
+      "assetsCount_other": "{{count}} Assets",
+      "actions": {
+        "staking": "Staking",
+        "swap": "Swap",
+        "send": "Send",
+        "receive": "Receive"
+      }
+    }
+  },
+  "tabs": {
+    "wallet": "Wallet",
+    "dapp": "Dapp",
+    "swap": "Zayedpay Swap",
+    "market": "Market",
+    "settings": "Settings",
+    "home": "Home"
+  },
+  "swapScreen": {
+    "title": "Zayedpay Swap",
+    "network": "Network",
+    "pay": "Pay",
+    "receive": "Receive",
+    "balance": "Balance :",
+    "selectToken": "Select",
+    "exchangeRate": "Exchange Rate",
+    "minimumReceived": "Minimum Received",
+    "maximumSold": "Maximum sold",
+    "slippageTolerance": "Slippage Tolerance",
+    "liquidityProviderFee": "Liquidity Provider Fee",
+    "priceImpact": "Price Impact",
+    "adminFee": "Admin Fee",
+    "adminFeeAmount": "Admin Fee Amount",
+    "minimumReceivedColon": "Minimum Received :",
+    "maximumSoldColon": "Maximum sold :",
+    "priceImpactColon": "Price Impact :",
+    "priceColon": "Price : ",
+    "confirmSwap": "Confirm Swap",
+    "insufficientLiquidity": "Insufficient liquidity for this trade",
+    "insufficientBalance": "Insufficient balance {{token}}.",
+    "insufficientBalanceAlt": "Insufficient {{token}} balance.",
+    "priceImpactTooHigh": "Price impact to high",
+    "outputEstimated": "Output is estimated. You will receive at least {{amount}} {{symbol}} or the transaction will revert.",
+    "inputEstimated": "Input is estimated. You will sell at most {{amount}} {{symbol}} or the transaction will revert.",
+    "notePriceRevert": "Your transaction will revert if there is a large, unfavorable price movement before it is confirmed",
+    "noteSlippage": "Setting a high slippage tolerance can help transactions succeed, but you may not get such a good price. Use with caution.",
+    "noteLiquidityFee": "Fee ranging from 0.1% to 0.01% depending on the pool fee tier. You can check the fee tier by clicking the magnifier icon under the \"Route\" section. Fee Breakdown and Tokenomics. ZayedPay does not charge any fees for trades. However, the market makers charge an implied fee of 0.05% - 0.25% (non-stablecoin) / 0.01% (stablecoin) factored into the quotes provided by them.",
+    "notePriceImpact": "The difference between the market price and estimated price due to trade size. No slippage against quote from market maker",
+    "swapDoneSuccess": "Swap Done Successfully",
+    "searchTokens": "Search tokens"
+  },
+  "walletHistory": {
+    "today": "Today",
+    "loadingChart": "Loading chart...",
+    "noChartData": "No chart data",
+    "buy": "Buy",
+    "swap": "Swap",
+    "send": "Send",
+    "receive": "Receive",
+    "tokenDetails": "Token details",
+    "marketDetails": "Market details",
+    "contractAddress": "Contract address",
+    "tokenDecimal": "Token decimal",
+    "tokenPrice": "Token price",
+    "change24h": "24h change",
+    "portfolioValue": "Portfolio value",
+    "activityTitle": "{{name}} activity",
+    "nativeToken": "Native token",
+    "noTransactions": "You have no transactions",
+    "screenTitle": "{{name}} {{symbol}} ({{tokenType}})"
+  },
+  "marketScreen": {
+    "title": "Market",
+    "searchPlaceholder": "Search token by name or symbol",
+    "loadingInfo": "Loading market info...",
+    "currentPrice": "Current Price",
+    "marketCap": "Market Cap",
+    "volume24h": "24h Volume",
+    "circulatingSupply": "Circulating Supply",
+    "allTimeHigh": "All Time High",
+    "marketCapRank": "Market Cap Rank",
+    "allTokens": "All Tokens",
+    "noTokensFound": "No tokens found"
+  },
+  "staking": {
+    "title": "Staking",
+    "totalStaked": "Total Staked",
+    "heroSub": "≈ {{amount}} across {{count}} pools",
+    "rewardsEarned": "Rewards earned",
+    "avgApy": "Avg. APY",
+    "availablePools": "Available Pools",
+    "filterAll": "All",
+    "filterFlexible": "Flexible",
+    "filterLocked": "Locked",
+    "poolSub": "Stake {{symbol}} • Earn rewards",
+    "stakeToken": "Stake {{symbol}}",
+    "minStake": "Min stake",
+    "lockup": "Lockup",
+    "network": "Network",
+    "apyLabel": "APY",
+    "emptyFilter": "No pools match this filter",
+    "aboutTitle": "About staking",
+    "aboutBody": "Earn passive rewards by locking your assets in supported pools. APYs are estimates and may vary based on network conditions.",
+    "lockupFlexible": "Flexible",
+    "lockupDays": "{{count}} days",
+    "lockupDays_one": "{{count}} day",
+    "lockupDays_other": "{{count}} days"
+  },
+  "stakingDetail": {
+    "title": "Staking",
+    "tabStake": "Stake",
+    "tabUnstake": "Unstake",
+    "stakingHeading": "{{symbol}} Staking",
+    "apr": "{{apy}}% APR",
+    "stakedAmount": "Staked Amount",
+    "pendingRewards": "Pending Rewards",
+    "estDaily": "Est. Daily",
+    "amountPlaceholder": "{{symbol}} Amount (Min {{min}})",
+    "lockPeriod": "Lock Period",
+    "nextReward": "Next Reward",
+    "minStakeShort": "Min. Stake",
+    "estGasFee": "Est. Gas Fee",
+    "recentRewards": "Recent Rewards",
+    "stakingReward": "Staking Reward",
+    "backToPools": "Back to pools",
+    "chooseLockPeriod": "Choose lock period",
+    "apyLockupLine": "APY {{apy}}%",
+    "summaryTotalStake": "Total Stake",
+    "summaryStaked": "Staked",
+    "summaryBalance": "Balance",
+    "summaryAfterUnstake": "After Unstake",
+    "timeYesterday": "Yesterday",
+    "timeDaysAgo": "{{count}} days ago",
+    "lockup12": "12 Months",
+    "lockup24": "24 Months",
+    "lockup48": "48 Months",
+    "lockup84": "84 Months",
+    "submitStake": "Stake {{symbol}}",
+    "submitUnstake": "Unstake {{symbol}}",
+    "alertInvalidTitle": "Invalid amount",
+    "alertInvalidBody": "Please enter a valid amount.",
+    "alertBelowMinTitle": "Below minimum",
+    "alertBelowMinBody": "Minimum stake is {{min}}.",
+    "alertStakeSuccessTitle": "Stake successful",
+    "alertStakeSuccessBody": "Added {{amount}} {{symbol}} for {{lockup}}.",
+    "alertInsufficientTitle": "Insufficient stake",
+    "alertInsufficientBody": "You only have {{amount}} {{symbol}} staked.",
+    "alertUnstakeSuccessTitle": "Unstake successful",
+    "alertUnstakeSuccessBody": "Removed {{amount}} {{symbol}} from your stake.",
+    "lockupWithApy": "{{lockup}} ({{apy}}%)",
+    "nextRewardSample": "2h 15m",
+    "estGasSample": "~$3.20",
+    "estDailyApprox": "~{{amount}} {{symbol}}"
+  }
+}

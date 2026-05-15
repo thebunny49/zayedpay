@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {useTranslation} from 'react-i18next';
 import {Colors} from '../../Global/Theme/Colors';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import themeContext from '../../Global/Theme/themeContext';
@@ -20,27 +21,28 @@ import {useSelector} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Market from '../../Screens/Market';
+import {useDirection} from '../../localization/DirectionProvider';
 
 const EmptyScreen = () => null;
 
 const OptionLists = [
   {
     route: 'WalletHomeBottomTab',
-    label: 'Wallet',
+    labelKey: 'tabs.wallet',
     selectedimage: Images?.walletSelect,
     nonimage: Images?.walletNon,
     component: WalletHome,
   },
   {
     route: 'DappHome',
-    label: 'Dapp',
+    labelKey: 'tabs.dapp',
     selectedimage: Images?.layerSelect,
     nonimage: Images?.layerNon,
     component: Dapp,
   },
   {
     route: 'SwapHome',
-    label: 'Zayedpay Swap',
+    labelKey: 'tabs.swap',
     selectedimage: Images?.SwapSelect,
     nonimage: Images?.SwapNon,
     component: SwapHome,
@@ -48,14 +50,14 @@ const OptionLists = [
   },
   {
     route: 'Market',
-    label: 'Market',
+    labelKey: 'tabs.market',
     selectedimage: Images?.MarketNon,
     nonimage: Images?.MarketNon,
     component: Market,
   },
   {
     route: 'SettingsHome',
-    label: 'Settings',
+    labelKey: 'tabs.settings',
     selectedimage: Images?.settingSelect,
     nonimage: Images?.settingNon,
     component: SettingsHome,
@@ -66,14 +68,14 @@ const OptionLists = [
 const OptionLists2 = [
   {
     route: 'WalletHomeBottomTab',
-    label: 'Home',
+    labelKey: 'tabs.home',
     selectedimage: Images?.walletSelect,
     nonimage: Images?.walletNon,
     component: WalletHome,
   },
   {
     route: 'SettingsHome',
-    label: 'Settings',
+    labelKey: 'tabs.settings',
     selectedimage: Images?.settingSelect,
     nonimage: Images?.settingNon,
     component: SettingsHome,
@@ -83,6 +85,8 @@ const OptionLists2 = [
 const Tab = createBottomTabNavigator();
 
 const TabButton = props => {
+  const {t} = useTranslation();
+  const {writingDirection} = useDirection();
   const {item, index, onPress, accessibilityState} = props;
   const focused = accessibilityState.selected;
   const isCenterTab = item.route === 'SwapHome';
@@ -111,8 +115,8 @@ const TabButton = props => {
             ]}
             source={focused ? item.selectedimage : item.nonimage}
           />
-          <Text style={[styles.tabLabel, focused ? styles.tabLabelFocused : null]}>
-            {item.label}
+          <Text style={[styles.tabLabel, focused ? styles.tabLabelFocused : null, {writingDirection}]}>
+            {t(item.labelKey)}
           </Text>
         </View>
       )}

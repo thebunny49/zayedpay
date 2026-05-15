@@ -54,7 +54,8 @@ export function addValuestoArrofObj(array1, array2) {
           walletaddress: matchCurrency?.walletaddress,
           enabledStatus: matchCurrency?.enabledStatus,
           isCustomToken: matchCurrency?.isCustomToken,
-          imgUrl: matchCurrency?.imgUrl,
+          imgUrl: item1?.imgUrl || matchCurrency?.imgUrl,
+          capId: item1?.capId ?? matchCurrency?.capId,
         };
       } else {
         return item1;
@@ -85,7 +86,8 @@ export function addValuestoArrofObj(array1, array2) {
           walletaddress: matchCurrency?.walletaddress,
           enabledStatus: matchCurrency?.enabledStatus,
           isCustomToken: matchCurrency?.isCustomToken,
-          imgUrl: matchCurrency?.imgUrl,
+          imgUrl: item1?.imgUrl || matchCurrency?.imgUrl,
+          capId: item1?.capId ?? matchCurrency?.capId,
         };
       } else {
         return item1;
@@ -114,7 +116,8 @@ export function addValuestoArrofObjs(array1, array2) {
           walletaddress: matchCurrency?.walletaddress,
           enabledStatus: matchCurrency?.enabledStatus,
           isCustomToken: matchCurrency?.isCustomToken,
-          imgUrl: matchCurrency?.imgUrl,
+          imgUrl: item1?.imgUrl || matchCurrency?.imgUrl,
+          capId: item1?.capId ?? matchCurrency?.capId,
           fiatVal: matchCurrency?.fiatVal,
           balance: matchCurrency?.balance,
         };
@@ -147,7 +150,8 @@ export function addValuestoArrofObjs(array1, array2) {
           walletaddress: matchCurrency?.walletaddress,
           enabledStatus: matchCurrency?.enabledStatus,
           isCustomToken: matchCurrency?.isCustomToken,
-          imgUrl: matchCurrency?.imgUrl,
+          imgUrl: item1?.imgUrl || matchCurrency?.imgUrl,
+          capId: item1?.capId ?? matchCurrency?.capId,
           fiatVal: matchCurrency?.fiatVal,
           balance: matchCurrency?.balance,
         };

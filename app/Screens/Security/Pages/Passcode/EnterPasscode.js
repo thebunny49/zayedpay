@@ -25,11 +25,15 @@ import {getBalance} from '../../../../BlockChainActions/getBalance';
 import {updateCurrencyData} from '../../../../api/Actions';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
 import isEmpty from '../../../../Global/Helper/isEmpty';
+import {useTranslation} from 'react-i18next';
 
 const EnterPasscode = props => {
   const dispatch = useDispatch();
   //theme config
   const theme = useContext(themeContext);
+  const {t, i18n} = useTranslation();
+  const isRtl = i18n.resolvedLanguage?.startsWith('ar');
+  const textAlign = isRtl ? 'right' : 'left';
   const style = styles(theme);
   const passcodeValue = useSelector(state => state.passcodeReducer.passcode);
   const biometricStatus = useSelector(
@@ -122,7 +126,7 @@ const EnterPasscode = props => {
     if (pinValues?.length == 6) {
       if (yourPasscode != pinValues) {
         setWrongAttempt(1);
-        Toast.show('Passcode does not match!');
+          Toast.show(t('security.enterPasscode.mismatch'));
       } else if (yourPasscode == pinValues) {
         const routes = props.navigation.getState()?.routes;
         const prevRoute = routes[routes.length - 2];
@@ -261,24 +265,29 @@ const EnterPasscode = props => {
               size={28}
             />
           </View>
-          <Text style={style.title}>Enter Passcode</Text>
-          <Text style={style.subtitle}>Enter your 6-digit code to unlock your wallet.</Text>
+          <Text style={[style.title, {textAlign}]}>
+            {t('security.enterPasscode.title')}
+          </Text>
+          <Text style={[style.subtitle, {textAlign}]}>
+            {t('security.enterPasscode.subtitle')}
+          </Text>
         </View>
 
         <View style={style.passcodeSection}>
-          <Text style={style.progressLabel}>
-            Enter 6 digits {pinValues?.length > 0 ? `(${pinValues.length}/6)` : ''}
+          <Text style={[style.progressLabel, {textAlign}]}>
+            {t('security.enterPasscode.progress', {count: pinValues?.length || 0})}
           </Text>
           <Text
             style={[
               style.helperText,
               {
                 color: seconds == 0 ? Colors.GREY : Colors.RED,
+                textAlign,
               },
             ]}>
             {seconds == 0
-              ? 'Biometric unlock is available if enabled.'
-              : `Try again in ${seconds} seconds`}
+              ? t('security.enterPasscode.biometricHint')
+              : t('security.enterPasscode.tryAgainIn', {seconds})}
           </Text>
           <View style={style.passcodeWrap}>
             <AppPasscode

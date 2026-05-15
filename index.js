@@ -3,6 +3,7 @@
  */
 import '@walletconnect/react-native-compat';
 import './shim';
+import './app/localization/i18n';
 import {AppRegistry, LogBox, Text} from 'react-native';
 import App from './App';
 import {name as appName} from './app.json';

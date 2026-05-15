@@ -14,8 +14,14 @@ import themeContext from '../Theme/themeContext';
 import {setHeaderImage} from '../../assets/Images/HeaderImages';
 import isEmpty from '../Helper/isEmpty';
 import {Colors} from '../Theme/Colors';
+import {useDirection} from '../../localization/DirectionProvider';
 
 const AppMainHeader = props => {
+  const {rowDirection, writingDirection, isRtl} = useDirection();
+  const flipBackIcon =
+    isRtl &&
+    !isEmpty(props.leftImage) &&
+    ['backMain', 'back', 'Staticback', 'Transferback'].includes(props.leftImage);
   //theme config
   const theme = useContext(themeContext);
   const Background = !isEmpty(props?.backColor) ? props?.backColor : theme;
@@ -86,44 +92,63 @@ const AppMainHeader = props => {
     return image1 ? setHeaderImage(image1, theme) : <View />;
   };
 
+  const renderBack = () => {
+    if (isEmpty(props.leftImage)) {
+      return null;
+    }
+    return (
+      <Pressable
+        onPress={() => navToPages(props.leftImage)}
+        disabled={delay}
+        hitSlop={8}
+        style={appBarStyle.iconPress}>
+        <View style={flipBackIcon ? {transform: [{scaleX: -1}]} : undefined}>
+          {displayImages(props.leftImage)}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const renderRightActions = () => (
+    <View style={[appBarStyle.actionsCluster, {flexDirection: rowDirection}]}>
+      {!isEmpty(props.rightImage2) && (
+        <Pressable
+          onPress={() => navToPages(props.rightImage2)}
+          disabled={delay}
+          hitSlop={8}
+          style={appBarStyle.iconPress}>
+          {displayImages(props.rightImage2)}
+        </Pressable>
+      )}
+      {!isEmpty(props.rightImage) && (
+        <Pressable
+          onPress={() => navToPages(props.rightImage)}
+          disabled={delay}
+          hitSlop={8}
+          style={appBarStyle.iconPress}>
+          {displayImages(props.rightImage)}
+        </Pressable>
+      )}
+    </View>
+  );
+
   return (
     <Surface style={appBarStyle.headerStyle}>
       <View style={appBarStyle.container}>
-        <View style={appBarStyle.leftSlot}>
-          {!isEmpty(props.leftImage) && (
-            <Pressable
-              onPress={() => navToPages(props.leftImage)}
-              disabled={delay}
-              hitSlop={8}
-              style={appBarStyle.iconPress}>
-              {displayImages(props.leftImage)}
-            </Pressable>
-          )}
+        <View style={appBarStyle.titleOverlay} pointerEvents="none">
+          <Text
+            style={[appBarStyle.largeFont, {writingDirection}]}
+            numberOfLines={1}>
+            {props.name}
+          </Text>
         </View>
 
-        <Text style={appBarStyle.largeFont} numberOfLines={1}>
-          {props.name}
-        </Text>
+        <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotStart]}>
+          {isRtl ? renderRightActions() : renderBack()}
+        </View>
 
-        <View style={appBarStyle.rightSlot}>
-          {!isEmpty(props.rightImage2) && (
-            <Pressable
-              onPress={() => navToPages(props.rightImage2)}
-              disabled={delay}
-              hitSlop={8}
-              style={appBarStyle.iconPress}>
-              {displayImages(props.rightImage2)}
-            </Pressable>
-          )}
-          {!isEmpty(props.rightImage) && (
-            <Pressable
-              onPress={() => navToPages(props.rightImage)}
-              disabled={delay}
-              hitSlop={8}
-              style={appBarStyle.iconPress}>
-              {displayImages(props.rightImage)}
-            </Pressable>
-          )}
+        <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotEnd]}>
+          {isRtl ? renderBack() : renderRightActions()}
         </View>
       </View>
     </Surface>
@@ -151,26 +176,38 @@ const styles = theme =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      position: 'relative',
+    },
+    titleOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 80,
     },
     largeFont: {
       color: '#0B63D0',
       fontFamily: Fonts.semiBold,
       fontSize: 16,
-      flex: 1,
+      width: '100%',
       textAlign: 'center',
     },
-    leftSlot: {
+    sideSlot: {
       width: 72,
-      height: 44,
+      minHeight: 44,
       justifyContent: 'center',
+      zIndex: 1,
+    },
+    sideSlotStart: {
       alignItems: 'flex-start',
     },
-    rightSlot: {
-      width: 72,
-      height: 44,
+    sideSlotEnd: {
+      alignItems: 'flex-end',
+    },
+    actionsCluster: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
       alignItems: 'center',
+      justifyContent: 'flex-end',
+      flex: 1,
     },
     iconPress: {
       minWidth: 28,

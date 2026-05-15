@@ -1,4 +1,11 @@
-import React, {useContext, useState} from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Text,
   View,
@@ -8,6 +15,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   TouchableOpacity,
+  Platform,
 } from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
@@ -26,23 +34,54 @@ import {
   updateObjectProperty,
 } from '../../../../Global/Helper/HelperJSFunc';
 import {useDispatch, useSelector} from 'react-redux';
-import {
-  getCustomTokenNetworks,
-} from '../../../../BlockChainActions/Wallet';
+import {getCustomTokenNetworks} from '../../../../BlockChainActions/Wallet';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {addWallet} from '../../../../Redux/Actions/walletDetailsAction';
-import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {getTokenListApi} from './Actions';
+import {useDirection} from '../../../../localization/DirectionProvider';
+import {enrichTokenListIconMeta} from '../../../../config/Wallet/tokenIconMeta';
+
+/** Match wallet row to catalog row (same rules as addValuestoArrofObj). */
+const walletRowMatchesToken = (walletRow, tokenRow) => {
+  const tokenAddr = tokenRow?.contractAddress ?? '';
+  if (tokenAddr === '') {
+    return walletRow?.currencySymbol === tokenRow?.currencySymbol;
+  }
+  return walletRow?.contractAddress === tokenRow?.contractAddress;
+};
+
+/** Sync enabled flags from Redux wallet slice into list rows (no API refetch). */
+const mergeEnabledFromWallet = (rows, walletSlice) => {
+  if (!rows?.length || !walletSlice?.length) {
+    return rows;
+  }
+  return rows.map(row => {
+    const match = walletSlice.find(w => walletRowMatchesToken(w, row));
+    if (!match) {
+      return row;
+    }
+    return {...row, enabledStatus: match.enabledStatus};
+  });
+};
 
 const TokenList = props => {
   //theme config
   const theme = useContext(themeContext);
-  const style = styles(theme);
+  const {rowDirection, textAlign} = useDirection();
+  const style = useMemo(
+    () => styles(theme, rowDirection, textAlign),
+    [theme, rowDirection, textAlign],
+  );
   const dispatch = useDispatch();
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
+  const walletListRef = useRef(walletList);
+  const selectedWalletIndexRef = useRef(selectedWalletIndex);
+  walletListRef.current = walletList;
+  selectedWalletIndexRef.current = selectedWalletIndex;
+
   const [tokenList, setTokenList] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -50,7 +89,9 @@ const TokenList = props => {
     useState(false);
 
   //for search bar
-  const onChangeSearch = query => setSearchQuery(query);
+  const onChangeSearch = useCallback(query => {
+    setSearchQuery(query);
+  }, []);
 
   //for search function
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,15 +101,218 @@ const TokenList = props => {
   });
   const {data} = state;
 
-  const filterdData = searchQuery
-    ? data.filter(item => {
-        const itemData = item.currencyName.toUpperCase();
-        const itemData2 = item?.currencySymbol?.toUpperCase();
+  const filterdData = useMemo(() => {
+    if (!searchQuery) {
+      return tokenList;
+    }
+    const textData = searchQuery.toUpperCase();
+    return data.filter(item => {
+      const itemData = item.currencyName.toUpperCase();
+      const itemData2 = (item?.currencySymbol || '').toUpperCase();
+      return itemData.includes(textData) || itemData2.includes(textData);
+    });
+  }, [searchQuery, data, tokenList]);
 
-        const textData = searchQuery.toUpperCase();
-        return itemData.includes(textData) || itemData2.includes(textData);
-      })
-    : tokenList;
+  // After Redux wallet updates (e.g. toggle), sync enabled flags into local list without refetching API.
+  useEffect(() => {
+    const slice = walletList[selectedWalletIndex];
+    if (!slice?.length) {
+      return;
+    }
+    setTokenList(prev =>
+      prev.length ? mergeEnabledFromWallet(prev, slice) : prev,
+    );
+    setState(s => ({
+      ...s,
+      data: s.data.length ? mergeEnabledFromWallet(s.data, slice) : s.data,
+    }));
+  }, [walletList, selectedWalletIndex]);
+
+  //check network list for display Add Custom Token Btn
+  const network_list_func = useCallback(async () => {
+    const {data: networkRows} = await getCustomTokenNetworks();
+    const slice = walletListRef.current[selectedWalletIndexRef.current];
+    const isNetworkExist = slice?.some(item1 =>
+      networkRows?.some(item2 => item1?.currencyName === item2?.currencyName),
+    );
+    if (isNetworkExist) {
+      setAddCustomTokenOptionVisible(true);
+    } else {
+      setAddCustomTokenOptionVisible(false);
+    }
+  }, []);
+
+  const token_list_func = useCallback(async () => {
+    setRefreshing(true);
+    const {data: currencyRows, status} = await getTokenListApi();
+    setRefreshing(false);
+    if (status) {
+      const idx = selectedWalletIndexRef.current;
+      const slice = walletListRef.current[idx] || [];
+      let defaultList = enrichTokenListIconMeta(
+        addValuestoArrofObj(currencyRows, slice),
+      );
+      let customArr = enrichTokenListIconMeta(
+        slice?.filter(item => item.isCustomToken),
+      );
+      setTokenList([...defaultList, ...customArr]);
+      setState({data: [...defaultList, ...customArr], loading: false});
+    }
+  }, []);
+
+  const enableassets = useCallback(
+    async item => {
+      const walletListCurrent = walletListRef.current;
+      const idx = selectedWalletIndexRef.current;
+      let walletArr = [...(walletListCurrent[idx] || [])];
+
+      const filteredWallet =
+        item?.tokenType === 'TRC20'
+          ? walletArr?.filter((item2, index2) => {
+              if (item2?.tokenType === 'TRC20') {
+                return item2;
+              }
+            })
+          : [];
+      let params = {
+        _id: uuid.v4(),
+        walletName: walletArr[0]?.walletName,
+        walletType: walletArr[0]?.walletType,
+        walletaddress: !isEmpty(filteredWallet)
+          ? filteredWallet[0]?.walletaddress
+          : walletArr[0]?.walletaddress,
+        privKey: !isEmpty(filteredWallet)
+          ? filteredWallet[0]?.privKey
+          : walletArr[0]?.privKey,
+        mnemonic: !isEmpty(walletArr[0]?.mnemonic)
+          ? walletArr[0]?.mnemonic
+          : '',
+        path: walletArr[0]?.path,
+        publicKey: walletArr[0]?.publicKey,
+        currencySymbol: item?.currencySymbol,
+        currencyName: item?.currencyName,
+        tokenType: item?.tokenType,
+        contractAddress: item?.contractAddress,
+        enabledStatus: true,
+        isCustomToken: item?.isCustomToken,
+        decimal: item?.decimal,
+        balance: item?.balance,
+        accurateBal: item?.accurateBal,
+        fiatVal: item?.fiatVal,
+        change: item?.change,
+        imgUrl: item?.imgUrl,
+        capId: item?.capId,
+        chainId: item?.chainId,
+        evmType: item?.evmType,
+      };
+
+      const checkSymbol = obj => obj.currencySymbol === params.currencySymbol;
+      const checkContractAddress = obj =>
+        obj.contractAddress === params.contractAddress;
+
+      const filteredSymbol = walletArr?.some(checkSymbol);
+      const filterContractAddress = walletArr?.some(checkContractAddress);
+
+      const checkExist =
+        params?.contractAddress === '' ? filteredSymbol : filterContractAddress;
+
+      if (!checkExist) {
+        if (!isEmpty(item?.capId)) {
+          walletArr.push(params);
+        } else {
+          walletArr.push(params);
+        }
+
+        let newArrayofArrays = updateInnerArray(
+          walletListCurrent,
+          idx,
+          walletArr,
+        );
+        dispatch(addWallet(newArrayofArrays));
+      } else if (checkExist) {
+        const oldindex =
+          params?.contractAddress === ''
+            ? walletArr?.findIndex(
+                obj => obj.currencySymbol === params.currencySymbol,
+              )
+            : walletArr?.findIndex(
+                obj => obj.contractAddress === params.contractAddress,
+              );
+
+        const positionUpdated = updateArrValuePosition(
+          walletArr,
+          oldindex,
+          walletArr?.length - 1,
+        );
+        // One rebuild + one dispatch (avoids N Redux updates and full-screen lag).
+        const withEnabled = positionUpdated.map(walletListItem => {
+          const symMatch =
+            params?.contractAddress === '' &&
+            walletListItem.currencySymbol === params.currencySymbol;
+          const addrMatch =
+            params?.contractAddress !== '' &&
+            walletListItem.contractAddress === params.contractAddress;
+          if (symMatch || addrMatch) {
+            return {...walletListItem, enabledStatus: true};
+          }
+          return walletListItem;
+        });
+        const newArrayofArrays = updateInnerArray(
+          walletListCurrent,
+          idx,
+          withEnabled,
+        );
+        dispatch(addWallet(newArrayofArrays));
+      }
+    },
+    [dispatch],
+  );
+
+  const disable_coin = useCallback(
+    async tokenItem => {
+      const walletListCurrent = walletListRef.current;
+      const idx = selectedWalletIndexRef.current;
+      const slice = walletListCurrent[idx];
+      if (!slice) {
+        return;
+      }
+      const index = slice.findIndex(
+        row =>
+          row?.currencySymbol === tokenItem?.currencySymbol &&
+          row?.contractAddress === tokenItem?.contractAddress,
+      );
+      if (index === -1) {
+        return;
+      }
+      const newArray = updateObjectProperty(
+        walletListCurrent,
+        idx,
+        index,
+        'enabledStatus',
+        false,
+      );
+      dispatch(addWallet(newArray));
+    },
+    [dispatch],
+  );
+
+  const deleteCustomToken = useCallback(() => {
+    const walletListCurrent = walletListRef.current;
+    const idx = selectedWalletIndexRef.current;
+    const slice = walletListCurrent[idx];
+    if (!slice) {
+      return;
+    }
+    let deleteCustomArr = slice.filter(
+      item => item.isCustomToken && !item.enabledStatus,
+    );
+    if (!isEmpty(deleteCustomArr)) {
+      deleteCustomArr?.map((item, index) => {
+        let newArray = deleteObjectFromArray(walletListCurrent, item?._id);
+        dispatch(addWallet(newArray));
+      });
+    }
+  }, [dispatch]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -78,217 +322,111 @@ const TokenList = props => {
         setTokenList([]);
         setState({data: [], loading: false});
       };
-    }, []),
+    }, [token_list_func, network_list_func]),
   );
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!isEmpty(walletList)) {
-        token_list_func();
-      }
       const unsubscribe = props.navigation.addListener('beforeRemove', () => {
         deleteCustomToken();
       });
       return () => {
         unsubscribe();
       };
-    }, [props?.navigation, walletList]),
+    }, [props?.navigation, deleteCustomToken]),
   );
 
-  //check network list for display Add Custom Token Btn
-  const network_list_func = async () => {
-    const {data} = await getCustomTokenNetworks();
-    const isNetworkExist = walletList[selectedWalletIndex]?.some(item1 =>
-      data?.some(item2 => item1?.currencyName === item2?.currencyName),
-    );
-    if (isNetworkExist) {
-      setAddCustomTokenOptionVisible(true);
-    } else {
-      setAddCustomTokenOptionVisible(false);
-    }
-  };
-
-  const token_list_func = async () => {
-    // const {data} = await getTokenList();
-    setRefreshing(true);
-    const {data, status} = await getTokenListApi();
-    setRefreshing(false);
-    // console.log('data++++', data);
-    if (status) {
-      let defaultList = addValuestoArrofObj(
-        data,
-        walletList[selectedWalletIndex],
-      );
-      let customArr = walletList[selectedWalletIndex]?.filter(
-        item => item.isCustomToken,
-      );
-      setTokenList([...defaultList, ...customArr]);
-      setState({data: [...defaultList, ...customArr], loading: false});
-    }
-  };
-
-  const toggleFunction = async (tokenItem, index, value) => {
-    // console.log(tokenItem, 'tokenItem', index, 'index', value, 'value');
-    global.homeListLoader = true;
-    if (value == true) {
-      enableassets(tokenItem, index);
-    } else {
-      disable_coin(tokenItem);
-    }
-  };
-
-  const enableassets = async (item, value) => {
-    let walletArr = walletList[selectedWalletIndex];
-
-    const filteredWallet =
-      item?.tokenType == 'TRC20'
-        ? walletArr?.filter((item2, index2) => {
-            if (item2?.tokenType == 'TRC20') {
-              return item2;
-            }
-          })
-        : [];
-    let params = {
-      _id: uuid.v4(),
-      walletName: walletArr[0]?.walletName,
-      walletType: walletArr[0]?.walletType,
-      walletaddress: !isEmpty(filteredWallet)
-        ? filteredWallet[0]?.walletaddress
-        : walletArr[0]?.walletaddress,
-      privKey: !isEmpty(filteredWallet)
-        ? filteredWallet[0]?.privKey
-        : walletArr[0]?.privKey,
-      mnemonic: !isEmpty(walletArr[0]?.mnemonic) ? walletArr[0]?.mnemonic : '',
-      path: walletArr[0]?.path,
-      publicKey: walletArr[0]?.publicKey,
-      currencySymbol: item?.currencySymbol,
-      currencyName: item?.currencyName,
-      tokenType: item?.tokenType,
-      contractAddress: item?.contractAddress,
-      enabledStatus: true,
-      isCustomToken: item?.isCustomToken,
-      decimal: item?.decimal,
-      balance: item?.balance,
-      accurateBal: item?.accurateBal,
-      fiatVal: item?.fiatVal,
-      change: item?.change,
-      imgUrl: item?.imgUrl,
-      capId: item?.capId,
-      chainId: item?.chainId,
-      evmType: item?.evmType,
-    };
-
-    const checkSymbol = obj => obj.currencySymbol === params.currencySymbol;
-    const checkContractAddress = obj =>
-      obj.contractAddress === params.contractAddress;
-
-    const filteredSymbol = walletArr?.some(checkSymbol);
-    const filterContractAddress = walletArr?.some(checkContractAddress);
-
-    const checkExist =
-      params?.contractAddress == '' ? filteredSymbol : filterContractAddress;
-
-    if (!checkExist) {
-      if (!isEmpty(item?.capId)) {
-        walletArr.push(params);
+  const toggleFunction = useCallback(
+    async (tokenItem, value) => {
+      global.homeListLoader = true;
+      if (value === true) {
+        await enableassets(tokenItem);
       } else {
-        walletArr.push(params);
+        await disable_coin(tokenItem);
       }
+    },
+    [enableassets, disable_coin],
+  );
 
-      let newArrayofArrays = updateInnerArray(
-        walletList,
-        selectedWalletIndex,
-        walletArr,
+  const keyExtractor = useCallback((item, index) => {
+    const addr = item?.contractAddress ?? 'native';
+    return `${String(addr)}_${item?.currencySymbol ?? ''}_${index}`;
+  }, []);
+
+  const listHeader = useMemo(
+    () => (
+      <View style={style.searchWrap}>
+        <View style={style.searchInner}>
+          <Search onChangeText={onChangeSearch} value={searchQuery} />
+        </View>
+      </View>
+    ),
+    [onChangeSearch, searchQuery, style.searchInner, style.searchWrap],
+  );
+
+  const listEmpty = useCallback(() => {
+    if (refreshing) {
+      return (
+        <View style={style.loaderWrap}>
+          <ActivityIndicator color={theme.text} size="large" />
+        </View>
       );
-      dispatch(addWallet(newArrayofArrays));
-    } else if (checkExist) {
-      const oldindex =
-        params?.contractAddress == ''
-          ? walletArr?.findIndex(
-              obj => obj.currencySymbol === params.currencySymbol,
-            )
-          : walletArr?.findIndex(
-              obj => obj.contractAddress === params.contractAddress,
-            );
-
-      // console.log('oldindex++++', oldindex);
-
-      const positionUpdated = updateArrValuePosition(
-        walletArr,
-        oldindex,
-        walletArr?.length - 1,
-      );
-      // console.log('positionUpdated+++', positionUpdated);
-      let newArrayofArrays = updateInnerArray(
-        walletList,
-        selectedWalletIndex,
-        positionUpdated,
-      );
-      // console.log('newArrayofArrays+++', newArrayofArrays);
-      dispatch(addWallet(newArrayofArrays));
-
-      // console.log('walletList+++', walletList);
-
-      positionUpdated.map((walletListItem, walletListIndex) => {
-        if (params?.contractAddress == '') {
-          if (walletListItem.currencySymbol == params.currencySymbol) {
-            let newArray = updateObjectProperty(
-              newArrayofArrays,
-              selectedWalletIndex,
-              walletListIndex,
-              'enabledStatus',
-              true,
-            );
-            dispatch(addWallet(newArray));
-          }
-        } else {
-          if (walletListItem.contractAddress == params.contractAddress) {
-            let newArray = updateObjectProperty(
-              newArrayofArrays,
-              selectedWalletIndex,
-              walletListIndex,
-              'enabledStatus',
-              true,
-            );
-            dispatch(addWallet(newArray));
-
-            console.log('newArray+++++++----', newArray);
-          }
-        }
-      });
     }
-  };
-
-  const disable_coin = async tokenItem => {
-    walletList[selectedWalletIndex]?.map((item, index) => {
-      if (
-        item?.currencySymbol == tokenItem?.currencySymbol &&
-        item?.contractAddress == tokenItem?.contractAddress
-      ) {
-        let newArray = updateObjectProperty(
-          walletList,
-          selectedWalletIndex,
-          index,
-          'enabledStatus',
-          false,
-        );
-        dispatch(addWallet(newArray));
-      }
-    });
-  };
-
-  const deleteCustomToken = () => {
-    let deleteCustomArr = walletList[selectedWalletIndex].filter(
-      item => item.isCustomToken && !item.enabledStatus,
+    return (
+      <View style={style.emptyWrap}>
+        <Text style={style.emptyTitle}>No Assets Found !</Text>
+      </View>
     );
-    if (!isEmpty(deleteCustomArr)) {
-      deleteCustomArr?.map((item, index) => {
-        let newArray = deleteObjectFromArray(walletList, item?._id);
-        dispatch(addWallet(newArray));
-      });
-    }
-  };
-  // console.log(filterdData.length, 'filterdData.length++++');
+  }, [refreshing, style, theme.text]);
+
+  const renderItem = useCallback(
+    ({item}) => (
+      <TouchableOpacity activeOpacity={0.95} style={style.tokenCard}>
+        <View style={style.leftCol}>
+          <View style={style.tokenIconOuter}>
+            {CurrencyImages(
+              item?.imgUrl || '',
+              item?.tokenType,
+              item?.currencySymbol,
+              item?.capId,
+            )}
+          </View>
+        </View>
+        <View style={style.rightCol}>
+          <View style={style.rowTop}>
+            <View style={style.nameWrap}>
+              <Text style={style.currencySymbolTxt}>
+                {!isEmpty(item?.currencySymbol)
+                  ? item?.currencySymbol
+                  : item?.currency}
+              </Text>
+            </View>
+
+            {!isEmpty(item?.contractAddress) && (
+              <View style={style.tokenTypeBadge}>
+                <Text style={style.tokenTypeTxt}>{item?.tokenType}</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={style.rowBottom}>
+            <Text style={style.currencyNameTxt}>{item?.currencyName}</Text>
+            <View style={style.toggleWrap}>
+              <ToggleSwitch
+                isOn={item?.enabledStatus}
+                onColor={theme.primary || Colors.PRIMARY}
+                offColor={'#D1D5DB'}
+                circleColor={theme.background}
+                size="medium"
+                onToggle={value => toggleFunction(item, value)}
+              />
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    ),
+    [style, theme, toggleFunction],
+  );
 
   return (
     <>
@@ -299,94 +437,34 @@ const TokenList = props => {
           leftImage={'backMain'}
           rightImage={addCustomTokenOptionVisible ? 'AddTokens' : ''}
         />
-        <KeyboardAwareScrollView
+        <FlatList
+          data={filterdData}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={listEmpty}
+          contentContainerStyle={[
+            style.contentContainer,
+            style.listContent,
+            filterdData.length === 0 ? style.listContentWhenEmpty : null,
+          ]}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={style.contentContainer}>
-          <View style={style.searchWrap}>
-            <View style={style.searchInner}>
-              <Search onChangeText={onChangeSearch} value={searchQuery} />
-            </View>
-          </View>
-
-          {filterdData.length == 0 && refreshing == false && (
-            <View style={style.emptyWrap}>
-              <Text style={style.emptyTitle}>No Assets Found !</Text>
-            </View>
-          )}
-
-          {filterdData.length == 0 && refreshing == true ? (
-            <View style={style.loaderWrap}>
-              <ActivityIndicator color={theme.text} size="large" />
-            </View>
-          ) : (
-            <FlatList
-              data={filterdData}
-              keyExtractor={(item, index) =>
-                `${item?.contractAddress || item?.currencySymbol || index}`
-              }
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={style.listContent}
-              renderItem={({item, index}) => (
-                <TouchableOpacity activeOpacity={0.95} style={style.tokenCard}>
-                  <View style={style.leftCol}>
-                    <View style={style.tokenIconOuter}>
-                      {CurrencyImages(
-                        item?.imgUrl || '',
-                        item?.tokenType,
-                        item?.currencySymbol,
-                      )}
-                    </View>
-                  </View>
-                  <View style={style.rightCol}>
-                    <View style={style.rowTop}>
-                      <View style={style.nameWrap}>
-                        <Text style={style.currencySymbolTxt}>
-                          {!isEmpty(item?.currencySymbol)
-                            ? item?.currencySymbol
-                            : item?.currency}
-                        </Text>
-                      </View>
-
-                      {!isEmpty(item?.contractAddress) && (
-                        <View style={style.tokenTypeBadge}>
-                          <Text style={style.tokenTypeTxt}>
-                            {item?.tokenType}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={style.rowBottom}>
-                      <Text style={style.currencyNameTxt}>
-                        {item?.currencyName}
-                      </Text>
-                      <View style={style.toggleWrap}>
-                        <ToggleSwitch
-                          isOn={item?.enabledStatus}
-                          onColor={theme.primary || Colors.PRIMARY}
-                          offColor={'#D1D5DB'}
-                          circleColor={theme.background}
-                          size="medium"
-                          onToggle={value => toggleFunction(item, index, value)}
-                        />
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              )}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={() => {
-                    token_list_func();
-                  }}
-                  progressBackgroundColor={Colors.PRIMARY}
-                  colors={[Colors.BLACK]}
-                />
-              }
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={8}
+          removeClippedSubviews={Platform.OS === 'android'}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                token_list_func();
+              }}
+              progressBackgroundColor={Colors.PRIMARY}
+              colors={[Colors.BLACK]}
             />
-          )}
-        </KeyboardAwareScrollView>
+          }
+        />
       </SafeAreaView>
     </>
   );
@@ -394,7 +472,7 @@ const TokenList = props => {
 
 export default TokenList;
 
-const styles = theme =>
+const styles = (theme, rowDirection, textAlign) =>
   StyleSheet.create({
     topSafeArea: {
       flex: 0,
@@ -416,6 +494,9 @@ const styles = theme =>
     },
     listContent: {
       paddingBottom: 10,
+    },
+    listContentWhenEmpty: {
+      flexGrow: 1,
     },
     loaderWrap: {
       alignItems: 'center',
@@ -439,7 +520,7 @@ const styles = theme =>
       shadowOpacity: 0.12,
       shadowRadius: 4,
       marginBottom: 10,
-      flexDirection: 'row',
+      flexDirection: rowDirection,
       alignItems: 'center',
       paddingHorizontal: 12,
       paddingVertical: 10,
@@ -468,18 +549,18 @@ const styles = theme =>
       flex: 0.82,
     },
     rowTop: {
-      flexDirection: 'row',
+      flexDirection: rowDirection,
       alignItems: 'center',
       marginBottom: 4,
     },
     rowBottom: {
-      flexDirection: 'row',
+      flexDirection: rowDirection,
       alignItems: 'center',
       marginTop: 2,
       justifyContent: 'space-between',
     },
     nameWrap: {
-      flexDirection: 'row',
+      flexDirection: rowDirection,
       alignItems: 'center',
     },
     currencyNameTxt: {
@@ -487,15 +568,17 @@ const styles = theme =>
       color: Colors.GREY,
       fontFamily: Fonts.semiBold,
       flex: 1,
-      paddingRight: 8,
+      paddingEnd: 8,
+      textAlign,
     },
     currencySymbolTxt: {
       fontSize: 16,
       color: theme.text,
       fontFamily: Fonts.Bold,
+      textAlign,
     },
     tokenTypeBadge: {
-      marginLeft: 6,
+      marginStart: 6,
       borderRadius: 6,
       paddingHorizontal: 6,
       paddingVertical: 3,

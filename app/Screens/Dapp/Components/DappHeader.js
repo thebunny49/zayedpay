@@ -15,10 +15,12 @@ import themeContext from '../../../Global/Theme/themeContext';
 import {Colors} from '../../../Global/Theme/Colors';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const DappHeader = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {rowDirection, textAlign, isRtl} = useDirection();
   const style = styles(theme);
 
   const {
@@ -62,14 +64,14 @@ const DappHeader = props => {
 
   return (
     <Surface style={style.headerStyle}>
-      <View style={{flex: 1, flexDirection: 'row'}}>
+      <View style={{flex: 1, flexDirection: rowDirection}}>
         <View
           style={{
             flex: 0.8,
             alignSelf: 'center',
             alignItems: 'flex-end',
           }}>
-          <View style={{flexDirection: 'row'}}>
+          <View style={{flexDirection: rowDirection}}>
             <Pressable
               onPress={() => {
                 if (canGoBack == true) {
@@ -83,7 +85,7 @@ const DappHeader = props => {
               }}>
               <Icon
                 type={AppIcons.EvilIcons}
-                name={'chevron-left'}
+                name={isRtl ? 'chevron-right' : 'chevron-left'}
                 style={{
                   alignSelf: 'center',
                 }}
@@ -121,6 +123,7 @@ const DappHeader = props => {
               color: theme.text,
               fontFamily: Fonts.Bold,
               fontSize: 12,
+              textAlign,
             }}>
             {dappStatusFromRedux.item.url != undefined
               ? dappStatusFromRedux.item.url
@@ -153,7 +156,7 @@ const DappHeader = props => {
                 }}>
                 <View
                   style={{
-                    flexDirection: 'row',
+                    flexDirection: rowDirection,
                     alignItems: 'center',
                   }}>
                   {renderImage(ImageLabel)}
@@ -179,7 +182,7 @@ const DappHeader = props => {
                 }}>
                 <View
                   style={{
-                    flexDirection: 'row',
+                    flexDirection: rowDirection,
                     alignItems: 'center',
                   }}>
                   <Icon
@@ -207,7 +210,7 @@ const DappHeader = props => {
                 }}>
                 <View
                   style={{
-                    flexDirection: 'row',
+                    flexDirection: rowDirection,
                     alignItems: 'center',
                   }}>
                   <Icon

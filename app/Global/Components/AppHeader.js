@@ -8,8 +8,10 @@ import themeContext from '../Theme/themeContext';
 import {setHeaderImage} from '../../assets/Images/HeaderImages';
 import isEmpty from '../Helper/isEmpty';
 import {Colors} from '../Theme/Colors';
+import {useDirection} from '../../localization/DirectionProvider';
 
 const AppHeader = props => {
+  const {rowDirection} = useDirection();
   //theme config
   const theme = useContext(themeContext);
   const Background = !isEmpty(props?.backColor) ? props?.backColor : theme;
@@ -84,16 +86,16 @@ const AppHeader = props => {
 
   return (
     <Surface style={appBarStyle.headerStyle}>
-      <View style={appBarStyle.leftImgView}>
+      <View style={[appBarStyle.leftImgView, {flexDirection: rowDirection}]}>
         <Pressable onPress={() => navToPages(props.leftImage)} disabled={delay}>
           {displayImages(props.leftImage)}
         </Pressable>
         <Text style={appBarStyle.largeFont}>{props.name}</Text>
 
-        <View style={appBarStyle.rightImgView}>
+        <View style={[appBarStyle.rightImgView, {flexDirection: rowDirection}]}>
           <Pressable
             onPress={() => navToPages(props.rightImage2)}
-            style={{right: 20}}
+            style={{marginEnd: 20}}
             disabled={delay}>
             {displayImages(props.rightImage2)}
           </Pressable>
@@ -128,12 +130,10 @@ const styles = theme =>
       textAlign: 'center',
     },
     leftImgView: {
-      flexDirection: 'row',
       marginHorizontal: 5,
       justifyContent: 'space-between',
     },
     rightImgView: {
-      flexDirection: 'row',
       justifyContent: 'space-between',
     },
   });

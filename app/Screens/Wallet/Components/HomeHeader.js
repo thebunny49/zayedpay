@@ -16,12 +16,16 @@ import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import Clipboard from '@react-native-clipboard/clipboard';
 import Toast from 'react-native-simple-toast';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../localization/DirectionProvider';
 
 const {width: SCREEN_W, height: SCREEN_H} = Dimensions.get('window');
 const DROPDOWN_MAX_H = Math.max(200, Math.min(SCREEN_H * 0.42, 360));
 const SCROLL_MAX_H = Math.max(100, DROPDOWN_MAX_H - 130);
 
 const HomeHeader = props => {
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, writingDirection, isRtl} = useDirection();
   const {
     walletName,
     defaultCurrency,
@@ -37,11 +41,11 @@ const HomeHeader = props => {
   const [menuPos, setMenuPos] = useState({top: 0, left: 0, width: 0});
   const chipRef = useRef(null);
 
-  const displayWallet = walletName?.slice(0, 16) || 'Account 1';
+  const displayWallet = walletName?.slice(0, 16) || t('walletHome.header.defaultAccount');
   const accountAddress = selectedWallet?.[0]?.walletaddress || '';
   const shortAddress = accountAddress
     ? `${accountAddress.slice(0, 6)}...${accountAddress.slice(-4)}`
-    : '0x742d...0EbE2';
+    : t('walletHome.header.defaultAddress');
 
   const openDropdown = useCallback(() => {
     chipRef.current?.measureInWindow((x, y, w, h) => {
@@ -71,7 +75,7 @@ const HomeHeader = props => {
     const walletItems = Array.isArray(selectedWallet) ? selectedWallet : [];
     if (walletItems.length === 0) {
       return {
-        chipLabel: '0 Assets',
+        chipLabel: t('walletHome.header.zeroAssets'),
         subLabel: '≈ 0',
       };
     }
@@ -103,14 +107,14 @@ const HomeHeader = props => {
       {holdingFiat: 0, tokenBalance: 0, currencySymbol: ''},
     );
 
-    const chipLabel = `${nonZeroAssets} Asset${nonZeroAssets === 1 ? '' : 's'}`;
+    const chipLabel = t('walletHome.header.assetsCount', {count: nonZeroAssets});
     const subLabel =
       topHolding.tokenBalance > 0 && topHolding.currencySymbol
         ? `≈ ${topHolding.tokenBalance.toFixed(4)} ${topHolding.currencySymbol}`
         : '≈ 0';
 
     return {chipLabel, subLabel};
-  }, [selectedWallet]);
+  }, [selectedWallet, t]);
 
   const handleSelectWallet = async index => {
     if (onSelectWallet) {
@@ -131,9 +135,12 @@ const HomeHeader = props => {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.topBar}>
-        <Text style={styles.brand}>Zayedpay</Text>
-        <View style={styles.topActions}>
+      <View style={[styles.topBar, {flexDirection: rowDirection}]}>
+        <Text style={[styles.brand, {textAlign, writingDirection}]}>
+          {t('walletHome.header.appName')}
+        </Text>
+        {/* LTR cluster so wallet stays left of settings (matches RTL shell reference). */}
+        <View style={[styles.topActions, {flexDirection: 'row', direction: 'ltr'}]}>
           <TouchableOpacity
             onPress={() => {
               props.navigation.navigate('WalletList');
@@ -154,24 +161,26 @@ const HomeHeader = props => {
         </View>
       </View>
 
-      <View style={styles.accountRow}>
+      <View style={[styles.accountRow, {flexDirection: rowDirection}]}>
         <View ref={chipRef} collapsable={false} style={styles.chipMeasureWrap}>
           <TouchableOpacity
             onPress={openDropdown}
             activeOpacity={0.9}
-            style={styles.accountChip}
+            style={[styles.accountChip, {flexDirection: rowDirection}]}
             accessibilityRole="button"
-            accessibilityLabel="Choose wallet">
+            accessibilityLabel={t('walletHome.header.chooseWallet')}>
             <View style={styles.accountIcon}>
               <Text style={styles.accountIconText}>
                 {`A${Number(selectedWalletIndex) + 1}`}
               </Text>
             </View>
             <View style={styles.accountTextWrap}>
-              <Text style={styles.accountTitle} numberOfLines={1}>
+              <Text style={[styles.accountTitle, {textAlign}]} numberOfLines={1}>
                 {displayWallet}
               </Text>
-              <Text style={styles.accountSub} numberOfLines={1}>
+              <Text
+                style={[styles.accountSub, {textAlign, writingDirection: 'ltr'}]}
+                numberOfLines={1}>
                 {shortAddress}
               </Text>
             </View>
@@ -198,7 +207,7 @@ const HomeHeader = props => {
                 return;
               }
               Clipboard.setString(accountAddress);
-              Toast.show('Address copied');
+              Toast.show(t('walletHome.header.addressCopied'));
             }}
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <Icon type={AppIcons.Feather} name={'copy'} size={16} color={'#6B7280'} />
@@ -236,7 +245,9 @@ const HomeHeader = props => {
                 elevation: 8,
               },
             ]}>
-            <Text style={styles.dropdownTitle}>Wallets</Text>
+            <Text style={[styles.dropdownTitle, {textAlign: textAlign}]}>
+              {t('walletHome.header.walletsTitle')}
+            </Text>
             <ScrollView
               bounces={walletList.length > 3}
               showsVerticalScrollIndicator={walletList.length > 3}
@@ -245,11 +256,15 @@ const HomeHeader = props => {
               contentContainerStyle={styles.dropdownScrollContent}
               nestedScrollEnabled>
               {(!walletList || walletList.length === 0) && (
-                <Text style={styles.dropdownEmpty}>No wallets found</Text>
+                <Text style={[styles.dropdownEmpty, {textAlign: textAlign}]}>
+                  {t('walletHome.header.noWalletsFound')}
+                </Text>
               )}
               {walletList.map((w, index) => {
                 const w0 = w?.[0];
-                const name = w0?.walletName?.slice(0, 20) || `Account ${index + 1}`;
+                const name =
+                  w0?.walletName?.slice(0, 20) ||
+                  `${t('walletHome.header.accountPrefix')} ${index + 1}`;
                 const addr = w0?.walletaddress;
                 const isSelected = index === selectedWalletIndex;
                 return (
@@ -258,18 +273,29 @@ const HomeHeader = props => {
                     onPress={() => handleSelectWallet(index)}
                     style={[
                       styles.dropdownRow,
+                      {flexDirection: rowDirection},
                       isSelected && styles.dropdownRowActive,
                     ]}
                     activeOpacity={0.85}>
                     <View style={styles.dropdownRowIcon}>
                       <Text style={styles.dropdownRowIconText}>{`A${index + 1}`}</Text>
                     </View>
-                    <View style={styles.dropdownRowText}>
-                      <Text style={styles.dropdownRowTitle} numberOfLines={1}>
+                    <View
+                      style={[
+                        styles.dropdownRowText,
+                        {marginStart: 10, marginEnd: 8},
+                      ]}>
+                      <Text
+                        style={[styles.dropdownRowTitle, {textAlign: textAlign}]}
+                        numberOfLines={1}>
                         {name}
                       </Text>
-                      <Text style={styles.dropdownRowSub} numberOfLines={1}>
-                        {w0?.walletType === 'SingleCoin' ? 'Single-coin' : 'Multi-coin'}
+                      <Text
+                        style={[styles.dropdownRowSub, {textAlign: textAlign}]}
+                        numberOfLines={1}>
+                        {w0?.walletType === 'SingleCoin'
+                          ? t('walletHome.header.singleCoin')
+                          : t('walletHome.header.multiCoin')}
                         {addr ? ` · ${shortAddr(addr)}` : ''}
                       </Text>
                     </View>
@@ -288,27 +314,43 @@ const HomeHeader = props => {
             <View style={styles.dropdownDivider} />
             <TouchableOpacity
               onPress={onAddWallet}
-              style={styles.addWalletBtn}
+              style={[styles.addWalletBtn, {flexDirection: rowDirection}]}
               activeOpacity={0.9}>
               <View style={styles.addWalletIconWrap}>
                 <Icon type={AppIcons.Feather} name="plus" size={18} color="#FFFFFF" />
               </View>
-              <Text style={styles.addWalletBtnText}>Add new wallet</Text>
+              <Text
+                style={[
+                  styles.addWalletBtnText,
+                  {
+                    marginStart: 10,
+                    textAlign: textAlign,
+                  },
+                ]}>
+                {t('walletHome.header.addNewWallet')}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
       <View style={styles.balanceCard}>
-        <View style={styles.balanceTop}>
-          <Text style={styles.balanceLabel}>Total Balance</Text>
-          <Text style={styles.upChip}>{walletBalanceMeta.chipLabel}</Text>
+        <View style={[styles.balanceTop, {flexDirection: rowDirection}]}>
+          <Text style={[styles.balanceLabel, {textAlign}]}>
+            {t('walletHome.header.totalBalance')}
+          </Text>
+          <Text style={[styles.upChip, {writingDirection}]}>
+            {walletBalanceMeta.chipLabel}
+          </Text>
         </View>
-        <Text style={styles.balanceValue}>
+        <Text
+          style={[styles.balanceValue, {textAlign, writingDirection: 'ltr'}]}>
           {defaultCurrency}
           {loader ? 0 : isNaN(convertBal) == false ? convertBal : 0}
         </Text>
-        <Text style={styles.balanceSub}>{walletBalanceMeta.subLabel}</Text>
+        <Text style={[styles.balanceSub, {textAlign, writingDirection: 'ltr'}]}>
+          {walletBalanceMeta.subLabel}
+        </Text>
 
         {/* <View style={styles.statsRow}>
           <View style={styles.statBoxLeft}>
@@ -322,7 +364,7 @@ const HomeHeader = props => {
         </View> */}
       </View>
 
-      <View style={styles.actionsRow}>
+      <View style={[styles.actionsRow, {flexDirection: rowDirection}]}>
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
@@ -331,8 +373,8 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'trending-up'} size={20} color={'#16A34A'} />
           </View>
-          <Text style={styles.actionText} numberOfLines={1}>
-            Staking
+          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+            {t('walletHome.header.actions.staking')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -344,8 +386,8 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'shuffle'} size={20} color={'#111827'} />
           </View>
-          <Text style={styles.actionText} numberOfLines={1}>
-            Swap
+          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+            {t('walletHome.header.actions.swap')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -355,10 +397,12 @@ const HomeHeader = props => {
             console.log('Send');
           }}>
           <View style={styles.actionIconWrap}>
-            <Icon type={AppIcons.Feather} name={'send'} size={20} color={'#0EA5E9'} />
+            <View style={isRtl ? {transform: [{scaleX: -1}]} : null}>
+              <Icon type={AppIcons.Feather} name={'send'} size={20} color={'#0EA5E9'} />
+            </View>
           </View>
-          <Text style={styles.actionText} numberOfLines={1}>
-            Send
+          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+            {t('walletHome.header.actions.send')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -370,8 +414,8 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'download'} size={20} color={'#EA580C'} />
           </View>
-          <Text style={styles.actionText} numberOfLines={1}>
-            Receive
+          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+            {t('walletHome.header.actions.receive')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -404,7 +448,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   topActions: {flexDirection: 'row', alignItems: 'center'},
-  topActionGap: {marginLeft: 10},
+  topActionGap: {marginStart: 10},
   avatarWrap: {
     width: 28,
     height: 28,
@@ -444,17 +488,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   accountIconText: {color: '#FFFFFF', fontFamily: Fonts.Bold, fontSize: 11},
-  accountTextWrap: {flex: 1, marginLeft: 10, minWidth: 0},
+  accountTextWrap: {flex: 1, marginStart: 10, minWidth: 0},
   accountTitle: {fontFamily: Fonts.Bold, fontSize: 16, color: '#111827'},
   accountSub: {fontFamily: Fonts.Medium, fontSize: 12, color: '#6B7280', marginTop: 2},
   accountActions: {
-    marginLeft: 10,
+    marginStart: 10,
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 0,
     paddingHorizontal: 4,
   },
-  accountActionSecond: {marginLeft: 10},
+  accountActionSecond: {marginStart: 10},
   balanceCard: {
     marginTop: 14,
     borderRadius: 16,
@@ -526,7 +570,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  chevronOrSpinner: {marginLeft: 4},
+  chevronOrSpinner: {marginStart: 4},
   modalRoot: {flex: 1, width: '100%'},
   modalOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -582,7 +626,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dropdownRowIconText: {color: '#FFFFFF', fontFamily: Fonts.Bold, fontSize: 10},
-  dropdownRowText: {flex: 1, marginLeft: 10, marginRight: 8, minWidth: 0},
+  dropdownRowText: {flex: 1, marginStart: 10, marginEnd: 8, minWidth: 0},
   dropdownRowTitle: {fontFamily: Fonts.Bold, fontSize: 15, color: '#111827'},
   dropdownRowSub: {
     fontFamily: Fonts.Medium,
@@ -610,5 +654,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addWalletBtnText: {marginLeft: 10, fontFamily: Fonts.Bold, fontSize: 15, color: '#124A9E', flex: 1},
+  addWalletBtnText: {marginStart: 10, fontFamily: Fonts.Bold, fontSize: 15, color: '#124A9E', flex: 1},
 });

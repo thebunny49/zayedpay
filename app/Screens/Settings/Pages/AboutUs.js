@@ -13,39 +13,42 @@ import {Fonts} from '../../../assets/Fonts/Fonts';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
+import {useTranslation} from 'react-i18next';
 
 const AboutUs = () => {
   const theme = useContext(themeContext);
+  const {t, i18n} = useTranslation();
+  const isRtl = i18n.resolvedLanguage?.startsWith('ar');
+  const textAlign = isRtl ? 'right' : 'left';
   const aboutContent = useMemo(
-    () =>
-      `ZayedPay is a secure and user-friendly digital wallet platform built to simplify how users manage crypto assets. It supports sending and receiving tokens, importing and exporting web3 wallets, and organizing portfolios with customizable coin lists. With Dapp integration, token swaps, and advanced security features, ZayedPay delivers a reliable all-in-one experience for digital asset management.`,
-    [],
+    () => t('aboutUs.missionContent'),
+    [t],
   );
 
   const features = useMemo(
     () => [
       {
-        title: 'Multi-chain asset management',
+        title: t('aboutUs.features.multiChain'),
         icon: 'shield-checkmark-outline',
       },
       {
-        title: 'Secure send and receive flow',
+        title: t('aboutUs.features.secureFlow'),
         icon: 'paper-plane-outline',
       },
       {
-        title: 'Web3 wallet import and export',
+        title: t('aboutUs.features.importExport'),
         icon: 'arrow-up-outline',
       },
       {
-        title: 'Built-in Dapp browsing support',
+        title: t('aboutUs.features.dappSupport'),
         icon: 'globe-outline',
       },
       {
-        title: 'Fast token swap experience',
+        title: t('aboutUs.features.fastSwap'),
         icon: 'swap-horizontal-outline',
       },
     ],
-    [],
+    [t],
   );
 
   return (
@@ -61,7 +64,7 @@ const AboutUs = () => {
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <AppMainHeader name={'About Us'} leftImage={'backMain'} />
+        <AppMainHeader name={t('aboutUs.title')} leftImage={'backMain'} />
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={{marginHorizontal: 16, paddingBottom: 24}}>
             <View
@@ -114,7 +117,7 @@ const AboutUs = () => {
                   textAlign: 'center',
                   lineHeight: 21,
                 }}>
-                Next-generation wallet for crypto and Web3 users
+                {t('aboutUs.subtitle')}
               </Text>
             </View>
 
@@ -135,8 +138,9 @@ const AboutUs = () => {
                   fontFamily: Fonts.semiBold,
                   color: theme.text,
                   fontSize: 24,
+                  textAlign,
                 }}>
-                Our Mission
+                {t('aboutUs.missionTitle')}
               </Text>
               <Text
                 style={{
@@ -145,6 +149,7 @@ const AboutUs = () => {
                   color: theme.greenText,
                   fontSize: 16,
                   lineHeight: 24,
+                  textAlign,
                 }}>
                 {aboutContent}
               </Text>
@@ -157,8 +162,9 @@ const AboutUs = () => {
                   color: theme.text,
                   fontSize: 28,
                   marginHorizontal: 2,
+                  textAlign,
                 }}>
-                Key Features
+                {t('aboutUs.keyFeaturesTitle')}
               </Text>
               {features.map(item => (
                 <Text
@@ -172,6 +178,7 @@ const AboutUs = () => {
                     fontFamily: Fonts.Medium,
                     color: theme.text,
                     fontSize: 15,
+                    textAlign,
                   }}>
                   <Icon
                     type={AppIcons.Ionicons}
@@ -192,7 +199,7 @@ const AboutUs = () => {
                 fontSize: 10,
                 textAlign: 'center',
               }}>
-              Version {WalletConstants.version} - Built for the Decentralized Web
+              {t('aboutUs.versionLine', {version: WalletConstants.version})}
             </Text>
           </View>
         </ScrollView>

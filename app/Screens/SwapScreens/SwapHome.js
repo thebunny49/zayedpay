@@ -20,8 +20,12 @@ import isEmpty from '../../Global/Helper/isEmpty';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
 import {SwapTokenListApi, getAdminFeeApi} from '../../api/Actions';
 import {TokenList} from '../../Redux/Actions/tokenListAction';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../localization/DirectionProvider';
 
 const SwapHome = props => {
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, isRtl} = useDirection();
   //theme config
   const theme = useContext(themeContext);
   const navigation = useNavigation();
@@ -152,7 +156,7 @@ const SwapHome = props => {
         backgroundColor={theme.background}
       />
       <View style={{marginTop: 10}} /> */}
-      <AppMainHeader name={'Zayedpay Swap'} leftImage={'backMain'} />
+      <AppMainHeader name={t('swapScreen.title')} leftImage={'backMain'} />
       <View
         style={{
           marginTop: 8,
@@ -164,7 +168,7 @@ const SwapHome = props => {
           paddingHorizontal: 12,
           paddingVertical: 10,
           alignItems: 'center',
-          flexDirection: 'row',
+          flexDirection: rowDirection,
           justifyContent: 'space-between',
         }}>
         <View>
@@ -173,8 +177,9 @@ const SwapHome = props => {
               fontFamily: Fonts.Regular,
               color: '#667085',
               fontSize: 12,
+              textAlign,
             }}>
-            Network
+            {t('swapScreen.network')}
           </Text>
           <Text
             style={{
@@ -182,6 +187,7 @@ const SwapHome = props => {
               color: '#101828',
               fontSize: 18,
               marginTop: 2,
+              textAlign,
             }}>
             {networkName == 'BNB' ? 'BNB Smart Chain' : 'Ethereum'}
           </Text>
@@ -191,12 +197,12 @@ const SwapHome = props => {
             width: '50%',
             justifyContent: 'flex-end',
             alignItems: 'center',
-            flexDirection: 'row',
+            flexDirection: rowDirection,
           }}>
           <SelectDropdown
             data={networkLists}
             defaultButtonText={networkName}
-            dropdownIconPosition={'left'}
+            dropdownIconPosition={isRtl ? 'right' : 'left'}
             renderDropdownIcon={() => {
               return (
                 <Image
@@ -220,7 +226,7 @@ const SwapHome = props => {
             buttonTextStyle={{
               color: '#101828',
               fontFamily: Fonts.Bold,
-              textAlign: 'left',
+              textAlign,
               fontSize: 13,
             }}
             dropdownStyle={{
@@ -228,7 +234,7 @@ const SwapHome = props => {
             }}
             renderCustomizedRowChild={(item, index) => {
               return (
-                <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
                   <Image
                     style={{
                       width: 35,

@@ -155,7 +155,12 @@ const ImportWallet2 = props => {
                   s.tokenIconWrap,
                   isDark && s.tokenIconWrapDark,
                 ]}>
-                {CurrencyImages(item?.imgUrl, item?.tokenType)}
+                {CurrencyImages(
+                  item?.imgUrl,
+                  item?.tokenType,
+                  item?.currencySymbol,
+                  item?.capId,
+                )}
               </View>
               <View style={s.rowTextBlock}>
                 <Text style={[s.cardTitle, {color: titleC}]} numberOfLines={1}>

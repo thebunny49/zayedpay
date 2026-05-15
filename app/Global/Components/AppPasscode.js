@@ -20,12 +20,14 @@ import {Colors} from '../Theme/Colors';
 import Icon, {AppIcons} from '../../Global/Components/AppIcons';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import {useFocusEffect} from '@react-navigation/native';
+import {useTranslation} from 'react-i18next';
 
 const screenHeight = Dimensions.get('window').height;
 let dotValues = [0, 1, 2, 3, 4, 5];
 
 const AppPasscode = props => {
   const {setPin, pin, correctPin, disabled, navigation, fingerStatus} = props;
+  const {t} = useTranslation();
   const theme = useContext(themeContext);
   const styles = style(theme);
   const [dotborderColor, setColor] = useState(theme.primary);
@@ -129,7 +131,7 @@ const AppPasscode = props => {
 
   const onfinger = async () => {
     await ReactNativeBiometricsLegacy.simplePrompt({
-      promptMessage: 'Confirm fingerprint',
+      promptMessage: t('security.enterPasscode.confirmFingerprint'),
     })
       .then(resultObject => {
         const {success} = resultObject;

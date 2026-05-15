@@ -20,10 +20,13 @@ import {Colors} from '../../../Global/Theme/Colors';
 import {windowHeight, windowWidth} from '../../../Global/Helper/HelperJSFunc';
 import LinearGradient from 'react-native-linear-gradient';
 import {Images} from '../../../assets/Images/Images';
+import {useTranslation} from 'react-i18next';
+import LanguageSwitcher from '../../../localization/LanguageSwitcher';
 
 const Onboarding2 = ({}) => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
   const navigation = useNavigation();
   const [passwordLength, setPassword] = React.useState(0);
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
@@ -104,7 +107,7 @@ const Onboarding2 = ({}) => {
         style={style.background}>
         <View style={style.contentWrap}>
           <View style={style.brandWrap}>
-         
+            <LanguageSwitcher compact />
           </View>
 
           <View style={style.heroCard}>
@@ -119,13 +122,9 @@ const Onboarding2 = ({}) => {
               resizeMode="contain"
             />
                <View style={style.titleWrap}>
-            <Text style={style.title}>{'Private and Secure Wallet'}</Text>
-            <Text style={style.description}>
-              {
-                'Protect your private keys, create your wallet in seconds, and manage crypto confidently across Web3.'
-              }
-            </Text>
-          </View>
+              <Text style={style.title}>{t('onboarding.title')}</Text>
+              <Text style={style.description}>{t('onboarding.description')}</Text>
+            </View>
           </View>
 
        
@@ -142,7 +141,7 @@ const Onboarding2 = ({}) => {
               fontColor={Colors?.WHITE}
               fontFamily={Fonts.semiBold}
               height={55}
-              value={'Create New Wallet'}
+              value={t('onboarding.createWallet')}
               onPress={() => {
                 if (passwordLength == 0) {
                   navigation.navigate('SetPasscode', {page: 'CopyPharse'});
@@ -161,7 +160,7 @@ const Onboarding2 = ({}) => {
                   navigation.navigate('ImportWallet');
                 }
               }}>
-              <Text style={style.importText}>I already have wallet</Text>
+              <Text style={style.importText}>{t('onboarding.alreadyHaveWallet')}</Text>
             </TouchableWithoutFeedback>
 
           
@@ -194,7 +193,8 @@ const styles = theme =>
     },
     brandWrap: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
+      justifyContent: 'flex-end',
       marginTop: 6,
     },
     brandIconWrap: {

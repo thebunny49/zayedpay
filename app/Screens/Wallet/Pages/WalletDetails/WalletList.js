@@ -14,7 +14,7 @@ import {Colors} from '../../../../Global/Theme/Colors';
 import {useFocusEffect} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
 import {addWalletName} from '../../../../Redux/Actions/walletNameEditAction';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import AppLoader from '../../../../Global/Components/AppLoader';
@@ -23,11 +23,14 @@ import isEmpty from '../../../../Global/Helper/isEmpty';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
 import {getBalance} from '../../../../BlockChainActions/getBalance';
 import {updateCurrencyData} from '../../../../api/Actions';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const WalletList = props => {
-  //redux
   const dispatch = useDispatch();
   const setSelectedWalletDetails = item => dispatch(addWalletName(item));
+  const {t} = useTranslation();
+  const {rowDirection, textAlign} = useDirection();
 
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
@@ -36,10 +39,7 @@ const WalletList = props => {
   const defaultCurrencyRedux = useSelector(
     state => state.defaultCurrencyReducer.defaultCurrency,
   );
-  const walletDetailsFromRedux = useSelector(
-    state => state.walletDetailReducer.currencyList,
-  );
-  //theme config
+
   const theme = useContext(themeContext);
   const style = styles(theme);
   const [walletDetails, setWalletDetails] = useState([]);
@@ -66,7 +66,6 @@ const WalletList = props => {
     setWalletDetails(walletList);
   };
 
-  //for save selectedwalletIndex
   const saveSelectedWalletIndex = index => {
     dispatch(setWalletIndex(index));
   };
@@ -74,7 +73,7 @@ const WalletList = props => {
   const nav = async index => {
     saveSelectedWalletIndex(index);
     let filteredDisabledData = [];
-    walletDetails[index]?.map((paramData, paramIndex) => {
+    walletDetails[index]?.map(paramData => {
       if (paramData.enabledStatus == true) {
         filteredDisabledData.push(paramData);
       }
@@ -104,7 +103,7 @@ const WalletList = props => {
   const getFiatPriceandImage = async data => {
     try {
       let partDta = [];
-      data?.map((item, index) => {
+      data?.map(item => {
         partDta.push({
           contractAddress: item?.contractAddress,
           currencySymbol: item?.currencySymbol,
@@ -123,9 +122,9 @@ const WalletList = props => {
         for (var c = 0; c < data.length; c++) {
           data[c].imgUrl =
             currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-          data[c].fiatVal = currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
+          data[c].fiatVal =
+            currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
         }
-        // console.log(currencyListRes, 'currencyListRes');
         return {
           currencyList: data,
         };
@@ -158,11 +157,16 @@ const WalletList = props => {
         style={[
           style.walletCard,
           {
-            backgroundColor: theme.cardBackground,
-            borderColor: isSelected ? Colors.PRIMARY : Colors.LIGHTGREY,
+            flexDirection: rowDirection,
+            backgroundColor: theme.PrimaryCardColor,
+            borderColor: isSelected
+              ? Colors.PRIMARY
+              : theme.theme === 'dark'
+              ? '#2D3440'
+              : '#E8ECF2',
           },
         ]}>
-        <View style={style.leftWrap}>
+        <View style={[style.leftWrap, {flexDirection: rowDirection}]}>
           <Icon
             type={AppIcons.MaterialIcons}
             name={isSelected ? 'radio-button-checked' : 'radio-button-off'}
@@ -174,12 +178,14 @@ const WalletList = props => {
             style={style.walletIcon}
           />
           <View style={style.walletTextWrap}>
-            <Text style={[style.walletName, {color: theme.text}]}>
+            <Text
+              style={[style.walletName, {color: theme.text, textAlign}]}
+              numberOfLines={1}>
               {shortWalletName(walletMeta.walletName)}
             </Text>
-            <Text style={style.walletSubText}>
+            <Text style={[style.walletSubText, {textAlign}]}>
               {isMultiCoin
-                ? 'MultiCoin Wallet'
+                ? t('walletHome.header.multiCoin')
                 : shortAddress(walletMeta.walletaddress)}
             </Text>
           </View>
@@ -193,7 +199,8 @@ const WalletList = props => {
             });
             props.navigation.navigate('ShowWalletDetails');
           }}
-          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
+          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+          style={style.menuBtn}>
           <Icon
             type={AppIcons.Entypo}
             name={'dots-three-vertical'}
@@ -205,77 +212,127 @@ const WalletList = props => {
     );
   };
 
+  const listEmpty = () => (
+    <View style={style.emptyWrap}>
+      <Text style={[style.emptyText, {color: theme.text, textAlign}]}>
+        {t('walletHome.header.noWalletsFound')}
+      </Text>
+    </View>
+  );
+
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <AppHeader name={'My Wallets'} leftImage={'back'} rightImage={'add'} />
-      <SafeAreaView style={style.container}>
-        <AppLoader loading={isLoading} msg={'Switching Wallet'} />
-        <FlatList
-          showsVerticalScrollIndicator={false}
-          data={walletDetails}
-          contentContainerStyle={style.listContent}
-          renderItem={renderWalletCard}
+      <SafeAreaView style={style.topInset} />
+      <SafeAreaView style={style.screen}>
+        <AppMainHeader
+          name={t('walletList.title')}
+          leftImage={'backMain'}
+          rightImage={'add'}
         />
+        <AppLoader loading={isLoading} msg={t('walletList.switchingWallet')} />
+        <View style={style.scrollPad}>
+          <Text style={[style.hint, {color: Colors.GREY, textAlign}]}>
+            {t('walletList.hint')}
+          </Text>
+          <FlatList
+            showsVerticalScrollIndicator={false}
+            data={walletDetails}
+            keyExtractor={(_, index) => `wallet-${index}`}
+            contentContainerStyle={
+              walletDetails.length === 0
+                ? style.listContentEmpty
+                : style.listContent
+            }
+            ListEmptyComponent={listEmpty}
+            renderItem={renderWalletCard}
+          />
+        </View>
       </SafeAreaView>
     </>
   );
 };
+
 export default WalletList;
 
 const styles = theme =>
   StyleSheet.create({
-    container: {
+    topInset: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
+    screen: {
       flex: 1,
       backgroundColor: theme.background,
     },
-    listContent: {
-      paddingHorizontal: 12,
+    scrollPad: {
+      flex: 1,
+      paddingHorizontal: 14,
       paddingTop: 8,
-      paddingBottom: 20,
+    },
+    hint: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      lineHeight: 18,
+      marginBottom: 12,
+      paddingHorizontal: 2,
+    },
+    listContent: {
+      paddingBottom: 28,
+    },
+    listContentEmpty: {
+      flexGrow: 1,
+      paddingBottom: 28,
+    },
+    emptyWrap: {
+      flex: 1,
+      paddingTop: 40,
+      alignItems: 'center',
+    },
+    emptyText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 14,
     },
     walletCard: {
-      marginTop: 12,
+      marginBottom: 10,
       borderRadius: 14,
       borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      flexDirection: 'row',
+      paddingHorizontal: 14,
+      paddingVertical: 12,
       justifyContent: 'space-between',
       alignItems: 'center',
+      elevation: 1,
+      shadowColor: Colors.GREY,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
     },
     leftWrap: {
-      flexDirection: 'row',
       alignItems: 'center',
       flex: 1,
+      marginEnd: 8,
     },
     walletIcon: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      marginLeft: 8,
-      marginRight: 10,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      marginStart: 10,
+      marginEnd: 12,
     },
     walletTextWrap: {
       flex: 1,
+      minWidth: 0,
     },
     walletName: {
       fontFamily: Fonts.semiBold,
-      fontSize: 14,
+      fontSize: 15,
     },
     walletSubText: {
-      marginTop: 2,
+      marginTop: 4,
       color: Colors.GREY,
       fontFamily: Fonts.Medium,
       fontSize: 12,
     },
-    seperatorLine: {
-      height: 1,
-      backgroundColor: 'black',
+    menuBtn: {
+      padding: 4,
     },
   });

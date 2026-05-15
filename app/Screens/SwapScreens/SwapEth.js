@@ -68,6 +68,7 @@ import {WalletConstants} from '../../config/Wallet/WalletConstants';
 import {transferCrypto} from '../../BlockChainActions/Wallet';
 import {SaveCommissionApi, SwapTokenListApi} from '../../api/Actions';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {useTranslation} from 'react-i18next';
 
 var initialData = {
   name: '',
@@ -114,6 +115,7 @@ const SwapEth = props => {
     loader,
     setLoader,percentDecimailRetrict,setPercentDecimailRetrict
   } = props;
+  const {t} = useTranslation();
   const selectedWallet = useSelector(
     state => state.selectedCurrencyListReducer.selectedList,
   );
@@ -1421,7 +1423,7 @@ const SwapEth = props => {
     setNoteModel(prevState => ({
       ...prevState,
       ['visible']: true,
-      ['content']: 'Swap Done Successfully',
+      ['content']: t('swapScreen.swapDoneSuccess'),
       ['hash']: resp?.value?.transactionHash,
     }));
     return true;
@@ -1521,7 +1523,7 @@ const SwapEth = props => {
                     fontSize: 16,
                     color: theme.text,
                   }}>
-                  Pay
+                  {t('swapScreen.pay')}
                 </Text>
                 <View
                   style={{
@@ -1543,7 +1545,7 @@ const SwapEth = props => {
                           fontSize: 14,
                           color: theme.greenText,
                         }}>
-                        Balance :
+                        {t('swapScreen.balance')}
                       </Text>
 
                       {isPair ? (
@@ -1572,7 +1574,7 @@ const SwapEth = props => {
                               color: theme.text,
                             }}>
                             {fromValue.symbol == ''
-                              ? 'Select'
+                              ? t('swapScreen.selectToken')
                               : fromValue.symbol}
                           </Text>
                         </View>
@@ -1630,7 +1632,7 @@ const SwapEth = props => {
                         fontSize: 15,
                         color: theme.text,
                       }}>
-                      {fromValue.symbol == '' ? 'Select' : fromValue.symbol}
+                      {fromValue.symbol == '' ? t('swapScreen.selectToken') : fromValue.symbol}
                     </Text>
                   </View>
 
@@ -1745,7 +1747,7 @@ const SwapEth = props => {
                     fontSize: 16,
                     color: theme.text,
                   }}>
-                  Receive
+                  {t('swapScreen.receive')}
                 </Text>
                 <View
                   style={{
@@ -1760,7 +1762,7 @@ const SwapEth = props => {
                       fontSize: 14,
                       color: theme.greenText,
                     }}>
-                    Balance :
+                    {t('swapScreen.balance')}
                   </Text>
                   <View style={{flexDirection: 'row', alignItems: 'center'}}>
                     <Text
@@ -1783,7 +1785,7 @@ const SwapEth = props => {
                         color: theme.text,
                       }}>
                       {toValue.symbol == undefined || toValue.symbol == ''
-                        ? 'Select'
+                        ? t('swapScreen.selectToken')
                         : toValue.symbol}
                     </Text>
                   </View>
@@ -1837,7 +1839,7 @@ const SwapEth = props => {
                         color: theme.text,
                       }}>
                       {toValue.symbol == undefined || toValue.symbol == ''
-                        ? 'Select'
+                        ? t('swapScreen.selectToken')
                         : toValue.symbol}
                     </Text>
                   </View>
@@ -2038,7 +2040,7 @@ const SwapEth = props => {
       color={Colors.WHITE}
     />
   </LinearGradient>
-  <Text style={styles.exchangeTitle}>Exchange Rate</Text>
+  <Text style={styles.exchangeTitle}>{t('swapScreen.exchangeRate')}</Text>
 </View>
 <Text style={styles.exchangeValue}>
   1 {fromValue?.symbol || 'ETH'} ={' '}
@@ -2060,7 +2062,7 @@ const SwapEth = props => {
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
                 <Text style={styles.txt2}>
-                  {swapcurrent == 'from' ? 'Minimum Received ' : 'Maximum sold'}
+                  {swapcurrent == 'from' ? t('swapScreen.minimumReceived') : t('swapScreen.maximumSold')}
                 </Text>
 
                 <Icon
@@ -2076,8 +2078,7 @@ const SwapEth = props => {
                     setNoteModel(prevState => ({
                       ...prevState,
                       ['visible']: true,
-                      ['content']:
-                        'Your transaction will revert if there is a large, unfavorable price movement before it is confirmed',
+                      ['content']: t('swapScreen.notePriceRevert'),
                     }));
                   }}
                 />
@@ -2100,7 +2101,7 @@ const SwapEth = props => {
                 marginTop: '2%',
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={styles.txt2}>Slippage Tolerance </Text>
+                <Text style={styles.txt2}>{t('swapScreen.slippageTolerance')}</Text>
                 <Icon
                   type={AppIcons.AntDesign}
                   name={'questioncircle'}
@@ -2114,8 +2115,7 @@ const SwapEth = props => {
                     setNoteModel(prevState => ({
                       ...prevState,
                       ['visible']: true,
-                      ['content']:
-                        'Setting a high slippage tolerance can help transactions succeed, but you may not get such a good price. Use with caution.',
+                      ['content']: t('swapScreen.noteSlippage'),
                     }));
                   }}
                 />
@@ -2131,7 +2131,7 @@ const SwapEth = props => {
                 marginTop: '2%',
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={styles.txt2}>Liquidity Provider Fee </Text>
+                <Text style={styles.txt2}>{t('swapScreen.liquidityProviderFee')}</Text>
 
                 <Icon
                   type={AppIcons.AntDesign}
@@ -2146,8 +2146,7 @@ const SwapEth = props => {
                     setNoteModel(prevState => ({
                       ...prevState,
                       ['visible']: true,
-                      ['content']:
-                        'Fee ranging from 0.1% to 0.01% depending on the pool fee tier. You can check the fee tier by clicking the magnifier icon under the “Route” section. Fee Breakdown and Tokenomics.Fx Wallet does not charge any fees for trades. However, the market makers charge an implied fee of 0.05% - 0.25% (non-stablecoin) / 0.01% (stablecoin) factored into the quotes provided by them.',
+                      ['content']: t('swapScreen.noteLiquidityFee'),
                     }));
                   }}
                 />
@@ -2169,7 +2168,7 @@ const SwapEth = props => {
                 marginTop: '2%',
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={styles.txt2}>Price Impact </Text>
+                <Text style={styles.txt2}>{t('swapScreen.priceImpact')}</Text>
                 <Icon
                   type={AppIcons.AntDesign}
                   name={'questioncircle'}
@@ -2183,8 +2182,7 @@ const SwapEth = props => {
                     setNoteModel(prevState => ({
                       ...prevState,
                       ['visible']: true,
-                      ['content']:
-                        'The difference between the market price and estimated price due to trade size.No slippage against quote from market maker',
+                      ['content']: t('swapScreen.notePriceImpact'),
                     }));
                   }}
                 />
@@ -2200,7 +2198,7 @@ const SwapEth = props => {
                 justifyContent: 'space-between',
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={styles.txt2}>Admin Fee</Text>
+                <Text style={styles.txt2}>{t('swapScreen.adminFee')}</Text>
 
                 <Icon
                   type={AppIcons.AntDesign}
@@ -2236,7 +2234,7 @@ const SwapEth = props => {
                 justifyContent: 'space-between',
               }}>
               <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                <Text style={styles.txt2}>Admin Fee Amount</Text>
+                <Text style={styles.txt2}>{t('swapScreen.adminFeeAmount')}</Text>
 
                 <Icon
                   type={AppIcons.AntDesign}
@@ -2284,7 +2282,7 @@ const SwapEth = props => {
             {insufficientliqerror ? (
               <View style={styles.warncard}>
                 <Text style={styles.warntxt}>
-                  Insufficient liquidity for this trade
+                  {t('swapScreen.insufficientLiquidity')}
                 </Text>
               </View>
             ) : fromValue.amount == '' ||
@@ -2297,13 +2295,13 @@ const SwapEth = props => {
             ) : insufficienterror ? (
               <View style={styles.warncard}>
                 <Text style={styles.warntxt}>
-                  Insufficient balance {Insufficienttoken}.
+                  {t('swapScreen.insufficientBalance', {token: Insufficienttoken})}
                 </Text>
               </View>
             ) : swapdata.priceimpact > 15 && loader == false ? (
               <>
                 <View style={styles.warncard}>
-                  <Text style={styles.warntxt}>Price impact to high</Text>
+                  <Text style={styles.warntxt}>{t('swapScreen.priceImpactTooHigh')}</Text>
                 </View>
               </>
             ) : checkallowance == true ? (
@@ -2417,7 +2415,7 @@ const SwapEth = props => {
               fontFamily: Fonts.semiBold,
               color: theme.text,
             }}>
-            Pay
+            {t('swapScreen.pay')}
           </Text>
           <KeyboardAwareScrollView>
             <Searchbar
@@ -2444,7 +2442,7 @@ const SwapEth = props => {
                 fontFamily: Fonts.Medium,
               }}
               selectionColor={theme.text}
-              placeholder="Search tokens"
+              placeholder={t('swapScreen.searchTokens')}
               onChangeText={event => filterValue(event)}
               value={searchToken}
             />
@@ -2535,7 +2533,7 @@ const SwapEth = props => {
               fontFamily: Fonts.semiBold,
               color: theme.text,
             }}>
-            Receive
+            {t('swapScreen.receive')}
           </Text>
           <KeyboardAwareScrollView>
             <Searchbar
@@ -2562,7 +2560,7 @@ const SwapEth = props => {
                 fontFamily: Fonts.Medium,
               }}
               selectionColor={theme.text}
-              placeholder="Search tokens"
+              placeholder={t('swapScreen.searchTokens')}
               onChangeText={event => filterValue(event)}
               value={searchToken}
             />
@@ -2661,7 +2659,7 @@ const SwapEth = props => {
                       fontFamily: Fonts.Bold,
                       color: theme.text,
                     }}>
-                    Confirm Swap
+                    {t('swapScreen.confirmSwap')}
                   </Text>
 
                   <Icon
@@ -2721,9 +2719,10 @@ const SwapEth = props => {
                         marginHorizontal: 10,
                       },
                     ]}>
-                    Output is estimated. you wil receive at least{' '}
-                    {swapdata.minimumReceived} {toValue.symbol} or the
-                    transaction will revert.
+                    {t('swapScreen.outputEstimated', {
+                      amount: swapdata.minimumReceived,
+                      symbol: toValue.symbol,
+                    })}
                   </Text>
                 )}
                 {swapcurrent == 'to' && (
@@ -2736,9 +2735,10 @@ const SwapEth = props => {
                         marginHorizontal: 10,
                       },
                     ]}>
-                    Input is estimated. You will sell at most{' '}
-                    {swapdata.minimumReceived} {fromValue.symbol} or the
-                    transaction will revert.
+                    {t('swapScreen.inputEstimated', {
+                      amount: swapdata.minimumReceived,
+                      symbol: fromValue.symbol,
+                    })}
                   </Text>
                 )}
                 <View
@@ -2749,7 +2749,7 @@ const SwapEth = props => {
                     marginHorizontal: 20,
                     marginTop: '5%',
                   }}>
-                  <Text style={styles.modeltxt2}>Price : </Text>
+                  <Text style={styles.modeltxt2}>{t('swapScreen.priceColon')}</Text>
                   <Text style={styles.txt1}>
                     {swapdata &&
                     swapdata.priceper &&
@@ -2770,8 +2770,8 @@ const SwapEth = props => {
                   <View style={{flexDirection: 'row'}}>
                     <Text style={styles.modeltxt2}>
                       {swapcurrent == 'from'
-                        ? 'Minimum Received :'
-                        : 'Maximum sold :'}
+                        ? t('swapScreen.minimumReceivedColon')
+                        : t('swapScreen.maximumSoldColon')}
                     </Text>
                   </View>
                   <Text style={styles.txt1}>
@@ -2796,7 +2796,7 @@ const SwapEth = props => {
                     marginHorizontal: 20,
                     marginTop: '3%',
                   }}>
-                  <Text style={styles.modeltxt2}>Price Impact :</Text>
+                  <Text style={styles.modeltxt2}>{t('swapScreen.priceImpactColon')}</Text>
                   <Text style={styles.txt1}>{getPricempact(swapdata)}</Text>
                 </View>
                 <View
@@ -2808,7 +2808,7 @@ const SwapEth = props => {
                     marginTop: '3%',
                   }}>
                   <View style={{flexDirection: 'row'}}>
-                    <Text style={styles.modeltxt2}>Liquidity Provider Fee</Text>
+                    <Text style={styles.modeltxt2}>{t('swapScreen.liquidityProviderFee')}</Text>
                     <Text style={styles.modeltxt2} onPress={() => {}}>
                       :
                     </Text>
@@ -2831,7 +2831,7 @@ const SwapEth = props => {
                     marginTop: '3%',
                   }}>
                   <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                    <Text style={styles.modeltxt2}>Admin Fee Amount</Text>
+                    <Text style={styles.modeltxt2}>{t('swapScreen.adminFeeAmount')}</Text>
                   </View>
 
                   <Text style={styles.txt1}>
@@ -2855,7 +2855,7 @@ const SwapEth = props => {
                       backgroundColor={theme.primary}
                       fontColor={Colors.WHITE}
                       fontWeight={'bold'}
-                      value={'Confirm Swap'}
+                      value={t('swapScreen.confirmSwap')}
                     />
                   ) : (
                     <AppButton
@@ -2870,7 +2870,7 @@ const SwapEth = props => {
                       fontSize={14}
                       fontColor={Colors.WHITE}
                       fontWeight={'bold'}
-                      value={'Confirm Swap'}
+                      value={t('swapScreen.confirmSwap')}
                     />
                   )}
                 </View>
@@ -2935,7 +2935,7 @@ const SwapEth = props => {
                     marginTop: 10,
                     color: theme.text,
                   }}>
-                  Slippage tolerance
+                  {t('swapScreen.slippageTolerance')}
                 </Text>
                 <View
                   style={{
