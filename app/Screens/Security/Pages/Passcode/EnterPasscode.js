@@ -129,8 +129,9 @@ const EnterPasscode = props => {
           Toast.show(t('security.enterPasscode.mismatch'));
       } else if (yourPasscode == pinValues) {
         const routes = props.navigation.getState()?.routes;
-        const prevRoute = routes[routes.length - 2];
+        const prevRoute = routes?.[routes.length - 2];
         if (
+          !prevRoute ||
           prevRoute.name == 'Splash' ||
           prevRoute.name == 'BiometricScreen' ||
           prevRoute.name == 'EnterPasscode'

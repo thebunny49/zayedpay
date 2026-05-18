@@ -6,7 +6,8 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
-import {SafeAreaView, Text, View} from 'react-native';
+import {SafeAreaView, Text, View, StyleSheet, ScrollView} from 'react-native';
+import Toast from 'react-native-simple-toast';
 import {useSelector} from 'react-redux';
 import {
   approveSession,
@@ -24,16 +25,27 @@ import {Colors} from '../../../../Global/Theme/Colors';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import themeContext from '../../../../Global/Theme/themeContext';
 import isEmpty from '../../../../Global/Helper/isEmpty';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import AppButton from '../../../../Global/Components/AppButton';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../../localization/DirectionProvider';
 import {addScanDetails} from '../../../../Redux/Actions/scanDetailsAction';
 import AppLoader from '../../../../Global/Components/AppLoader';
+import {isWalletConnectUri} from '../../../../Global/Helper/walletConnectUri';
+import {resolveEvmConnectAddress} from '../../../../Global/Helper/resolveEvmConnectAddress';
+import {activateWalletForConnect} from '../../../../Global/Helper/activateWalletForConnect';
 
 const WalletConnect = props => {
-  //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {textAlign} = useDirection();
+  const screenStyle = screenStyles(theme);
   const dispatch = useDispatch();
   const refRBSheet = useRef();
+  const openScanner = props?.route?.params?.openScanner;
+  const pendingWcUri = props?.route?.params?.wcUri;
+  const [walletReady, setWalletReady] = useState(false);
+  const pairingStartedRef = useRef(false);
 
   const scanDetailFromRedux = useSelector(
     state => state.scanDataReducer.scanData,
@@ -153,11 +165,36 @@ const WalletConnect = props => {
   }, [walletDetails, selectedWalletIndex]);
 
   useEffect(() => {
-    if (!isEmpty(scanDetailFromRedux)) {
-      console.log('startPairing called');
-      startPairing(scanDetailFromRedux);
+    if (!walletReady || pairingStartedRef.current) {
+      return;
     }
-  }, [scanDetailFromRedux]);
+    const uriFromScan =
+      typeof scanDetailFromRedux === 'string' ? scanDetailFromRedux : '';
+    if (isWalletConnectUri(uriFromScan)) {
+      pairingStartedRef.current = true;
+      startPairing(uriFromScan.trim());
+      dispatch(addScanDetails(''));
+    }
+  }, [scanDetailFromRedux, walletReady]);
+
+  useEffect(() => {
+    if (!walletReady || pairingStartedRef.current) {
+      return;
+    }
+    if (isWalletConnectUri(pendingWcUri)) {
+      pairingStartedRef.current = true;
+      startPairing(pendingWcUri.trim());
+      props.navigation.setParams({wcUri: undefined});
+    }
+  }, [pendingWcUri, walletReady]);
+
+  useEffect(() => {
+    if (!walletReady || !openScanner) {
+      return;
+    }
+    props.navigation.setParams({openScanner: undefined});
+    props.navigation.navigate('AppScanner', {mode: 'walletConnect'});
+  }, [walletReady, openScanner]);
 
   useEffect(() => {
     //for approve connection
@@ -181,8 +218,9 @@ const WalletConnect = props => {
       ['initialize']: true,
     }));
     try {
-      let {status, result} = await createWeb3Wallet();
+      let {status} = await createWeb3Wallet();
       if (status) {
+        setWalletReady(true);
         setLoader(prevState => ({
           ...prevState,
           ['initialize']: false,
@@ -211,9 +249,12 @@ const WalletConnect = props => {
             ['approveConnection']: true,
           }));
         }, 500);
+      } else {
+        pairingStartedRef.current = false;
       }
     } catch (e) {
       console.log('e on startPair', e);
+      pairingStartedRef.current = false;
     }
   };
 
@@ -243,8 +284,20 @@ const WalletConnect = props => {
         ...prevState,
         ['approve']: true,
       }));
-      console.log('pairedProposal', pairedProposal);
-      const {result, status} = await approveSession(pairedProposal);
+      const {ok, address} = activateWalletForConnect(
+        walletDetails,
+        selectedWalletIndex,
+        dispatch,
+      );
+      if (!ok || !address) {
+        Toast.show(t('walletConnect.noWalletAddress'));
+        setLoader(prevState => ({
+          ...prevState,
+          ['approve']: false,
+        }));
+        return;
+      }
+      const {status} = await approveSession(pairedProposal, address);
       if (status) {
         setLoader(prevState => ({
           ...prevState,
@@ -304,6 +357,14 @@ const WalletConnect = props => {
       }
     });
 
+    const evmAddress = resolveEvmConnectAddress(
+      walletDetails,
+      selectedWalletIndex,
+    );
+    if (evmAddress) {
+      global.walletAddressForConnectWallet = evmAddress;
+    }
+
     setSelectedWalletList(filteredDisabledData);
   };
 
@@ -320,57 +381,52 @@ const WalletConnect = props => {
           flex: 1,
           backgroundColor: theme.background,
         }}>
-        <AppHeader name={'WalletConnect'} leftImage={'back'} />
+        <AppMainHeader
+          name={t('walletConnect.title')}
+          leftImage={'backMain'}
+        />
         <AppLoader loading={loader?.approve} />
 
-        {/* connect option */}
-        <View style={{flex: 0.9, backgroundColor: theme.cardBackground}}>
-          <View style={{marginHorizontal: 10, marginTop: 20}}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                color: theme.text,
-                fontSize: 16,
-              }}>
-              Connect your wallet with WalletConnect to make transactions
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={screenStyle.scrollContent}>
+          <View
+            style={[
+              screenStyle.connectCard,
+              {backgroundColor: theme.PrimaryCardColor},
+            ]}>
+            <Text style={[screenStyle.connectTitle, {color: theme.text, textAlign}]}>
+              {t('walletConnect.title')}
             </Text>
-
+            <Text style={[screenStyle.connectDesc, {textAlign}]}>
+              {t('walletConnect.description')}
+            </Text>
             <AppButton
               borderRadius={10}
-              marginTop={20}
-              alignSelf={'center'}
+              marginTop={16}
+              alignSelf="center"
               elevation={5}
               fontSize={14}
-              fontColor={Colors.BLACK}
-              fontWeight={'bold'}
-              height={45}
+              fontColor={Colors.WHITE}
+              fontFamily={Fonts.Bold}
+              height={48}
               disabled={loader?.initialize}
               loading={loader?.initialize}
-              value={'Make New Connection'}
-              width={'90%'}
+              value={t('walletConnect.newConnection')}
+              width="100%"
               onPress={() => {
-                props.navigation.navigate('AppScanner');
+                props.navigation.navigate('AppScanner', {
+                  mode: 'walletConnect',
+                });
               }}
             />
           </View>
-        </View>
 
-        {/* connected sessions */}
-
-        <View style={{flex: 3}}>
-          <View style={{marginTop: 10}} />
-          <Text
-            style={{
-              fontFamily: Fonts.semiBold,
-              color: theme.text,
-              fontSize: 14,
-              marginHorizontal: 10,
-            }}>
-            Connected Sessions
+          <Text style={[screenStyle.sectionTitle, {color: theme.text, textAlign}]}>
+            {t('walletConnect.connectedSessions')}
           </Text>
-          <View style={{marginTop: 20}} />
           <ConnectedSessions />
-        </View>
+        </ScrollView>
 
         {/* models */}
         {!isEmpty(pairedProposal) && modelStatus?.approveConnection && (
@@ -396,3 +452,42 @@ const WalletConnect = props => {
   );
 };
 export default WalletConnect;
+
+const screenStyles = theme =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingHorizontal: 14,
+      paddingTop: 8,
+      paddingBottom: 28,
+    },
+    connectCard: {
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.theme === 'dark' ? '#2D3440' : '#E8ECF2',
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      marginBottom: 20,
+      elevation: 1,
+      shadowColor: Colors.GREY,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
+    },
+    connectTitle: {
+      fontFamily: Fonts.Bold,
+      fontSize: 16,
+    },
+    connectDesc: {
+      marginTop: 8,
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      lineHeight: 20,
+      color: Colors.GREY,
+    },
+    sectionTitle: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 15,
+      marginBottom: 10,
+      paddingHorizontal: 2,
+    },
+  });

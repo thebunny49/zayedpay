@@ -36,7 +36,18 @@
     "queryTitle": "نموذج الاستفسار",
     "queryDescription": "ارفع استفساراتك",
     "aboutUsTitle": "من نحن",
-    "aboutUsDescription": "حول محفظة زايد باي"
+    "aboutUsDescription": "حول محفظة زايد باي",
+    "blankScreenTitle": "ربط المحفظة",
+    "blankScreenHeading": "ربط المحفظة",
+    "blankScreenDescription": "اربط تطبيقاً لامركزياً بأحد حساباتك",
+    "blankScreenDetail": "اختر حساب المحفظة، ثم امسح رمز WalletConnect من التطبيق ووافق على الاتصال.",
+    "blankScreenSelectAccount": "اختر الحساب",
+    "blankScreenActiveAccount": "الاتصال باسم",
+    "blankScreenNoWallets": "لا توجد محافظ. أضف محفظة للاتصال.",
+    "blankScreenSelectFirst": "اختر حساباً مع تفعيل ETH أو BNB للاتصال.",
+    "blankScreenAddWallet": "إضافة محفظة",
+    "blankScreenScanQr": "مسح الرمز للاتصال",
+    "blankScreenNoEvm": "لا يوجد مفتاح EVM"
   },
   "security": {
     "title": "الأمان",
@@ -145,12 +156,45 @@
       "assetsCount_few": "{{count}} أصول",
       "assetsCount_many": "{{count}} أصل",
       "assetsCount_other": "{{count}} أصل",
+      "connectWalletButton": "ربط المحفظة",
       "actions": {
         "staking": "الستيكينج",
         "swap": "المبادلة",
         "send": "إرسال",
-        "receive": "استلام"
+        "receive": "استلام",
+        "scan": "مسح"
       }
+    }
+  },
+  "walletConnect": {
+    "title": "WalletConnect",
+    "description": "اربط محفظتك بتطبيق لامركزي عبر مسح رمز WalletConnect.",
+    "newConnection": "مسح الرمز للاتصال",
+    "connectedSessions": "الجلسات المتصلة",
+    "noSessions": "لا توجد جلسات نشطة",
+    "disconnectTitle": "قطع الاتصال",
+    "disconnectMessage": "هل تريد قطع الاتصال مع هذا التطبيق؟",
+    "disconnectConfirm": "قطع الاتصال",
+    "disconnectCancel": "إلغاء",
+    "tapToDisconnect": "اضغط لقطع الاتصال",
+    "connectedSuccess": "تم الاتصال بنجاح. تحقق من المتصفح.",
+    "noWalletAddress": "لا توجد محفظة EVM. فعّل ETH أو BNB في محفظتك.",
+    "pairing": "جاري الاتصال بالتطبيق…",
+    "approve": {
+      "connectTitle": "ربط التطبيق",
+      "wantsToConnect": "{{name}} يريد الاتصال بمحفظتك",
+      "verifiedDomain": "نطاق موثّق",
+      "networks": "الشبكات",
+      "permissionBalance": "عرض رصيد محفظتك ونشاطها",
+      "permissionTransactions": "طلب الموافقة على المعاملات",
+      "yourWallet": "محفظتك",
+      "accept": "اتصال",
+      "reject": "إلغاء"
+    },
+    "scanner": {
+      "title": "مسح رمز WalletConnect",
+      "hint": "وجّه الكاميرا نحو رمز التطبيق اللامركزي",
+      "invalidQr": "رمز WalletConnect غير صالح"
     }
   },
   "tabs": {

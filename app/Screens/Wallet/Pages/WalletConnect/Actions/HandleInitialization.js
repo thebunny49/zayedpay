@@ -1,11 +1,24 @@
 import '@walletconnect/react-native-compat';
 import {Core} from '@walletconnect/core';
 import {Web3Wallet} from '@walletconnect/web3wallet';
-import {getSdkError} from '@walletconnect/utils';
+import {buildApprovedNamespaces, getSdkError} from '@walletconnect/utils';
 import {ICore} from '@walletconnect/types';
 import 'react-native-get-random-values';
 import {WalletConstants} from '../../../../../config/Wallet/WalletConstants';
 import isEmpty from '../../../../../Global/Helper/isEmpty';
+import {EIP155_SIGNING_METHODS} from './WalletConfig';
+
+const EIP155_SUPPORTED_CHAINS = [
+  'eip155:1',
+  'eip155:11155111',
+  'eip155:5',
+  'eip155:56',
+  'eip155:97',
+  'eip155:137',
+  'eip155:43114',
+  'eip155:10',
+  'eip155:420',
+];
 export let provider;
 export let core = ICore;
 
@@ -55,41 +68,49 @@ export async function pairConnection(param) {
 }
 
 //Step 3: Approve Connection or Reject Connection
-export async function approveSession(session_proposal_result) {
+export async function approveSession(session_proposal_result, walletAddress) {
   try {
-    let session;
-    const {id, params} = session_proposal_result;
-    const {requiredNamespaces, relays} = params;
-
-    if (session_proposal_result) {
-      const namespaces = {};
-      Object.keys(requiredNamespaces).forEach(key => {
-        const accounts = [];
-        requiredNamespaces[key]?.chains?.map(chain => {
-          [global.walletAddressForConnectWallet].map(acc =>
-            accounts.push(`${chain}:${acc}`),
-          );
-        });
-
-        namespaces[key] = {
-          accounts,
-          methods: requiredNamespaces[key]?.methods,
-          events: requiredNamespaces[key]?.events,
-        };
-      });
-
-      session = await provider?.approveSession({
-        id,
-        relayProtocol: relays[0]?.protocol,
-        namespaces,
-      });
+    const address = walletAddress || global.walletAddressForConnectWallet;
+    if (!address) {
+      console.log('approveSession: no EVM wallet address');
+      return {result: null, status: false};
     }
+
+    const {id, params} = session_proposal_result;
+    const {relays} = params;
+
+    const accounts = EIP155_SUPPORTED_CHAINS.map(
+      chain => `${chain}:${address}`,
+    );
+
+    const supportedNamespaces = {
+      eip155: {
+        chains: EIP155_SUPPORTED_CHAINS,
+        methods: Object.values(EIP155_SIGNING_METHODS),
+        events: ['chainChanged', 'accountsChanged'],
+        accounts,
+      },
+    };
+
+    const namespaces = buildApprovedNamespaces({
+      proposal: params,
+      supportedNamespaces,
+    });
+
+    const session = await provider?.approveSession({
+      id,
+      relayProtocol: relays?.[0]?.protocol,
+      namespaces,
+    });
+
     if (!isEmpty(session?.peer?.metadata)) {
       return {
         result: session?.peer?.metadata,
         status: true,
       };
     }
+
+    return {result: null, status: false};
   } catch (e) {
     console.log('e on approveSession', e);
     return {

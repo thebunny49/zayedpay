@@ -1,6 +1,5 @@
 import React, {useEffect, useMemo, useState, useCallback} from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Image,
   RefreshControl,
@@ -16,7 +15,8 @@ import AppMainHeader from '../../Global/Components/AppMainHeader';
 import Search from '../../Global/Components/Search';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../localization/DirectionProvider';
-import {DetailRow} from '../../localization/primitives';
+import NumberSkeleton from '../../Global/Components/NumberSkeleton';
+import MarketListSkeleton from './Components/MarketListSkeleton';
 
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const LIST_VS_CURRENCY = 'usd';
@@ -48,6 +48,30 @@ const formatPercent = value => {
     return '0.00%';
   }
   return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`;
+};
+
+const MarketDetailRow = ({label, value, loading, style}) => {
+  const {rowDirection, textAlign, writingDirection, valueTextAlign, numericWritingDirection} =
+    useDirection();
+
+  return (
+    <View style={[marketDetailStyles.row, {flexDirection: rowDirection}, style]}>
+      <Text style={[marketDetailStyles.label, {textAlign, writingDirection}]}>
+        {label}
+      </Text>
+      {loading ? (
+        <NumberSkeleton size="small" width={80} />
+      ) : (
+        <Text
+          style={[
+            marketDetailStyles.value,
+            {textAlign: valueTextAlign, writingDirection: numericWritingDirection},
+          ]}>
+          {value}
+        </Text>
+      )}
+    </View>
+  );
 };
 
 const Market = () => {
@@ -218,15 +242,6 @@ const Market = () => {
           />
         </View>
 
-        {loadingInfo && (
-          <View style={[styles.infoLoadingRow, {flexDirection: rowDirection}]}>
-            <ActivityIndicator size="small" color="#0459BA" />
-            <Text style={[styles.infoLoadingText, {textAlign, writingDirection}]}>
-              {t('marketScreen.loadingInfo')}
-            </Text>
-          </View>
-        )}
-
         {selectedToken && (
           <View style={styles.infoCard}>
             <View style={[styles.infoHeader, {flexDirection: rowDirection}]}>
@@ -246,63 +261,80 @@ const Market = () => {
                   </Text>
                 </View>
               </View>
-              <Text
-                style={[
-                  styles.infoChangeChip,
-                  selectedChange24h >= 0
-                    ? styles.chipPositive
-                    : styles.chipNegative,
-                  {writingDirection: 'ltr', textAlign: 'center'},
-                ]}>
-                {formatPercent(selectedChange24h)}
-              </Text>
+              {loadingInfo ? (
+                <NumberSkeleton size="chip" width={64} />
+              ) : (
+                <Text
+                  style={[
+                    styles.infoChangeChip,
+                    selectedChange24h >= 0
+                      ? styles.chipPositive
+                      : styles.chipNegative,
+                    {writingDirection: 'ltr', textAlign: 'center'},
+                  ]}>
+                  {formatPercent(selectedChange24h)}
+                </Text>
+              )}
             </View>
 
-            <Text
-              style={[
-                styles.currentPriceText,
-                {textAlign, writingDirection: 'ltr'},
-              ]}>
-              {formatCurrency(marketData?.current_price?.usd)}
-            </Text>
+            {loadingInfo ? (
+              <NumberSkeleton
+                size="hero"
+                width={140}
+                height={26}
+                style={styles.currentPriceSkeleton}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.currentPriceText,
+                  {textAlign, writingDirection: 'ltr'},
+                ]}>
+                {formatCurrency(marketData?.current_price?.usd)}
+              </Text>
+            )}
 
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.currentPrice')}
               value={formatCurrency(marketData?.current_price?.usd)}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.marketCap')}
               value={`$${formatNumber(marketData?.market_cap?.usd)}`}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.volume24h')}
               value={`$${formatNumber(marketData?.total_volume?.usd)}`}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.circulatingSupply')}
               value={formatNumber(marketData?.circulating_supply)}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.allTimeHigh')}
               value={formatCurrency(marketData?.ath?.usd)}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
-            <DetailRow
+            <MarketDetailRow
               label={t('marketScreen.marketCapRank')}
               value={`#${selectedTokenInfo?.market_cap_rank || '-'}`}
+              loading={loadingInfo}
               style={styles.infoRowBorder}
             />
           </View>
         )}
 
         {loadingList ? (
-          <View style={styles.loaderWrap}>
-            <ActivityIndicator size="large" color="#0459BA" />
-          </View>
+          <MarketListSkeleton />
         ) : (
           <FlatList
             data={filteredTokens}
@@ -331,6 +363,25 @@ const Market = () => {
 };
 
 export default Market;
+
+const marketDetailStyles = StyleSheet.create({
+  row: {
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  label: {
+    fontFamily: Fonts.Regular,
+    color: '#6B7280',
+    fontSize: 12,
+    flex: 1,
+  },
+  value: {
+    fontFamily: Fonts.Bold,
+    fontSize: 12,
+    maxWidth: '58%',
+  },
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -420,6 +471,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.Bold,
     fontSize: 28 / 2,
     marginBottom: 4,
+  },
+  currentPriceSkeleton: {
+    marginBottom: 8,
   },
   infoRowBorder: {
     marginTop: 6,

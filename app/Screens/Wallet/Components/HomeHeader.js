@@ -18,6 +18,9 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import AppButton from '../../../Global/Components/AppButton';
+import {Colors} from '../../../Global/Theme/Colors';
+import NumberSkeleton from '../../../Global/Components/NumberSkeleton';
 
 const {width: SCREEN_W, height: SCREEN_H} = Dimensions.get('window');
 const DROPDOWN_MAX_H = Math.max(200, Math.min(SCREEN_H * 0.42, 360));
@@ -131,6 +134,10 @@ const HomeHeader = props => {
   const onAddWallet = () => {
     closeDropdown();
     props.navigation?.navigate('CreateWallet2');
+  };
+
+  const openWalletConnectScanner = () => {
+    props.navigation?.navigate('AppScanner', {mode: 'walletConnect'});
   };
 
   return (
@@ -343,14 +350,51 @@ const HomeHeader = props => {
             {walletBalanceMeta.chipLabel}
           </Text>
         </View>
-        <Text
-          style={[styles.balanceValue, {textAlign, writingDirection: 'ltr'}]}>
-          {defaultCurrency}
-          {loader ? 0 : isNaN(convertBal) == false ? convertBal : 0}
-        </Text>
-        <Text style={[styles.balanceSub, {textAlign, writingDirection: 'ltr'}]}>
-          {walletBalanceMeta.subLabel}
-        </Text>
+        {loader ? (
+          <NumberSkeleton
+            size="hero"
+            width={180}
+            height={22}
+            style={styles.balanceSkeleton}
+          />
+        ) : (
+          <Text
+            style={[styles.balanceValue, {textAlign, writingDirection: 'ltr'}]}>
+            {defaultCurrency}
+            {isNaN(convertBal) == false ? convertBal : 0}
+          </Text>
+        )}
+        {loader ? (
+          <NumberSkeleton
+            size="small"
+            width={100}
+            style={styles.balanceSubSkeleton}
+          />
+        ) : (
+          <Text style={[styles.balanceSub, {textAlign, writingDirection: 'ltr'}]}>
+            {walletBalanceMeta.subLabel}
+          </Text>
+        )}
+
+        {/* <AppButton
+          borderRadius={12}
+          marginTop={14}
+          alignSelf="stretch"
+          elevation={4}
+          fontSize={14}
+          height={44}
+          fontColor={Colors.WHITE}
+          fontFamily={Fonts.Bold}
+          width="100%"
+          lefticon
+          icontype={AppIcons.Feather}
+          icon="link"
+          isize={18}
+          iconcolor={Colors.WHITE}
+          marginStartText={8}
+          value={t('walletHome.header.connectWalletButton')}
+          onPress={openWalletConnectScanner}
+        /> */}
 
         {/* <View style={styles.statsRow}>
           <View style={styles.statBoxLeft}>
@@ -416,6 +460,22 @@ const HomeHeader = props => {
           </View>
           <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
             {t('walletHome.header.actions.receive')}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.actionItem}
+          onPress={openWalletConnectScanner}
+          accessibilityRole="button"
+          accessibilityLabel={t('walletHome.header.actions.scan')}>
+          <View style={styles.actionIconWrap}>
+            <Image
+              source={Images.scannerConnect}
+              style={styles.connectIcon}
+              resizeMode="contain"
+            />
+          </View>
+          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+            {t('walletHome.header.actions.scan')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -524,7 +584,9 @@ const styles = StyleSheet.create({
     fontSize: 40 / 2,
     color: '#124A9E',
   },
+  balanceSkeleton: {marginTop: 8},
   balanceSub: {marginTop: 4, color: '#374151', fontFamily: Fonts.Medium, fontSize: 14},
+  balanceSubSkeleton: {marginTop: 8},
   statsRow: {marginTop: 12, flexDirection: 'row', gap: 8},
   statBoxLeft: {
     flex: 1,
@@ -551,7 +613,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 6,
   },
-  actionItem: {alignItems: 'center', width: '24%'},
+  actionItem: {alignItems: 'center', flex: 1, minWidth: 0},
   actionIconWrap: {
     width: 50,
     height: 50,
@@ -564,11 +626,12 @@ const styles = StyleSheet.create({
   },
   actionText: {
     marginTop: 6,
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: Fonts.Medium,
     color: '#1F2937',
     textAlign: 'center',
   },
+  connectIcon: {width: 22, height: 22},
 
   chevronOrSpinner: {marginStart: 4},
   modalRoot: {flex: 1, width: '100%'},

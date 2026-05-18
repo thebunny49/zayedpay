@@ -36,7 +36,18 @@
     "queryTitle": "Query Form",
     "queryDescription": "Raise Your Queries",
     "aboutUsTitle": "About Us",
-    "aboutUsDescription": "About ZayedPay Wallet"
+    "aboutUsDescription": "About ZayedPay Wallet",
+    "blankScreenTitle": "Connect Wallet",
+    "blankScreenHeading": "Connect wallet",
+    "blankScreenDescription": "Connect a dApp to one of your accounts",
+    "blankScreenDetail": "Choose which wallet account to use, then scan the WalletConnect QR code from the dApp and approve the connection.",
+    "blankScreenSelectAccount": "Select account",
+    "blankScreenActiveAccount": "Connecting as",
+    "blankScreenNoWallets": "No wallets yet. Add a wallet to connect.",
+    "blankScreenSelectFirst": "Select an account with ETH or BNB enabled to connect.",
+    "blankScreenAddWallet": "Add wallet",
+    "blankScreenScanQr": "Scan QR to connect",
+    "blankScreenNoEvm": "No EVM key"
   },
   "security": {
     "title": "Security",
@@ -141,12 +152,45 @@
       "zeroAssets": "0 Assets",
       "assetsCount_one": "{{count}} Asset",
       "assetsCount_other": "{{count}} Assets",
+      "connectWalletButton": "Connect wallet",
       "actions": {
         "staking": "Staking",
         "swap": "Swap",
         "send": "Send",
-        "receive": "Receive"
+        "receive": "Receive",
+        "scan": "Scan"
       }
+    }
+  },
+  "walletConnect": {
+    "title": "WalletConnect",
+    "description": "Connect your wallet to a dApp by scanning its WalletConnect QR code.",
+    "newConnection": "Scan QR to connect",
+    "connectedSessions": "Connected sessions",
+    "noSessions": "No active sessions",
+    "disconnectTitle": "Disconnect session",
+    "disconnectMessage": "Are you sure you want to disconnect from this dApp?",
+    "disconnectConfirm": "Disconnect",
+    "disconnectCancel": "Cancel",
+    "tapToDisconnect": "Tap to disconnect",
+    "connectedSuccess": "Connected successfully. Check your browser.",
+    "noWalletAddress": "No EVM wallet found. Add or enable ETH/BNB in your wallet.",
+    "pairing": "Connecting to dApp…",
+    "approve": {
+      "connectTitle": "Connect DApp",
+      "wantsToConnect": "{{name}} wants to connect to your wallet",
+      "verifiedDomain": "Verified domain",
+      "networks": "Networks",
+      "permissionBalance": "View your wallet balance and activity",
+      "permissionTransactions": "Request approval for transactions",
+      "yourWallet": "Your wallet",
+      "accept": "Connect",
+      "reject": "Cancel"
+    },
+    "scanner": {
+      "title": "Scan WalletConnect QR",
+      "hint": "Point your camera at the dApp QR code",
+      "invalidQr": "Invalid WalletConnect QR code"
     }
   },
   "tabs": {

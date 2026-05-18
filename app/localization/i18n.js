@@ -47,6 +47,7 @@ i18n.use(initReactI18next).init({
 
 export const hydrateStoredLanguage = async () => {
   let language = i18n.language;
+  let needsRestart = false;
 
   try {
     const savedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
@@ -55,6 +56,8 @@ export const hydrateStoredLanguage = async () => {
         ? savedLanguage
         : getDeviceLanguage();
 
+    // Check before forceRTL — after apply, isRTL can look synced while native layout is not.
+    needsRestart = needsLayoutRestart(nextLanguage);
     applyLayoutDirection(nextLanguage);
 
     if (nextLanguage !== i18n.language) {
@@ -64,9 +67,8 @@ export const hydrateStoredLanguage = async () => {
     language = nextLanguage;
   } catch (error) {
     // Keep default language when storage read fails.
+    needsRestart = needsLayoutRestart(language);
   }
-
-  const needsRestart = needsLayoutRestart(language);
 
   return {language, needsLayoutRestart: needsRestart};
 };
@@ -77,10 +79,12 @@ export const setAppLanguage = async language => {
   }
 
   await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+
+  // Must be evaluated before forceRTL; afterward I18nManager.isRTL may not reflect native layout yet.
+  const needsRestart = needsLayoutRestart(language);
+
   applyLayoutDirection(language);
   await i18n.changeLanguage(language);
-
-  const needsRestart = needsLayoutRestart(language);
 
   return {
     rtlChanged: needsRestart,

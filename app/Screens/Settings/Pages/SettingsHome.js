@@ -710,6 +710,76 @@ const SettingsHome = props => {
 
             <TouchableWithoutFeedback
               onPress={() => {
+                props.navigation.navigate('BlankScreen');
+              }}>
+              <View
+                style={{
+                  marginTop: 10,
+                  flexDirection: rowDirection,
+                  alignItems: 'center',
+                  backgroundColor: theme.PrimaryCardColor,
+                  marginHorizontal: 10,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  elevation: 1,
+                  shadowColor: Colors.GREY,
+                  shadowOffset: {width: 0, height: 2},
+                }}>
+                <View style={{flex: 0.15}}>
+                  <View
+                    style={{
+                      padding: 10,
+                      alignSelf: 'flex-start',
+                    }}>
+                    <Image
+                      source={
+                        theme.theme != 'dark'
+                          ? Images.walletConnect
+                          : Images.DarkWalletConnect
+                      }
+                      style={{
+                        height: 30,
+                        width: 30,
+                        resizeMode: 'contain',
+                      }}
+                    />
+                  </View>
+                </View>
+                <View style={{flex: 0.75, marginHorizontal: 10}}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.semiBold,
+                      color: theme.text,
+                      fontSize: 14,
+                      textAlign,
+                    }}>
+                    {t('settings.blankScreenTitle')}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.Medium,
+                      color: theme.greenText,
+                      fontSize: 12,
+                      textAlign,
+                    }}>
+                    {t('settings.blankScreenDescription')}
+                  </Text>
+                </View>
+                <View style={{flex: 0.1}}>
+                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
+                    <Icon
+                      type={AppIcons.EvilIcons}
+                      name={chevronName}
+                      color={theme.text}
+                      size={30}
+                    />
+                  </View>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+
+            <TouchableWithoutFeedback
+              onPress={() => {
                 props.navigation.navigate('AboutUs');
               }}>
               <View

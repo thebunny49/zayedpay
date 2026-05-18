@@ -1,30 +1,33 @@
-import React, {useState, useContext, useEffect} from 'react';
+import React, {useState, useContext, useEffect, useRef} from 'react';
 import {
   Text,
   View,
   SafeAreaView,
   StyleSheet,
   StatusBar,
-  TouchableOpacity,
 } from 'react-native';
 import QRCodeScanner from 'react-native-qrcode-scanner';
 import Clipboard from '@react-native-clipboard/clipboard';
+import Toast from 'react-native-simple-toast';
+import {useTranslation} from 'react-i18next';
 import themeContext from '../Theme/themeContext';
 import {useDispatch} from 'react-redux';
 import {addScanDetails} from '../../Redux/Actions/scanDetailsAction';
 import isEmpty from '../Helper/isEmpty';
+import {isWalletConnectUri} from '../Helper/walletConnectUri';
+import {pairWalletConnect} from '../../Screens/Wallet/Pages/WalletConnect/walletConnectFlow';
 import {Colors} from '../Theme/Colors';
 import {RNCamera} from 'react-native-camera';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import {Fonts} from '../../assets/Fonts/Fonts';
-import AppButton from './AppButton';
 
 const AppScanner = props => {
-  //redux
+  const {t} = useTranslation();
   const dispatch = useDispatch();
   const setScanDetails = item => dispatch(addScanDetails(item));
+  const isWalletConnectMode = props?.route?.params?.mode === 'walletConnect';
+  const handledScanRef = useRef(false);
 
-  //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
 
@@ -33,25 +36,50 @@ const AppScanner = props => {
 
   const CopyAddress = () => {
     Clipboard.setString(qrCodeData);
-    nav(qrCodeData);
+    nav();
     setScanDetails(qrCodeData);
   };
 
   useEffect(() => {
     setScanDetails('');
+    handledScanRef.current = false;
   }, []);
   useEffect(() => {
-    if (!isEmpty(qrCodeData)) {
+    if (!isWalletConnectMode && !isEmpty(qrCodeData)) {
       CopyAddress();
     }
   }, [qrCodeData]);
   const nav = () => {
-    props.navigation.goBack('');
+    props.navigation.goBack();
+  };
+
+  const handleWalletConnectScan = uri => {
+    if (handledScanRef.current) {
+      return;
+    }
+    handledScanRef.current = true;
+    const trimmedUri = uri?.trim();
+    Toast.show(t('walletConnect.pairing'));
+    props.navigation.goBack();
+    setTimeout(() => {
+      pairWalletConnect(trimmedUri);
+    }, 350);
   };
 
   const onSuccess = e => {
-    console.error('QR data=' + e.data);
-    SetQrCodeData(e.data);
+    const data = e?.data?.trim?.() ?? e?.data ?? '';
+
+    if (isWalletConnectMode) {
+      if (!isWalletConnectUri(data)) {
+        Toast.show(t('walletConnect.scanner.invalidQr'));
+        return;
+      }
+      SetQrCodeData(data);
+      handleWalletConnectScan(data);
+      return;
+    }
+
+    SetQrCodeData(data);
   };
 
   function marker(color, size, borderLength, thickness, borderRadius) {
@@ -150,7 +178,9 @@ const AppScanner = props => {
                     fontFamily: Fonts.Bold,
                     color: theme.text,
                   }}>
-                  Scanned Content
+                  {isWalletConnectMode
+                    ? t('walletConnect.scanner.title')
+                    : 'Scanned Content'}
                 </Text>
                 <Text
                   style={{
@@ -160,7 +190,9 @@ const AppScanner = props => {
                   }}>
                   {!isEmpty(qrCodeData)
                     ? qrCodeData?.slice(0, 30) + '..'
-                    : 'No text found!'}
+                    : isWalletConnectMode
+                      ? t('walletConnect.scanner.hint')
+                      : 'No text found!'}
                 </Text>
               </View>
 

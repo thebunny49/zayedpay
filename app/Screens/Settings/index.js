@@ -6,5 +6,6 @@ const SelectFiatCurrency = React.lazy(() =>
 );
 const AboutUs = React.lazy(() => import('./Pages/AboutUs'));
 const Support = React.lazy(() => import('./Pages/SupportTicket'));
+const BlankScreen = React.lazy(() => import('./Pages/BlankScreen'));
 
-export {SettingsHome, SelectFiatCurrency, AboutUs, Support};
+export {SettingsHome, SelectFiatCurrency, AboutUs, Support, BlankScreen};

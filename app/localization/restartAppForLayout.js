@@ -6,7 +6,10 @@ import RNRestart from 'react-native-restart';
  * Used on cold start (hydration) and after language change.
  */
 export function restartAppLayout() {
-  const restart = RNRestart && typeof RNRestart.Restart === 'function' ? RNRestart.Restart : null;
+  const restart =
+    (RNRestart && typeof RNRestart.restart === 'function' && RNRestart.restart) ||
+    (RNRestart && typeof RNRestart.Restart === 'function' && RNRestart.Restart) ||
+    null;
   if (restart) {
     restart();
     return true;

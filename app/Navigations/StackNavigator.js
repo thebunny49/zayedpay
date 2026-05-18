@@ -1,6 +1,6 @@
 import React from 'react';
-import {ScreenTransactions} from './Animations';
-import {createStackNavigator} from '@react-navigation/stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {defaultStackScreenOptions, getScreenTransitionOptions} from './Animations';
 //Screens
 import {
   ValidatePhrase,
@@ -57,6 +57,7 @@ import Onboarding from '../Screens/Startup/Pages/Onboarding';
 import Logout from '../Screens/Startup/Pages/Logout';
 import {
   AboutUs,
+  BlankScreen,
   SelectFiatCurrency,
   SettingsHome,
   Support,
@@ -67,141 +68,99 @@ import SwapHome from '../Screens/SwapScreens/SwapHome';
 import Staking from '../Screens/Staking/Staking';
 import StakingOverview from '../Screens/Staking/StakingOverview';
 
-const RootStack = createStackNavigator();
+const RootStack = createNativeStackNavigator();
+
 const getWeb3BrowserScreen = () => {
   const module = require('../Screens/Dapp/Pages/Web3Browser');
   return module?.default || module;
 };
 
-const StackNavigator = props => {
+const stackScreen = (name, component, options) => (
+  <RootStack.Screen
+    key={name}
+    name={name}
+    component={component}
+    options={{...getScreenTransitionOptions(name), ...options}}
+  />
+);
+
+const StackNavigator = () => {
   return (
     <RootStack.Navigator
-      detachInactiveScreens={true}
-      screenOptions={ScreenTransactions}
-      initialRouteName={'Splash'}>
-      {/* initial screens */}
-      <RootStack.Screen name={'Splash'} component={Splash} />
-      <RootStack.Screen name={'Logout'} component={Logout} />
+      screenOptions={defaultStackScreenOptions}
+      initialRouteName="Splash">
+      {stackScreen('Splash', Splash)}
+      {stackScreen('Logout', Logout)}
 
-      <RootStack.Screen name={'Onboarding'} component={Onboarding} />
-      <RootStack.Screen name={'Onboarding2'} component={Onboarding2} />
-      {/* wallet screens */}
-      <RootStack.Screen name={'CopyPharse'} component={CopyPharse} />
-      <RootStack.Screen name={'CopyPharse2'} component={CopyPharse2} />
-      <RootStack.Screen name={'ValidatePhrase'} component={ValidatePhrase} />
-      <RootStack.Screen name={'ImportWallet'} component={ImportWallet} />
-      <RootStack.Screen name={'ImportWallet2'} component={ImportWallet2} />
-      <RootStack.Screen name={'ImportWalletTab'} component={ImportWalletTab} />
-      <RootStack.Screen
-        name={'ImportMultiCoinWallet'}
-        component={ImportMultiCoinWallet}
-      />
-      <RootStack.Screen
-        name={'ImportWithPharse'}
-        component={ImportWithPharse}
-      />
-      <RootStack.Screen
-        name={'ImportWithPrivateKey'}
-        component={ImportWithPrivateKey}
-      />
-      <RootStack.Screen name={'WalletList'} component={WalletList} />
-      <RootStack.Screen name={'CreateWallet'} component={CreateWallet} />
-      <RootStack.Screen name={'CreateWallet2'} component={CreateWallet2} />
+      {stackScreen('Onboarding', Onboarding)}
+      {stackScreen('Onboarding2', Onboarding2)}
+      {stackScreen('CopyPharse', CopyPharse)}
+      {stackScreen('CopyPharse2', CopyPharse2)}
+      {stackScreen('ValidatePhrase', ValidatePhrase)}
+      {stackScreen('ImportWallet', ImportWallet)}
+      {stackScreen('ImportWallet2', ImportWallet2)}
+      {stackScreen('ImportWalletTab', ImportWalletTab)}
+      {stackScreen('ImportMultiCoinWallet', ImportMultiCoinWallet)}
+      {stackScreen('ImportWithPharse', ImportWithPharse)}
+      {stackScreen('ImportWithPrivateKey', ImportWithPrivateKey)}
+      {stackScreen('WalletList', WalletList)}
+      {stackScreen('CreateWallet', CreateWallet)}
+      {stackScreen('CreateWallet2', CreateWallet2)}
 
-      <RootStack.Screen name={'Dapp'} component={Dapp} />
+      {stackScreen('Dapp', Dapp)}
       <RootStack.Screen
-        name={'Web3Browser'}
+        name="Web3Browser"
         getComponent={getWeb3BrowserScreen}
+        options={getScreenTransitionOptions('Web3Browser')}
       />
-      <RootStack.Screen name={'ShowCatagory'} component={ShowCatagory} />
+      {stackScreen('ShowCatagory', ShowCatagory)}
 
-      <RootStack.Screen
-        name={'ShowWalletDetails'}
-        component={ShowWalletDetails}
-      />
-      <RootStack.Screen
-        name={'ShowWalletPrivateKey'}
-        component={ShowWalletPrivateKey}
-      />
-      <RootStack.Screen
-        name={'ShowWalletPhrase'}
-        component={ShowWalletPhrase}
-      />
+      {stackScreen('ShowWalletDetails', ShowWalletDetails)}
+      {stackScreen('ShowWalletPrivateKey', ShowWalletPrivateKey)}
+      {stackScreen('ShowWalletPhrase', ShowWalletPhrase)}
 
-      <RootStack.Screen name={'ReceiveList'} component={ReceiveList} />
-      <RootStack.Screen name={'SendList'} component={SendList} />
-      <RootStack.Screen name={'WalletReceive'} component={WalletReceive} />
-      <RootStack.Screen name={'WalletHistory'} component={WalletHistory} />
-      <RootStack.Screen
-        name={'WalletAddressList'}
-        component={WalletAddressList}
-      />
+      {stackScreen('ReceiveList', ReceiveList)}
+      {stackScreen('SendList', SendList)}
+      {stackScreen('WalletReceive', WalletReceive)}
+      {stackScreen('WalletHistory', WalletHistory)}
+      {stackScreen('WalletAddressList', WalletAddressList)}
 
-      <RootStack.Screen
-        name={'WalletHistoryWebView'}
-        component={WalletHistoryWebView}
-      />
-      <RootStack.Screen name={'TokenList'} component={TokenList} />
-      <RootStack.Screen name={'WalletSend'} component={WalletSend} />
-      <RootStack.Screen name={'ConfirmTransfer'} component={ConfirmTransfer} />
-      <RootStack.Screen
-        name={'TransactionStatus'}
-        component={TransactionStatus}
-      />
-      <RootStack.Screen name={'AddCustomToken'} component={AddCustomToken} />
-      <RootStack.Screen name={'WalletConnect'} component={WalletConnect} />
-      <RootStack.Screen
-        name={'ConnectedSessions'}
-        component={ConnectedSessions}
-      />
-      <RootStack.Screen name={'SearchAll'} component={SearchAll} />
-      <RootStack.Screen name={'TransakPay'} component={TransakPay} />
-      {/* security screens */}
-      <RootStack.Screen name={'SetPasscode'} component={SetPasscode} />
-      <RootStack.Screen
-        name={'SetPasscodeAfterCreate'}
-        component={SetPasscodeAfterCreate}
-      />
-      <RootStack.Screen name={'VerifyPasscode'} component={VerifyPasscode} />
-      <RootStack.Screen
-        name={'VerifyPasscodeAfterCreate'}
-        component={VerifyPasscodeAfterCreate}
-      />
+      {stackScreen('WalletHistoryWebView', WalletHistoryWebView)}
+      {stackScreen('TokenList', TokenList)}
+      {stackScreen('WalletSend', WalletSend)}
+      {stackScreen('ConfirmTransfer', ConfirmTransfer)}
+      {stackScreen('TransactionStatus', TransactionStatus)}
+      {stackScreen('AddCustomToken', AddCustomToken)}
+      {stackScreen('WalletConnect', WalletConnect)}
+      {stackScreen('ConnectedSessions', ConnectedSessions)}
+      {stackScreen('SearchAll', SearchAll)}
+      {stackScreen('TransakPay', TransakPay)}
 
-      <RootStack.Screen name={'EnterPasscode'} component={EnterPasscode} />
-      <RootStack.Screen
-        name={'EnterPasscodeForSend'}
-        component={EnterPasscodeForSend}
-      />
-      <RootStack.Screen name={'SecurityHome'} component={SecurityHome} />
-      <RootStack.Screen name={'DisablePasscode'} component={DisablePasscode} />
-      <RootStack.Screen
-        name={'DisablePasscodeAfterCreate'}
-        component={DisablePasscode}
-      />
-      <RootStack.Screen name={'BiometricScreen'} component={BiometricScreen} />
-      <RootStack.Screen
-        name={'EnterPasscodePhrase'}
-        component={EnterPasscodePhrase}
-      />
-      <RootStack.Screen name={'EnterPrivateKey'} component={EnterPrivateKey} />
+      {stackScreen('SetPasscode', SetPasscode)}
+      {stackScreen('SetPasscodeAfterCreate', SetPasscodeAfterCreate)}
+      {stackScreen('VerifyPasscode', VerifyPasscode)}
+      {stackScreen('VerifyPasscodeAfterCreate', VerifyPasscodeAfterCreate)}
 
-      {/* setting screens */}
-      <RootStack.Screen name={'SettingsHome'} component={SettingsHome} />
-      <RootStack.Screen name={'Support'} component={Support} />
-      <RootStack.Screen
-        name={'SelectFiatCurrency'}
-        component={SelectFiatCurrency}
-      />
-      <RootStack.Screen name={'AboutUs'} component={AboutUs} />
-      {/* common screens */}
-      <RootStack.Screen name={'AppScanner'} component={AppScanner} />
+      {stackScreen('EnterPasscode', EnterPasscode)}
+      {stackScreen('EnterPasscodeForSend', EnterPasscodeForSend)}
+      {stackScreen('SecurityHome', SecurityHome)}
+      {stackScreen('DisablePasscode', DisablePasscode)}
+      {stackScreen('DisablePasscodeAfterCreate', DisablePasscode)}
+      {stackScreen('BiometricScreen', BiometricScreen)}
+      {stackScreen('EnterPasscodePhrase', EnterPasscodePhrase)}
+      {stackScreen('EnterPrivateKey', EnterPrivateKey)}
 
-      {/* bottom tab */}
-      <RootStack.Screen name={'WalletHome'} component={BottomTab} />
-      <RootStack.Screen name={'SwapHome'} component={SwapHome} />
-      <RootStack.Screen name={'Staking'} component={Staking} />
-      <RootStack.Screen name={'StakingOverview'} component={StakingOverview} />
+      {stackScreen('SettingsHome', SettingsHome)}
+      {stackScreen('Support', Support)}
+      {stackScreen('SelectFiatCurrency', SelectFiatCurrency)}
+      {stackScreen('AboutUs', AboutUs)}
+      {stackScreen('BlankScreen', BlankScreen)}
+      {stackScreen('AppScanner', AppScanner)}
+
+      {stackScreen('WalletHome', BottomTab)}
+      {stackScreen('SwapHome', SwapHome)}
+      {stackScreen('Staking', Staking)}
+      {stackScreen('StakingOverview', StakingOverview)}
     </RootStack.Navigator>
   );
 };

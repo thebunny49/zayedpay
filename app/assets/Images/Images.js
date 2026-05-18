@@ -30,6 +30,7 @@ export const Images = {
   Wallet: require('./Files/wallet.png'),
   notification: require('./Files/notification.png'),
   walletConnect: require('./Files/wallet_Connect.png'),
+  scannerConnect: require('./Files/barcode-scanner.png'),
   Currencys: require('./Files/Currencys.png'),
   Appearances: require('./Files/Appearances.png'),
   About: require('./Files/About.png'),

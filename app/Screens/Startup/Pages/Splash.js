@@ -9,12 +9,14 @@ import {
   Image,
   View,
   BackHandler,
+  InteractionManager,
 } from 'react-native';
 import themeContext from '../../../Global/Theme/themeContext';
 import {Images} from '../../../assets/Images/Images';
 import {useFocusEffect} from '@react-navigation/native';
 import {RESULTS} from 'react-native-permissions';
-import {sleep} from '../../../Global/Helper/Sleep';
+import {waitMinSplash} from '../../../Global/Helper/minSplashDelay';
+import {persistor} from '../../../Redux/store';
 import {
   checkNotificationPermission,
   requestNotificationPermission,
@@ -42,6 +44,9 @@ const Splash = props => {
     state => state.biometricReducer.biometricStatus,
   );
   const [bannerdata, setBannerData] = useState([]);
+  const splashStartedAt = useRef(Date.now());
+  const navigatedRef = useRef(false);
+
   useEffect(() => {
     Animated.sequence([
       Animated.loop(
@@ -63,19 +68,22 @@ const Splash = props => {
 
   useFocusEffect(
     React.useCallback(() => {
+      navigatedRef.current = false;
+      splashStartedAt.current = Date.now();
       dispatch(setDefaultCurrency(fiatDataList[0]));
-      // if (Platform.OS == 'android') {
-      //   checkPermissions();
-      // }
       getWalletData();
 
       return () => {};
-    }, [walletList]),
+    }, [walletList, passcodeValue, biometricStatus]),
   );
 
   useFocusEffect(
     React.useCallback(() => {
-      SwapTokenList();
+      // Defer swap token list — do not block splash navigation.
+      const task = InteractionManager.runAfterInteractions(() => {
+        SwapTokenList();
+      });
+      return () => task.cancel();
     }, []),
   );
 
@@ -115,30 +123,51 @@ const Splash = props => {
     }
   };
 
+  const waitForPersist = () =>
+    new Promise(resolve => {
+      if (persistor.getState().bootstrapped) {
+        resolve();
+        return;
+      }
+      const unsub = persistor.subscribe(() => {
+        if (persistor.getState().bootstrapped) {
+          unsub();
+          resolve();
+        }
+      });
+    });
+
+  const goTo = async routeName => {
+    if (navigatedRef.current) {
+      return;
+    }
+    navigatedRef.current = true;
+    await waitMinSplash(splashStartedAt.current);
+    props.navigation.replace(routeName, routeName === 'Onboarding' ? {bannerdata} : undefined);
+  };
+
   //check if user is created a wallet already if not means calls getUserToken
   const getWalletData = async () => {
+    await waitForPersist();
+
     if (walletList != undefined && walletList?.length != 0) {
       getPasscodeStatus();
     } else {
-      await sleep(3000);
-      props.navigation.navigate('Onboarding', {
-        bannerdata: bannerdata,
-      });
+      goTo('Onboarding');
     }
   };
 
   //get passcode status
   const getPasscodeStatus = async () => {
     if (biometricStatus) {
-      await sleep(3000);
-      props.navigation.navigate('BiometricScreen');
-    } else if (passcodeValue?.length == 6 && !biometricStatus) {
-      await sleep(3000);
-      props.navigation.navigate('EnterPasscode');
-    } else if (passcodeValue?.length == 0 && !biometricStatus) {
-      await sleep(3000);
-      props.navigation.navigate('WalletHome');
+      goTo('BiometricScreen');
+      return;
     }
+    if (passcodeValue?.length === 6) {
+      goTo('EnterPasscode');
+      return;
+    }
+    goTo('WalletHome');
   };
 
   return (

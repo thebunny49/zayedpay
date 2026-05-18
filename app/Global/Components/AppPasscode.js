@@ -137,8 +137,9 @@ const AppPasscode = props => {
         const {success} = resultObject;
         if (success) {
           const routes = navigation.getState()?.routes;
-          const prevRoute = routes[routes.length - 2];
+          const prevRoute = routes?.[routes.length - 2];
           if (
+            !prevRoute ||
             prevRoute.name == 'Splash' ||
             prevRoute.name == 'BiometricScreen' ||
             prevRoute.name == 'EnterPasscode'

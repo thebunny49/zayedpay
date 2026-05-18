@@ -161,7 +161,7 @@ const WalletHome = props => {
         getWalletData();
       }
       return () => {};
-    }, [defaultCurrency, selectedWalletIndex, walletDetails, loader]),
+    }, [defaultCurrency, selectedWalletIndex, walletDetails]),
   );
 
   useFocusEffect(
@@ -204,6 +204,7 @@ const WalletHome = props => {
 
   //getting selected wallet details
   const getWalletData = async () => {
+    setLoader(true);
     let filteredDisabledData = [];
     walletDetails[selectedWalletIndex]?.map((paramData, paramIndex) => {
       if (

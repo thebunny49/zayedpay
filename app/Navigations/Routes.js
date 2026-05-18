@@ -5,15 +5,17 @@ import {
   DefaultTheme,
 } from '@react-navigation/native';
 import StackNavigator from './StackNavigator';
+import WalletConnectHost from '../Screens/Wallet/Pages/WalletConnect/WalletConnectHost';
 import {ActivityIndicator, SafeAreaView, View} from 'react-native';
 import {EventRegister} from 'react-native-event-listeners';
 import themeContext from '../Global/Theme/themeContext';
 import theme from '../Global/Theme/theme';
 import {Colors} from '../Global/Theme/Colors';
 import {getThemeStatus, saveTheme} from '../Global/Theme/setTheme';
-import {enableScreens} from 'react-native-screens';
+import {enableFreeze, enableScreens} from 'react-native-screens';
 
 enableScreens(true);
+enableFreeze(true);
 
 const Routes = () => {
   const [mode, setMode] = useState(false);
@@ -61,6 +63,7 @@ const Routes = () => {
                 </View>
               }>
               <StackNavigator />
+              <WalletConnectHost />
             </Suspense>
           </NavigationContainer>
         </themeContext.Provider>

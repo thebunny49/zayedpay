@@ -22,6 +22,9 @@ import {
 import {updateObjectProperty} from '../../../Global/Helper/HelperJSFunc';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import NumberSkeleton, {
+  NumberSkeletonGroup,
+} from '../../../Global/Components/NumberSkeleton';
 
 const HomeCurrencyList = props => {
   const {t} = useTranslation();
@@ -66,19 +69,6 @@ const HomeCurrencyList = props => {
     });
   };
 
-  const CardSkeleton = () => {
-    return (
-      <View
-        style={{
-          backgroundColor: Colors.GREY,
-          borderRadius: 5,
-          padding: 4,
-          width: 30,
-          marginTop: 3,
-        }}></View>
-    );
-  };
-
   const renderItem = ({item, index}, onClick) => {
     let fiatVals =
       !isEmpty(item?.fiatVal) || !isNaN(item?.fiatVal)
@@ -106,16 +96,20 @@ const HomeCurrencyList = props => {
                 ? item.currencyName?.slice(0, 14) + '...'
                 : item.currencyName || item.currencySymbol}
             </Text>
-            <Text style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}>
-              {!isEmpty(item?.balance)
-                ? item.currencySymbol == 'BTC'
-                  ? item.balance?.toFixed(4)
-                  : item.currencySymbol == 'ETH'
-                  ? item.balance?.toFixed(4)
-                  : item.balance?.toFixed(2)
-                : '0.00'}{' '}
-              {item.currencySymbol}
-            </Text>
+            {loader ? (
+              <NumberSkeleton size="small" width={88} style={styles.assetSubSkeleton} />
+            ) : (
+              <Text style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}>
+                {!isEmpty(item?.balance)
+                  ? item.currencySymbol == 'BTC'
+                    ? item.balance?.toFixed(4)
+                    : item.currencySymbol == 'ETH'
+                    ? item.balance?.toFixed(4)
+                    : item.balance?.toFixed(2)
+                  : '0.00'}{' '}
+                {item.currencySymbol}
+              </Text>
+            )}
           </View>
 
           <View
@@ -124,33 +118,52 @@ const HomeCurrencyList = props => {
               {alignItems: isRtl ? 'flex-start' : 'flex-end'},
             ]}>
             {loader ? (
-              <CardSkeleton />
+              <NumberSkeletonGroup>
+                <NumberSkeleton size="medium" width={78} />
+                <NumberSkeleton
+                  size="small"
+                  width={48}
+                  style={styles.assetChangeSkeleton}
+                />
+              </NumberSkeletonGroup>
             ) : (
-              <Text
-                style={[
-                  styles.assetAmount,
-                  {
-                    color: theme.text,
-                    textAlign: valueTextAlign,
-                    writingDirection: numericWritingDirection,
-                  },
-                ]}>
-                {defaultCurrency}
-                {!isEmpty(item.balance * parseFloat(item?.fiatVal))
-                  ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
-                  : !isNaN(item.balance * parseFloat(item?.fiatVal))
-                  ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
-                  : '0.00'}
-              </Text>
+              <>
+                <Text
+                  style={[
+                    styles.assetAmount,
+                    {
+                      color: theme.text,
+                      textAlign: valueTextAlign,
+                      writingDirection: numericWritingDirection,
+                    },
+                  ]}>
+                  {defaultCurrency}
+                  {!isEmpty(item.balance * parseFloat(item?.fiatVal))
+                    ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
+                    : !isNaN(item.balance * parseFloat(item?.fiatVal))
+                    ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
+                    : '0.00'}
+                </Text>
+                <Text
+                  style={[
+                    styles.assetChange,
+                    {
+                      textAlign: valueTextAlign,
+                      writingDirection: numericWritingDirection,
+                    },
+                    {
+                      color:
+                        !isEmpty(item.change) && item.change > 0
+                          ? Colors.GREEN
+                          : Colors.RED,
+                    },
+                  ]}>
+                  {!isEmpty(item.change)
+                    ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%`
+                    : '~ 0%'}
+                </Text>
+              </>
             )}
-            <Text
-              style={[
-                styles.assetChange,
-                {textAlign: valueTextAlign, writingDirection: numericWritingDirection},
-                {color: !isEmpty(item.change) && item.change > 0 ? Colors.GREEN : Colors.RED},
-              ]}>
-              {!isEmpty(item.change) ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%` : '~ 0%'}
-            </Text>
           </View>
         </View>
       </TouchableWithoutFeedback>
@@ -244,7 +257,9 @@ const styles = StyleSheet.create({
   assetInfo: {flex: 1, minWidth: 0},
   assetName: {fontFamily: Fonts.Bold, fontSize: 16},
   assetSub: {marginTop: 2, fontFamily: Fonts.Medium, color: '#6B7280', fontSize: 13},
+  assetSubSkeleton: {marginTop: 4},
   assetRight: {flexShrink: 0, minWidth: 72},
   assetAmount: {fontFamily: Fonts.Bold, fontSize: 16},
   assetChange: {marginTop: 2, fontFamily: Fonts.semiBold, fontSize: 13},
+  assetChangeSkeleton: {marginTop: 6},
 });

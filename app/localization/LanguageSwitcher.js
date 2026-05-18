@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
+import React from 'react';
+import {View, Text, TouchableOpacity, StyleSheet, InteractionManager} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {Colors} from '../Global/Theme/Colors';
 import {Fonts} from '../assets/Fonts/Fonts';
@@ -7,12 +7,10 @@ import {setAppLanguage} from './i18n';
 import {useDirection} from './DirectionProvider';
 import {AppRow} from './primitives';
 import {restartAppForLayoutChange} from './restartAppForLayout';
-import LayoutRestartModal from './LayoutRestartModal';
 
 const LanguageSwitcher = ({containerStyle, compact = false}) => {
   const {i18n, t} = useTranslation();
   const {isRtl} = useDirection();
-  const [restartModalVisible, setRestartModalVisible] = useState(false);
   const currentLanguage = i18n.resolvedLanguage?.startsWith('ar') ? 'ar' : 'en';
 
   const onLanguagePress = async language => {
@@ -21,12 +19,11 @@ const LanguageSwitcher = ({containerStyle, compact = false}) => {
     }
     const {rtlChanged} = await setAppLanguage(language);
     if (rtlChanged) {
-      setRestartModalVisible(true);
+      // Strings update first; restart after UI settles (no blocking modal).
+      InteractionManager.runAfterInteractions(() => {
+        restartAppForLayoutChange(t);
+      });
     }
-  };
-
-  const onContinueRestart = () => {
-    restartAppForLayoutChange(t);
   };
 
   return (
@@ -37,7 +34,6 @@ const LanguageSwitcher = ({containerStyle, compact = false}) => {
         isRtl && styles.wrapperRtl,
         containerStyle,
       ]}>
-      <LayoutRestartModal visible={restartModalVisible} onContinue={onContinueRestart} />
       {/* <Text style={[styles.label, compact && styles.compactLabel]}>{t('common.language')}</Text> */}
       <AppRow style={styles.selectorWrap}>
         <TouchableOpacity

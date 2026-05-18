@@ -2,12 +2,18 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import React, {useContext, useMemo} from 'react';
 import {
   Image,
+  Platform,
   SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import {useTranslation} from 'react-i18next';
 import {Colors} from '../../Global/Theme/Colors';
 import {Fonts} from '../../assets/Fonts/Fonts';
@@ -84,18 +90,39 @@ const OptionLists2 = [
 
 const Tab = createBottomTabNavigator();
 
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
+
 const TabButton = props => {
   const {t} = useTranslation();
   const {writingDirection} = useDirection();
-  const {item, index, onPress, accessibilityState} = props;
+  const {item, onPress, accessibilityState} = props;
   const focused = accessibilityState.selected;
   const isCenterTab = item.route === 'SwapHome';
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{scale: scale.value}],
+  }));
+
+  const onPressIn = () => {
+    scale.value = withSpring(0.9, {damping: 18, stiffness: 420});
+  };
+
+  const onPressOut = () => {
+    scale.value = withSpring(1, {damping: 14, stiffness: 360});
+  };
 
   return (
-    <TouchableOpacity
+    <AnimatedTouchable
       onPress={onPress}
-      activeOpacity={0.9}
-      style={[styles.container, isCenterTab ? styles.centerWrap : styles.normalWrap]}>
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      activeOpacity={1}
+      style={[
+        styles.container,
+        isCenterTab ? styles.centerWrap : styles.normalWrap,
+        animatedStyle,
+      ]}>
       {isCenterTab ? (
         <LinearGradient
           start={{x: 0, y: 0}}
@@ -120,7 +147,7 @@ const TabButton = props => {
           </Text>
         </View>
       )}
-    </TouchableOpacity>
+    </AnimatedTouchable>
   );
 };
 
@@ -153,6 +180,8 @@ export default function BottomTab() {
           headerShown: false,
           lazy: true,
           freezeOnBlur: true,
+          animation: 'fade',
+          animationDuration: Platform.OS === 'ios' ? 200 : 180,
           tabBarStyle: {
             height: 74 + insets.bottom,
             backgroundColor: '#F4F6FA',
