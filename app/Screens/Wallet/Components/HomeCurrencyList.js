@@ -39,6 +39,7 @@ const HomeCurrencyList = props => {
     navigation,
     theme,
     loader,
+    scrollEnabled = false,
   } = props;
   //redux
   const dispatch = useDispatch();
@@ -193,7 +194,7 @@ const HomeCurrencyList = props => {
           </Text>
         </TouchableOpacity>
 
-        <View style={{marginBottom: 100}}></View>
+        {/* <View style={{marginBottom: 100}}></View> */}
       </View>
     );
   };
@@ -208,22 +209,24 @@ const HomeCurrencyList = props => {
       }
       keyExtractor={keyExtractor}
       ListFooterComponent={renderFooter}
-      scrollEnabled={true}
-      nestedScrollEnabled={true}
+      scrollEnabled={scrollEnabled}
+      nestedScrollEnabled={scrollEnabled}
       showsVerticalScrollIndicator={false}
       initialNumToRender={10}
       maxToRenderPerBatch={5}
       updateCellsBatchingPeriod={30}
-      removeClippedSubviews={false}
+      removeClippedSubviews={scrollEnabled}
       scrollEventThrottle={5}
-      onScroll={onScroll}
+      onScroll={scrollEnabled ? onScroll : undefined}
       refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          progressBackgroundColor={theme.primary}
-          colors={[Colors.WHITE]}
-        />
+        scrollEnabled ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            progressBackgroundColor={theme.primary}
+            colors={[Colors.WHITE]}
+          />
+        ) : undefined
       }
     />
   );

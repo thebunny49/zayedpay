@@ -1,4 +1,4 @@
-import React, {useContext, useState, useEffect, useRef} from 'react';
+import React, {useContext, useState, useEffect, useRef, useMemo} from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   Animated,
   Image,
   TouchableWithoutFeedback,
-  FlatList,
+  RefreshControl,
 } from 'react-native';
 import {Colors} from '../../../Global/Theme/Colors';
 import themeContext from '../../../Global/Theme/themeContext';
@@ -32,18 +32,20 @@ import {
   setTransactionStatus,
   setWalletIndex,
 } from '../../../Redux/Actions/walletDetailsAction';
-import {
-  getBalance,
-  getBalanceMultiCall,
-} from '../../../BlockChainActions/getBalance';
 import AppModel from '../../../Global/Components/AppModel';
 import {Images} from '../../../assets/Images/Images';
-import {DappListApi, DappcategoryApi, updateCurrencyData} from '../../../api/Actions';
+import {DappListApi, DappcategoryApi} from '../../../api/Actions';
+import {
+  clearFiatPriceCache,
+  fetchWalletBalances,
+  getEnabledWalletTokens,
+  getWalletTokensFingerprint,
+} from '../../../Global/Helper/walletBalanceFetch';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import {dappWeb} from '../../../Redux/Actions/dappWebAction';
 
 let intervalId;
 const WalletHome = props => {
@@ -132,6 +134,11 @@ const WalletHome = props => {
     return Number.isFinite(parsed) ? parsed : 0;
   };
 
+  const enabledTokensFingerprint = useMemo(
+    () => getWalletTokensFingerprint(walletDetails, selectedWalletIndex),
+    [walletDetails, selectedWalletIndex],
+  );
+
   useFocusEffect(
     React.useCallback(() => {
       if (
@@ -161,7 +168,7 @@ const WalletHome = props => {
         getWalletData();
       }
       return () => {};
-    }, [defaultCurrency, selectedWalletIndex, walletDetails]),
+    }, [defaultCurrency, selectedWalletIndex, enabledTokensFingerprint]),
   );
 
   useFocusEffect(
@@ -203,112 +210,50 @@ const WalletHome = props => {
   );
 
   //getting selected wallet details
-  const getWalletData = async () => {
-    setLoader(true);
-    let filteredDisabledData = [];
-    walletDetails[selectedWalletIndex]?.map((paramData, paramIndex) => {
-      if (
-        paramData?.tokenType === 'ERC20' ||
-        paramData?.tokenType === 'BEP20'
-      ) {
-        global.walletAddressForConnectWallet = paramData?.walletaddress;
-        global.privatKeyForConnectWallet = paramData?.privKey;
-      }
-      if (paramData.enabledStatus == true) {
-        filteredDisabledData.push(paramData);
-      }
-    });
+  const getWalletData = async ({forcePriceRefresh = false} = {}) => {
+    const filteredDisabledData = getEnabledWalletTokens(
+      walletDetails,
+      selectedWalletIndex,
+    );
+    const hasCachedList =
+      !isEmpty(selectedWallet) && selectedWallet?.length > 0;
 
-    if (loader) {
+    if (!hasCachedList) {
+      setLoader(true);
       dispatch(selectedCurrencyList(filteredDisabledData));
     }
+
     try {
-      const {res} = await fetchBalance(filteredDisabledData);
+      const res = await fetchWalletBalances(
+        filteredDisabledData,
+        defaultCurrencyRedux?.symbol,
+        {forcePriceRefresh},
+      );
       global.homeListLoader = false;
       dispatch(selectedCurrencyList(res));
-      setLoader(false);
     } catch (e) {
+      console.log(e, 'getWalletData');
+    } finally {
       setLoader(false);
     }
   };
 
-  async function fetchBalance(data) {
-    const {currencyList = []} = await getFiatPriceandImage(data);
-
-    const filteredNetworks = currencyList?.filter((item, index) => {
-      if (
-        item?.contractAddress == '' ||
-        (item?.evmType != 'ETH' && item?.evmType != 'BNB')
-      ) {
-        return item;
-      }
-    });
-    const filteredTokensErc20 = currencyList?.filter((item, index) => {
-      if (
-        item?.contractAddress != '' &&
-        item?.evmType == 'ETH' &&
-        item?.tokenType == 'ERC20'
-      ) {
-        return item;
-      }
-    });
-    // console.log('filteredTokensErc20++', filteredTokensErc20?.length);
-    const filteredTokensBep20 = currencyList?.filter((item, index) => {
-      if (
-        item?.contractAddress != '' &&
-        item?.evmType == 'BNB' &&
-        item?.tokenType === 'BEP20'
-      ) {
-        return item;
-      }
-    });
-    // console.log('filteredTokensBep20++', filteredTokensBep20?.length);
-    const {result} = await getBalanceMultiCall(
-      filteredTokensErc20,
-      WalletConstants.ETH_RPC,
-    );
-    const {result1} = await getBalanceMultiCall(
-      filteredTokensBep20,
-      WalletConstants.BNB_RPC,
-    );
-    // console.log('token balance result1', result1);
-
-    for (let i = 0; i < filteredNetworks.length; i++) {
-      const {balance, accurateBal} = await getBalance(filteredNetworks[i]);
-      console.log(accurateBal, 'accurateBal+++');
-
-      filteredNetworks[i].balance = parseFloat(balance);
-      filteredNetworks[i].accurateBal = accurateBal;
-    }
-
-    let finalResult = [...filteredNetworks, ...result, ...result1];
-
-    const formatedresult = await updateResultOrder(finalResult, data);
-    const SortBalFiat = await sortFiatVal(formatedresult, data);
-    return {res: SortBalFiat};
-  }
+  const refreshWalletData = () => getWalletData({forcePriceRefresh: true});
 
   const selectWalletByIndex = async index => {
     if (index === selectedWalletIndex) {
       return;
     }
     dispatch(setWalletIndex(index));
-    let filteredDisabledData = [];
-    walletDetails[index]?.forEach(paramData => {
-      if (
-        paramData?.tokenType === 'ERC20' ||
-        paramData?.tokenType === 'BEP20'
-      ) {
-        global.walletAddressForConnectWallet = paramData?.walletaddress;
-        global.privatKeyForConnectWallet = paramData?.privKey;
-      }
-      if (paramData.enabledStatus == true) {
-        filteredDisabledData.push(paramData);
-      }
-    });
+    clearFiatPriceCache();
+    const filteredDisabledData = getEnabledWalletTokens(walletDetails, index);
     setLoader(true);
     try {
-      const {res} = await fetchBalance(filteredDisabledData);
+      const res = await fetchWalletBalances(
+        filteredDisabledData,
+        defaultCurrencyRedux?.symbol,
+        {forcePriceRefresh: true},
+      );
       global.homeListLoader = false;
       dispatch(selectedCurrencyList(res));
     } catch (e) {
@@ -317,38 +262,6 @@ const WalletHome = props => {
       setLoader(false);
     }
   };
-
-  async function updateResultOrder(finalResult, data) {
-    const positionMap = new Map();
-    data.forEach((obj, index) => {
-      positionMap.set(obj._id, index);
-    });
-
-    finalResult.sort((a, b) => {
-      const positionA = positionMap.get(a._id);
-      const positionB = positionMap.get(b._id);
-      return positionA - positionB;
-    });
-    // console.log(finalResult, 'finalResult++');
-
-    return finalResult;
-  }
-
-  async function sortFiatVal(formatedresult, data) {
-    const positionMap = new Map();
-    data.forEach((obj, index) => {
-      positionMap.set(obj._id, index);
-    });
-
-    formatedresult?.sort((a, b) => {
-      const aVal = parseFloat(a.balance * a.fiatVal); // Default to 0 if fiatVal is invalid
-      const bVal = parseFloat(b.balance * b.fiatVal);
-
-      return bVal - aVal; // Sort in descending order (highest first)
-    });
-
-    return formatedresult;
-  }
 
   const getFiatBalance = selectedWalletArr => {
     const totalFiatBalance = (selectedWalletArr || []).reduce((total, item) => {
@@ -370,47 +283,6 @@ const WalletHome = props => {
   useEffect(() => {
     getFiatBalance(selectedWallet);
   }, [selectedWallet]);
-
-  const getFiatPriceandImage = async data => {
-    try {
-      let partDta = [];
-      data?.map((item, index) => {
-        partDta.push({
-          contractAddress: item?.contractAddress,
-          currencySymbol: item?.currencySymbol,
-          imgUrl: item?.imgUrl,
-          fiatVal: item?.fiatVal,
-          capId: item?.capId,
-        });
-      });
-      let params = {
-        fiatSymbol: defaultCurrencyRedux?.symbol,
-        walletArr: partDta,
-      };
-      // console.log(params, 'params');
-      if (!isEmpty(params?.walletArr)) {
-        const {currencyListRes = []} = await updateCurrencyData(params);
-        for (var c = 0; c < data.length; c++) {
-          data[c].imgUrl =
-            currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-          data[c].fiatVal = currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
-        }
-
-        return {
-          currencyList: data,
-        };
-      } else {
-        return {
-          currencyList: [],
-        };
-      }
-    } catch (err) {
-      console.log(err, 'err on getFiatPriceandImage');
-      return {
-        currencyList: Array.isArray(data) ? data : [],
-      };
-    }
-  };
 
   //get DefaultCurrency from db
   const getDefaultCurrency = () => {
@@ -438,6 +310,7 @@ const WalletHome = props => {
       id: '1',
       title: t('walletHome.fallbackDapps.pancakeSwap1.title'),
       desc: t('walletHome.fallbackDapps.pancakeSwap1.desc'),
+      url: 'https://pancakeswap.finance',
       iconLabel: '🐰',
       iconBg: '#66D9EA',
     },
@@ -445,6 +318,7 @@ const WalletHome = props => {
       id: '2',
       title: t('walletHome.fallbackDapps.uniswap1.title'),
       desc: t('walletHome.fallbackDapps.uniswap1.desc'),
+      url: 'https://app.uniswap.org',
       iconLabel: '🦄',
       iconBg: '#FF2D9B',
     },
@@ -452,6 +326,7 @@ const WalletHome = props => {
       id: '3',
       title: t('walletHome.fallbackDapps.pancakeSwap2.title'),
       desc: t('walletHome.fallbackDapps.pancakeSwap2.desc'),
+      url: 'https://pancakeswap.finance',
       iconLabel: '🥞',
       iconBg: '#9CA3AF',
     },
@@ -459,6 +334,7 @@ const WalletHome = props => {
       id: '4',
       title: t('walletHome.fallbackDapps.uniswap2.title'),
       desc: t('walletHome.fallbackDapps.uniswap2.desc'),
+      url: 'https://app.uniswap.org',
       iconLabel: '🦄',
       iconBg: '#FF2D9B',
     },
@@ -493,6 +369,8 @@ const WalletHome = props => {
         id: String(item?._id || item?.id || index + 1),
         title: item?.title || t('walletHome.dappDefaultTitle'),
         desc: item?.description || '',
+        url: item?.url || '',
+        appimage: item?.appimage,
         iconLabel: index % 2 === 0 ? '🌐' : '🦄',
         iconBg: index % 2 === 0 ? '#66D9EA' : '#FF2D9B',
       }));
@@ -506,6 +384,65 @@ const WalletHome = props => {
   };
 
   const scrollOffsetY = useRef(new Animated.Value(0)).current;
+
+  const renderDappItem = (item, index) => (
+    <TouchableOpacity
+      key={item.id}
+      onPress={() => {
+        if (!isEmpty(item?.url)) {
+          dispatch(
+            dappWeb({
+              status: 'true',
+              item,
+            }),
+          );
+          props.navigation.navigate('Web3Browser');
+        } else {
+          props.navigation.navigate('Dapp');
+        }
+      }}
+      style={{
+        borderWidth: 1,
+        borderColor: theme.theme === 'dark' ? '#374151' : '#E5E7EB',
+        backgroundColor: theme.PrimaryCardColor || '#F8FAFC',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 8,
+        flexDirection: rowDirection,
+        alignItems: 'center',
+      }}>
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 10,
+          backgroundColor: item.iconBg,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}>
+        <Text style={{fontSize: 18}}>{item.iconLabel}</Text>
+      </View>
+      <Text
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          marginStart: 10,
+          fontFamily: Fonts.semiBold,
+          fontSize: 14,
+          color: theme.text,
+          textAlign: rtlTextAlign,
+        }}>
+        {item.title}
+      </Text>
+      <Icon
+        type={AppIcons.Feather}
+        name={isRtl ? 'chevron-left' : 'chevron-right'}
+        size={18}
+        color={theme.theme === 'dark' ? Colors.WHITE : '#9CA3AF'}
+      />
+    </TouchableOpacity>
+  );
 
   const filteredWallet = walletDetails[selectedWalletIndex]?.filter(
     (item, index) => {
@@ -525,7 +462,27 @@ const WalletHome = props => {
         barStyle={theme?.theme == 'dark' ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background}
       />
-      <View style={{flex: 1}}>
+      <Animated.ScrollView
+        style={{flex: 1}}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        onScroll={Animated.event(
+          [{nativeEvent: {contentOffset: {y: scrollOffsetY}}}],
+          {useNativeDriver: false},
+        )}
+        scrollEventThrottle={16}
+        refreshControl={
+          SelectBTN === 0 ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refreshWalletData}
+              progressBackgroundColor={theme.primary}
+              colors={[Colors.WHITE]}
+            />
+          ) : undefined
+        }
+        contentContainerStyle={{paddingBottom: 100}}>
         {tabIndex?.index == 0 && isHeader && (
           <HomeHeader
             filterdData={filterdData?.length}
@@ -555,21 +512,17 @@ const WalletHome = props => {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 backgroundColor:
-                  filteredWallet?.length > 0
-                    ? "white"
-                    : 'transparent',
+                  filteredWallet?.length > 0 ? 'white' : 'transparent',
                 padding: 5,
                 borderRadius: 20,
                 elevation: 1,
                 shadowColor: theme.theme == 'dark' ? Colors.WHITE : Colors.BLACK,
                 shadowOffset: {width: 0, height: 2},
-                // shadowOpacity: 0.25,
                 shadowRadius: 3.84,
               }}>
               <TouchableWithoutFeedback
                 onPress={() => {
                   setSelectBTN(0);
-                  // props.navigation.navigate('SendList');
                 }}>
                 {SelectBTN == 0 ? (
                   <LinearGradient
@@ -648,7 +601,8 @@ const WalletHome = props => {
                         style={{
                           fontSize: 14,
                           fontFamily: Fonts.Medium,
-                          color: theme.theme == 'dark' ? Colors.WHITE : Colors.BLACK,
+                          color:
+                            theme.theme == 'dark' ? Colors.WHITE : Colors.BLACK,
                           textAlign: 'center',
                         }}>
                         {t('walletHome.tabs.dapps')}
@@ -666,7 +620,7 @@ const WalletHome = props => {
                 alignItems: 'center',
                 marginTop: 10,
               }}>
-              {tabIndex?.index == 0 && (
+              {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <View style={{flex: 1, marginHorizontal: 10}}>
                   <TouchableOpacity
                     onPress={() => {
@@ -692,7 +646,7 @@ const WalletHome = props => {
                 </View>
               )}
 
-              {tabIndex?.index == 0 && (
+              {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <TouchableOpacity
                   onPress={() => {
                     props.navigation.navigate('TokenList');
@@ -730,157 +684,63 @@ const WalletHome = props => {
             </View>
           </KeyboardAwareScrollView>
         </View>
-        <>
-          <View style={{marginTop: 10}} />
-          {SelectBTN == 0 && filterdData?.length == 0 ? (
-            <>
+
+        <View style={{marginTop: 10}} />
+        {SelectBTN == 0 && filterdData?.length == 0 ? (
+          <>
+            <Text
+              style={{
+                textAlign: 'center',
+                fontFamily: Fonts.semiBold,
+                fontSize: 14,
+                color: Colors.GREY,
+                marginTop: 40,
+              }}>
+              {t('walletHome.noTokensFound')}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                props.navigation.navigate('TokenList');
+              }}>
               <Text
                 style={{
                   textAlign: 'center',
                   fontFamily: Fonts.semiBold,
-                  fontSize: 14,
-                  color: Colors.GREY,
-                  marginTop: 40,
+                  fontSize: 12,
+                  color: theme.text,
+                  marginTop: 5,
                 }}>
-                {t('walletHome.noTokensFound')}
+                {t('walletHome.enableAssets')}
               </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  props.navigation.navigate('TokenList');
-                }}>
-                <Text
-                  style={{
-                    textAlign: 'center',
-                    fontFamily: Fonts.semiBold,
-                    fontSize: 12,
-                    color: theme.text,
-                    marginTop: 5,
-                  }}>
-                  {t('walletHome.enableAssets')}
-                </Text>
-              </TouchableOpacity>
-            </>
-          ) : SelectBTN == 0 ? (
-            <HomeCurrencyList
-              filterdData={filterdData}
-              defaultCurrency={defaultCurrency}
-              navigation={props.navigation}
-              loader={loader}
-              theme={theme}
-              onScroll={Animated.event(
-                [{nativeEvent: {contentOffset: {y: scrollOffsetY}}}],
-                {
-                  useNativeDriver: false,
-                },
-              )}
-              refreshing={refreshing}
-              onRefresh={getWalletData}
-            />
-          ) : (
-            <View style={{flex: 1, marginHorizontal: 20}}>
-              <View
-                style={{
-                  marginBottom: 12,
-                }}>
-                <View
-                  style={{
-                    flexDirection: rowDirection,
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.Bold,
-                      fontSize: 32 / 2,
-                      color: '#1F2937',
-                    }}>
-                    {t('walletHome.exchange')}
-                  </Text>
-                  <Icon type={AppIcons.Feather} name={'chevron-up'} size={18} color={'#111827'} />
-                </View>
-             
-              </View>
-
-              <FlatList
-                data={dappListData}
-                keyExtractor={item => item.id}
-                showsVerticalScrollIndicator={false}
-                nestedScrollEnabled={true}
-                style={{flex: 1}}
-                contentContainerStyle={{paddingBottom: 100}}
-                renderItem={({item, index}) => (
-                  <TouchableOpacity
-                    onPress={() => {
-                      props.navigation.navigate('Dapp');
-                    }}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: index === 0 ? '#108CE5' : '#DDE2EA',
-                      backgroundColor: '#F8FAFC',
-                      borderRadius: 18,
-                      paddingHorizontal: 14,
-                      paddingVertical: 14,
-                      marginBottom: 12,
-                      flexDirection: rowDirection,
-                      alignItems: 'center',
-                      shadowColor: '#000',
-                      shadowOffset: {width: 0, height: 2},
-                      shadowOpacity: 0.08,
-                      shadowRadius: 4,
-                      elevation: 2,
-                    }}>
-                    <View
-                      style={{
-                        width: 64,
-                        height: 64,
-                        borderRadius: 18,
-                        backgroundColor: '#E6EDF3',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderWidth: 1,
-                        borderColor: '#E5E7EB',
-                      }}>
-                      <View
-                        style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 20,
-                          backgroundColor: item.iconBg,
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                        }}>
-                        <Text style={{fontSize: 22}}>{item.iconLabel}</Text>
-                      </View>
-                    </View>
-                    <View style={{flex: 1, marginStart: 14}}>
-                      <Text
-                        style={{
-                          fontFamily: Fonts.Bold,
-                          fontSize: 14,
-                          color: '#111827',
-                          textAlign: rtlTextAlign,
-                        }}>
-                        {item.title}
-                      </Text>
-                      <Text
-                        style={{
-                          marginTop: 3,
-                          fontFamily: Fonts.Medium,
-                          fontSize: 12,
-                          lineHeight: 18,
-                          color: '#667085',
-                          textAlign: rtlTextAlign,
-                        }}>
-                        {item.desc}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
-              />
-            </View>
-          )}
-        </>
-      </View>
+            </TouchableOpacity>
+          </>
+        ) : SelectBTN == 0 ? (
+          <HomeCurrencyList
+            filterdData={filterdData}
+            defaultCurrency={defaultCurrency}
+            navigation={props.navigation}
+            loader={loader}
+            theme={theme}
+            scrollEnabled={false}
+            refreshing={refreshing}
+            onRefresh={refreshWalletData}
+          />
+        ) : (
+          <View style={{marginHorizontal: 20}}>
+            <Text
+              style={{
+                fontFamily: Fonts.Bold,
+                fontSize: 16,
+                color: theme.text,
+                marginBottom: 10,
+                textAlign: rtlTextAlign,
+              }}>
+              {t('walletHome.exchange')}
+            </Text>
+            {dappListData.map((item, index) => renderDappItem(item, index))}
+          </View>
+        )}
+      </Animated.ScrollView>
       <>
         {!isEmpty(successTransactionDetails?.explorerURL) ? (
           <AppModel

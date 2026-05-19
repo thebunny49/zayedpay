@@ -1,7 +1,7 @@
 import {BNB_JS_CONTENT, DAPP_WEB, ETHER_JS_CONTENT} from '../Actions/types';
 
 const initialState = {
-  dappWeb: [],
+  dappWeb: null,
   bnb: '',
   eth: '',
 };

@@ -21,8 +21,11 @@ import AppLoader from '../../../../Global/Components/AppLoader';
 import {setWalletIndex} from '../../../../Redux/Actions/walletDetailsAction';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
-import {getBalance} from '../../../../BlockChainActions/getBalance';
-import {updateCurrencyData} from '../../../../api/Actions';
+import {
+  clearFiatPriceCache,
+  fetchWalletBalances,
+  getEnabledWalletTokens,
+} from '../../../../Global/Helper/walletBalanceFetch';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../../localization/DirectionProvider';
 
@@ -72,72 +75,21 @@ const WalletList = props => {
 
   const nav = async index => {
     saveSelectedWalletIndex(index);
-    let filteredDisabledData = [];
-    walletDetails[index]?.map(paramData => {
-      if (paramData.enabledStatus == true) {
-        filteredDisabledData.push(paramData);
-      }
-    });
+    clearFiatPriceCache();
+    const filteredDisabledData = getEnabledWalletTokens(walletDetails, index);
     try {
       setLoading(true);
-      const {res} = await fetchBalance(filteredDisabledData);
+      const res = await fetchWalletBalances(
+        filteredDisabledData,
+        defaultCurrencyRedux?.symbol,
+        {forcePriceRefresh: true},
+      );
       dispatch(selectedCurrencyList(res));
       setLoading(false);
       props.navigation.navigate('WalletHome');
     } catch (e) {
       props.navigation.navigate('WalletHome');
       console.log('e on WalletHome', e);
-    }
-  };
-
-  async function fetchBalance(data) {
-    const {currencyList = []} = await getFiatPriceandImage(data);
-    for (let i = 0; i < currencyList.length; i++) {
-      const {balance, accurateBal} = await getBalance(data[i]);
-      currencyList[i].balance = parseFloat(balance);
-      currencyList[i].accurateBal = accurateBal;
-    }
-    return {res: currencyList};
-  }
-
-  const getFiatPriceandImage = async data => {
-    try {
-      let partDta = [];
-      data?.map(item => {
-        partDta.push({
-          contractAddress: item?.contractAddress,
-          currencySymbol: item?.currencySymbol,
-          imgUrl: item?.imgUrl,
-          fiatVal: item?.fiatVal,
-          capId: item?.capId,
-        });
-      });
-      let params = {
-        fiatSymbol: defaultCurrencyRedux?.symbol,
-        walletArr: partDta,
-      };
-      if (!isEmpty(params?.walletArr)) {
-        const {currencyListRes = []} = await updateCurrencyData(params);
-
-        for (var c = 0; c < data.length; c++) {
-          data[c].imgUrl =
-            currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-          data[c].fiatVal =
-            currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
-        }
-        return {
-          currencyList: data,
-        };
-      } else {
-        return {
-          currencyList: [],
-        };
-      }
-    } catch (err) {
-      console.log(err, 'err on getFiatPriceandImage');
-      return {
-        currencyList: Array.isArray(data) ? data : [],
-      };
     }
   };
 

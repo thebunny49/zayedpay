@@ -53,18 +53,88 @@ import AppButton from '../../../Global/Components/AppButton';
 import {Colors} from '../../../Global/Theme/Colors';
 import isEmpty from '../../../Global/Helper/isEmpty';
 import {addScanDetails} from '../../../Redux/Actions/scanDetailsAction';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
+import {useTranslation} from 'react-i18next';
+import {
+  DAPP_RPC_URLS,
+  isAllowedDappNavigationUrl,
+  shouldBlockDappNavigation,
+} from '../../../config/Wallet/dappRpcConfig';
+import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
+import {buildFxWalletProviderScript} from '../../../Global/Helper/buildDappProviderScript';
+
+const FONT_BOLD = Fonts?.Bold || 'NHGTPro-Bold';
+
+const getWeb3BrowserStyles = theme =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme?.background,
+    },
+    headerStyle: {
+      height: 55,
+      backgroundColor: Colors.PRIMARY,
+    },
+    largeFont: {
+      color: Colors.WHITE,
+      fontFamily: FONT_BOLD,
+      fontSize: 12,
+      flex: 1,
+      textAlign: 'center',
+    },
+    leftImgView: {
+      flexDirection: 'row',
+      marginHorizontal: 20,
+      justifyContent: 'space-between',
+    },
+    rightImgView: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    activityIndicatorStyle: {
+      flex: 1,
+      position: 'absolute',
+      marginLeft: 'auto',
+      marginRight: 'auto',
+      marginTop: 'auto',
+      marginBottom: 'auto',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      justifyContent: 'center',
+    },
+    connectBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: Colors.GREY,
+    },
+    connectBannerText: {
+      flex: 1,
+      fontSize: 11,
+      fontFamily: FONT_BOLD,
+      marginRight: 8,
+    },
+  });
 
 const Web3Browser = props => {
   const navigation = useNavigation();
+  const {t} = useTranslation();
 
   //theme config
   const theme = useContext(themeContext);
-  const style = styles(theme);
+  const style = getWeb3BrowserStyles(theme);
   const dispatch = useDispatch();
 
-  const web3JsContent = props?.route?.params?.web3JsContent;
-  const ethersJsContent = props?.route?.params?.ethersJsContent;
+  const [web3JsContent, setWeb3JsContent] = useState(
+    props?.route?.params?.web3JsContent || '',
+  );
+  const [ethersJsContent, setEtherJsContent] = useState(
+    props?.route?.params?.ethersJsContent || '',
+  );
+  const [scriptsLoading, setScriptsLoading] = useState(false);
 
   const [canGoBack, setCanGoBack] = useState(false);
   const [disabled, pressButton] = useState(false);
@@ -108,6 +178,10 @@ const Web3Browser = props => {
   const dappStatusFromRedux = useSelector(
     state => state.DappWebReducer.dappWeb,
   );
+  const dappPayload = Array.isArray(dappStatusFromRedux)
+    ? null
+    : dappStatusFromRedux;
+  const dappItem = dappPayload?.item;
 
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
@@ -120,7 +194,7 @@ const Web3Browser = props => {
     state => state.walletReducer.walletList,
   );
 
-  const url = dappStatusFromRedux?.item?.url;
+  const url = dappItem?.url;
   const [myUrl, setUrl] = useState();
   const [ImageLabel, setImageLabel] = useState('');
 
@@ -136,55 +210,78 @@ const Web3Browser = props => {
   };
 
   useEffect(() => {
+    let cancelled = false;
+    const ensureScripts = async () => {
+      if (!isEmpty(web3JsContent) && !isEmpty(ethersJsContent)) {
+        return;
+      }
+      try {
+        setScriptsLoading(true);
+        const loaded = await loadDappScripts();
+        if (!cancelled) {
+          setWeb3JsContent(loaded.web3JsContent);
+          setEtherJsContent(loaded.ethersJsContent);
+        }
+      } catch (e) {
+        console.log('loadDappScripts error', e);
+      } finally {
+        if (!cancelled) {
+          setScriptsLoading(false);
+        }
+      }
+    };
+    ensureScripts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isEmpty(walletDetailsRedux) && selectedWalletIndex != undefined)
       getWalletData();
   }, [walletDetailsRedux, selectedWalletIndex]);
 
   useEffect(() => {
-    var arr = [];
-
-    selectedWallet.map((item, index) => {
-      if (item.currencySymbol == 'ETH' || item.currencySymbol == 'BNB') {
-        arr.push(item);
-      }
-    });
-    setImageLabel(arr[0]?.currencySymbol);
-    global.type = arr[0]?.currencySymbol == 'BNB' ? 'BSC' : 'ETH';
+    const walletList = Array.isArray(selectedWallet) ? selectedWallet : [];
+    const evmTokens = walletList.filter(
+      item =>
+        item?.currencySymbol === 'ETH' || item?.currencySymbol === 'BNB',
+    );
+    const firstEvm = evmTokens[0];
+    setImageLabel(firstEvm?.currencySymbol || 'ETH');
+    global.type = firstEvm?.currencySymbol === 'BNB' ? 'BSC' : 'ETH';
     global.mode = 'Live';
 
-    var ethIndex = walletDetails?.findIndex(
+    const network = [];
+    const ethWallet = walletDetails?.find(
       val => val && val.currencySymbol === 'ETH',
     );
-
-    var bnbIndex = walletDetails?.findIndex(
+    const bnbWallet = walletDetails?.find(
       val => val && val.currencySymbol === 'BNB',
     );
-
-    var ethObject = walletDetails?.filter(x => x.currencySymbol === 'ETH');
-    var bnbObject = walletDetails?.filter(x => x.currencySymbol === 'BNB');
-
-    var network = [];
-
-    if (ethIndex != -1) {
-      network.push(ethObject[0]);
+    if (ethWallet) {
+      network.push(ethWallet);
     }
-    if (bnbIndex != -1) {
-      network.push(bnbObject[0]);
+    if (bnbWallet) {
+      network.push(bnbWallet);
     }
 
     setState({data: network, loading: false});
-
-    if (
-      new RegExp(
-        '([a-zA-Z0-9]+://)?([a-zA-Z0-9_]+:[a-zA-Z0-9_]+@)?([a-zA-Z0-9.-]+\\.[A-Za-z]{2,4})(:[0-9]+)?(/.*)?',
-      ).test(url)
-    ) {
-      let uri = url.replace(/(^\w+:|^)\/\//, '');
-      setUrl('https://' + uri);
-    } else {
-      setUrl('https://www.google.com/search?q=' + url);
-    }
   }, [walletDetails, selectedWallet]);
+
+  useEffect(() => {
+    if (isEmpty(url)) {
+      return;
+    }
+    const urlPattern =
+      /([a-zA-Z0-9]+:\/\/)?([a-zA-Z0-9_]+:[a-zA-Z0-9_]+@)?([a-zA-Z0-9.-]+\.[A-Za-z]{2,})(:[0-9]+)?(\/.*)?/;
+    if (urlPattern.test(url)) {
+      const uri = url.replace(/(^\w+:|^)\/\//, '');
+      setUrl(uri.startsWith('http') ? uri : `https://${uri}`);
+    } else {
+      setUrl(`https://www.google.com/search?q=${encodeURIComponent(url)}`);
+    }
+  }, [url]);
 
   //for search bar
   const onChangeSearch = query => setSearchQuery(query);
@@ -285,9 +382,9 @@ const Web3Browser = props => {
 
   const MODAL_WIDTH = Dimensions.get('window').width * 0.87;
   const webview = useRef();
-  const bscRpc = 'https://bsc-dataseed1.binance.org/';
-  const testNetBsc = 'https://data-seed-prebsc-1-s3.binance.org:8545';
-  const ethRpc = WalletConstants.ETH_RPC;
+  const lastGoodUrlRef = useRef('');
+  const ethRpc = DAPP_RPC_URLS.ETH;
+  const bscRpc = DAPP_RPC_URLS.BNB;
   const Web3 = useMemo(() => {
     try {
       const web3Module = require('web3');
@@ -303,342 +400,173 @@ const Web3Browser = props => {
   //for open approve modal
   const [modalView, setModalView] = useState(null);
   const [approveModalVisible, setApproveModalVisible] = useState(false);
-  const [approvalDetails, setApprovalDetails] = useState(null);
+  const [pendingConnectPayload, setPendingConnectPayload] = useState(null);
+  const [dappWalletConnected, setDappWalletConnected] = useState(true);
 
-  let address = state?.data[0]?.walletaddress;
-  let networkId = global.type == 'BSC' ? 56 : 1;
-  let privateKey = state?.data[0]?.privKey;
-
-  const dapp = {
-    title: dappStatusFromRedux && dappStatusFromRedux?.item?.title,
-    name: {en: dappStatusFromRedux && dappStatusFromRedux?.item?.title},
+  const getEvmWalletList = () => {
+    const fromState = Array.isArray(walletDetails) ? walletDetails : [];
+    const fromRedux = walletDetailsRedux?.[selectedWalletIndex];
+    const fromReduxList = Array.isArray(fromRedux) ? fromRedux : [];
+    const list = fromState.length > 0 ? fromState : fromReduxList;
+    return list.filter(
+      w =>
+        w?.currencySymbol === 'ETH' ||
+        w?.currencySymbol === 'BNB' ||
+        w?.evmType === 'ETH' ||
+        w?.evmType === 'BNB',
+    );
   };
 
-  const getJsCode = (address, networkId, rpc) => {
-    const dappName = dapp.name.en || '';
+  const getWalletAddress = wallet => {
+    const addr =
+      wallet?.walletaddress ||
+      wallet?.walletAddress ||
+      wallet?.address ||
+      wallet?.publicKey ||
+      '';
+    return typeof addr === 'string' ? addr.trim() : '';
+  };
+
+  const toChainIdHex = netId =>
+    netId === 56 ? '0x38' : netId === 1 ? '0x1' : `0x${Number(netId).toString(16)}`;
+
+  const isBscDapp = ImageLabel === 'BNB' || global.type === 'BSC';
+
+  const getActiveNetworkWallet = () => {
+    const symbol = isBscDapp ? 'BNB' : 'ETH';
+    const evmList = getEvmWalletList();
+    const fromNetworkState = Array.isArray(state?.data) ? state.data : [];
+    let pool = evmList.length > 0 ? evmList : fromNetworkState;
+    if (pool.length === 0 && Array.isArray(walletDetailsRedux?.[selectedWalletIndex])) {
+      pool = walletDetailsRedux[selectedWalletIndex].filter(
+        w => w?.currencySymbol === 'ETH' || w?.currencySymbol === 'BNB',
+      );
+    }
+
+    return (
+      pool.find(w => w?.currencySymbol === symbol) ||
+      pool.find(w => getWalletAddress(w)) ||
+      pool[0] ||
+      {}
+    );
+  };
+
+  const activeWallet = getActiveNetworkWallet();
+  const address = getWalletAddress(activeWallet);
+  const networkId = isBscDapp ? 56 : 1;
+  const privateKey = activeWallet?.privKey || '';
+
+  const dapp = {
+    title: dappItem?.title,
+    name: {en: dappItem?.title || ''},
+  };
+
+  const getJsCode = (walletAddress, networkId, rpc) => {
+    const chainIdHex = toChainIdHex(networkId);
+    const providerScript = buildFxWalletProviderScript({
+      address: walletAddress,
+      chainIdHex,
+      networkId,
+      walletName: 'Zayedpay Wallet',
+    });
+
     return `
+      ${providerScript}
       ${ethersJsContent}
       ${web3JsContent}
-        (function() {
-          if (window.__fxwalletInjected) {
+      (function() {
+        if (window.__fxwalletBridgeReady) {
+          return;
+        }
+        window.__fxwalletBridgeReady = true;
+
+        var web33 = null;
+        var resolver = {};
+        var rejecter = {};
+
+        ${
+          Platform.OS === 'ios' ? 'window' : 'document'
+        }.addEventListener('message', function(data) {
+          try {
+            var passData = data.data ? JSON.parse(data.data) : data.data;
+            var id = passData.id;
+            var result = passData.result;
+            if (passData.error && rejecter[id]) {
+              rejecter[id](new Error(passData.message || 'Request failed'));
+            } else if (resolver[id]) {
+              resolver[id](result);
+            }
+          } catch (err) {
+            console.log('bridge message err', err);
+          }
+        });
+
+        function postToRn(payload) {
+          return new Promise(function(resolve, reject) {
+            var id = Math.floor(Date.now() / 1000) + Math.floor(Math.random() * 10000);
+            var fullPayload = Object.assign({}, payload, { id: id, jsonrpc: '2.0' });
+            window.ReactNativeWebView.postMessage(JSON.stringify(fullPayload));
+            resolver[id] = resolve;
+            rejecter[id] = reject;
+          });
+        }
+
+        window.__fxCommunicateWithRN = postToRn;
+        var queued = window.__fxRnQueue || [];
+        window.__fxRnQueue = [];
+        queued.forEach(function(item) {
+          postToRn(item.payload).then(item.resolve).catch(item.reject);
+        });
+
+        async function transactionInit(data, fromAddr, toAddr, value, gas) {
+          var nonce = await web33.eth.getTransactionCount(fromAddr, 'pending');
+          var gasPriceVal = await web33.eth.getGasPrice();
+          var gasLimitVal = parseInt(gas, 16);
+          var rawTransaction = {
+            from: fromAddr,
+            to: toAddr,
+            value: value,
+            gasPrice: gasPriceVal,
+            gas: gasLimitVal,
+            nonce: nonce,
+            data: data,
+          };
+          var signedTx = await web33.eth.accounts.signTransaction(
+            rawTransaction,
+            '${privateKey}',
+          );
+          var hashResp = await web33.eth.sendSignedTransaction(signedTx.rawTransaction);
+          return hashResp && hashResp.transactionHash ? hashResp.transactionHash : '';
+        }
+
+        function initNotification() {
+          if (window.__fxwalletNotificationInitialized) {
             return;
           }
-          window.__fxwalletInjected = true;
-          var web33 = "";
-          let resolver = {};
-          let rejecter = {};
-
-          ${
-            Platform.OS === 'ios' ? 'window' : 'document'
-          }.addEventListener("message", function(data) {
-           
-            try {
-              const passData = data.data ? JSON.parse(data.data) : data.data;
-              console.log("passDatapassDatapassData",passData)
-              const { id, result } = passData;
-              
-              if (result && result.error && rejecter[id]) {
-                rejecter[id](new Error(result.message));
-                
-              } else if (resolver[id]) {
-                resolver[id](result);
-                
-              }
-            } catch(err) {
-              console.log('listener message err: ', err);
-            }
-          })
-
-          communicateWithRN = (payload) => {
-            return new Promise((resolve, reject) => {
-              console.log('JSON.stringify(payload): ', JSON.stringify(payload));
-              window.ReactNativeWebView.postMessage(JSON.stringify(payload));
-              const { id } = payload;
-              resolver[id] = resolve;
-              rejecter[id] = reject;
-            })
-          }
-
-          async function transactionInit(data,fromAddr,toAddr,value,gas,gasPrice)
-          {
-  
-              const nonce = await web33.eth.getTransactionCount(fromAddr, 'pending');
-              const gasPriceVal = await web33.eth.getGasPrice();
-              const gasLimitVal = parseInt(gas, 16)
-             return new Promise(async(resolve, reject) => {
-
-              const rawTransaction = {
-                   "from": fromAddr,
-                   "to": toAddr,
-                   "value": value,
-                   "gasPrice": gasPriceVal,
-                   "gas": gasLimitVal,
-                   "nonce": nonce,
-                   "data":data
-                  };
-  
-                  console.log('rawTransactionrawTransaction',rawTransaction);
-                  const signedTx = await web33.eth.accounts.signTransaction(rawTransaction,'${privateKey}');
-                  console.log('signedTxsignedTx12333333-----1',signedTx.rawTransaction);
-
-                  try{
-                       var hashResp = "";
-
-                       hashResp =await web33.eth.sendSignedTransaction(signedTx.rawTransaction);
-
-                       console.log(hashResp,'hashResp');
-
-                       let result = (hashResp && hashResp.transactionHash)?hashResp.transactionHash:"";
-
-                       console.log('result is:',result);
-
-                       resolve(result);
-                   }catch(err)
-                   {
-                       console.log(err,'errerrerr');
-                       reject(err);
-                   }
-              })
-                  
-          }
-
-          function initNotification() {
-            if (window.__fxwalletNotificationInitialized) {
-              return;
-            }
-            window.__fxwalletNotificationInitialized = true;
-            setInterval(() => {
-              if (!window.Notification) {
-                // Disable the web site notification
-                const Notification = class {
-                  constructor(title, options) {
-                    this.title = title;
-                    this.options = options;
-                  }
-      
-                  // Override close function
-                  close() {
-                  }
-      
-                  // Override bind function
-                  bind(notification) {
-                  }
+          window.__fxwalletNotificationInitialized = true;
+          setInterval(function() {
+            if (!window.Notification) {
+              window.Notification = class {
+                constructor(title, options) {
+                  this.title = title;
+                  this.options = options;
                 }
-      
-                window.Notification = Notification;
-              }
-            }, 1000)
-          }
-
-          function initWeb3() {
-            // Inject the web3 instance to web site
-            const rskEndpoint = '${rpc}';
-            const provider = new Web3.providers.HttpProvider(rskEndpoint);
-            const web3Provider = new ethers.providers.Web3Provider(provider)
-            const web3 = new Web3(rskEndpoint);
-            web33 = new Web3(provider);
-            // When Dapp is "Money on Chain", webview uses Web3's Provider, others uses Ethers' Provider
-            window.ethereum = '${dappName}' === 'Money on Chain' ? provider : web3Provider;
-            window.ethereum.selectedAddress = '${address}';
-            window.address = '${address}';
-            window.ethereum.networkVersion = ${networkId};
-            window.ethereum.isTrust = true;
-            window.ethereum.web3 = web3;
-            window.web3 = web3;
-
-            // Adapt web3 old version (new web3 version move toDecimal and toBigNumber to utils class).
-            window.web3.toDecimal = window.web3.utils.toDecimal;
-            window.web3.toBigNumber = window.web3.utils.toBN;
-            
-            const config = {
-              isEnabled: true,
-              isUnlocked: true,
-              networkVersion: ${networkId},
-              onboardingcomplete: true,
-              selectedAddress: '${address}',
+                close() {}
+                bind() {}
+              };
             }
+          }, 1000);
+        }
 
-            // Some web site using the config to check the window.ethereum is exist or not
-            window.ethereum.publicConfigStore = {
-              _state: {
-                ...config,
-              },
-              getState: () => {
-                return {
-                  ...config,
-                }
-              }
-            }
+        function initSigningWeb3() {
+          var endpoint = '${rpc}';
+          web33 = new Web3(new Web3.providers.HttpProvider(endpoint));
+          window.__fxweb3 = web33;
+        }
 
-            window.web3.setProvider(window.ethereum);
-
-            // Override enable function can return the current address to web site
-            window.ethereum.enable = () => {
-              return new Promise((resolve, reject) => {
-                resolve(['${address}']);
-              })
-            }
-
-            // Adapt web3 old version (new web3 version remove this function)
-            window.web3.version = {
-              api: '1.2.7',
-              getNetwork: (cb) => { cb(null, ${networkId}) },
-            }
-
-            window.ethereum.on = (method, callback) => { if (method) {console.log(method)} }
-    
-            // Adapt web3 old version (need to override the abi's method).
-            // web3 < 1.0 using const contract = web3.eth.contract(abi).at(address)
-            // web3 >= 1.0 using const contract = new web3.eth.Contract()
-            window.web3.eth.contract = (abi) => {
-              const contract = new web3.eth.Contract(abi);
-              contract.at = (address) => {
-                contract.options.address = address;
-                return contract;
-              }
-
-              const { _jsonInterface } = contract;
-              _jsonInterface.forEach((item) => {
-                if (item.name && item.stateMutability) {
-                  const method = item.name;
-                  if (item.stateMutability === 'pure' || item.stateMutability === 'view') {
-                    contract[method] = (params, cb) => {
-                      console.log('contract method: ', method);
-                      contract.methods[method](params).call({ from: '${address}' }, cb);
-                    };
-                  } else {
-                    contract[method] = (params, cb) => {
-                      console.log('contract method: ', method);
-                      contract.methods[method](params).send({ from: '${address}' }, cb);
-                    };
-                  }
-                }
-              });
-
-              return contract;
-            }
-
-            // Override the sendAsync function so we can listen the web site's call and do our things
-            const sendAsync = async (payload, callback) => {
-              let err, res = '', result = '';
-
-              let unixTime = Math.floor(Date.now() / 1000);
-              
-              payload.id = unixTime;
-              payload.jsonrpc = "2.0"
-              
-              const {method, params,id,jsonrpc} = payload;
-             
-              try {
-                if (method === 'net_version') {
-                  result = ${networkId};
-                } else if (method === 'eth_chainId') {
-                  result = web3.utils.toHex(${networkId});
-                } else if (method === 'eth_requestAccounts' || method === 'eth_accounts' || payload === 'eth_accounts') {
-                  result = ['${address}'];
-                } 
-                
-                
-                else if (method === 'eth_estimateGas')
-                {
-                    var fromAddr    = (params && params[0] && params[0].from)?params[0].from:"";
-                    var toAddr      = (params && params[0] && params[0].to)?params[0].to:"";
-                    var value       = (params && params[0] && params[0].value)?params[0].value:"";
-                    var data        = (params && params[0] && params[0].data)?params[0].data:"";
-
-                    let estGas = await web33.eth.estimateGas({
-                    from:fromAddr,
-                    value:value,
-                    to: toAddr,
-                    data: data})
-
-                    result = estGas;
-                }
-                else if (method === 'eth_blockNumber')
-                {
-                    let blockNumberIs = await web33.eth.getBlock("latest");
-
-                    console.log('blockNumberIs121212121:',blockNumberIs);
-                    console.log('blockNumberIs:',blockNumberIs.number);
-                    result = blockNumberIs.number;
-                }
-                else if (method === 'eth_sendTransaction')
-                {
-
-                     var data        = (params && params[0] && params[0].data)?params[0].data:"";
-                     var fromAddr    = (params && params[0] && params[0].from)?params[0].from:"";
-                     var toAddr      = (params && params[0] && params[0].to)?params[0].to:"";
-                     var value       = (params && params[0] && params[0].value)?params[0].value:"";
-                     var gas         = (params && params[0] && params[0].from)?params[0].gas:"";
-                     var gasPrice    = (params && params[0] && params[0].to)?params[0].gasPrice:"";
-
-                    let message = "Would you like to approve the transaction ?";
-                    let info = message;
-
-                    // WE CAN GET ALERT WHEN USE THIS window.confirm.
-                    // HERE GET CONFIRMATION FROM USER BY ALERT
-                    let answer = window.confirm(info);
-
-
-                    if (answer) {
-                        console.log('Transaction confirmed by user',answer);
-                        result = await transactionInit(data,fromAddr,toAddr,value,gas,gasPrice);
-                    }
-                    else {
-                        console.log('User Canceled the Transaction');
-                        result = '0x887sdf';
-                    }
-
-                }else if (method === 'eth_getTransactionByHash')
-                {
-                    let paramsIs = params[0];
-                    console.log('Transaction hash:',paramsIs);
-                    let hashInfo = await web33.eth.getTransaction(paramsIs);
-                    console.log('hashInfo:',hashInfo);
-                    result = hashInfo;
-                    
-                }
-                
-                else {
-                  result = await communicateWithRN(payload);
-                }
-                console.log("resultresultresultresult",result)
-                res = {id, jsonrpc, method, result};
-              } catch(err) {
-                err = err;
-                console.log('sendAsync err: ', err);
-              }
-              
-              console.log('res: ', res);
-              if (callback) {
-                callback(err, res);
-              } else {
-                return res || err;
-              }
-            }
-
-            // ensure window.ethereum.send and window.ethereum.sendAsync are not undefined
-            setTimeout(() => {
-              if (!window.ethereum.send) {
-                window.ethereum.send = sendAsync;
-              }
-              if (!window.ethereum.sendAsync) {
-                window.ethereum.sendAsync = sendAsync;
-              }
-              if (!window.ethereum.request) {
-                window.ethereum.request = (payload) =>
-                  new Promise((resolve, reject) =>
-                    sendAsync(payload).then((response) =>
-                      response.result
-                        ? resolve(response.result)
-                        : reject(new Error(response.message || 'provider error'))));
-              }
-            }, 1000)
-          }
-
-          initNotification();
-          initWeb3();
-        }) ();
+        initNotification();
+        initSigningWeb3();
+      })();
       true
     `;
   };
@@ -669,36 +597,45 @@ const Web3Browser = props => {
     console.log('payloadpayload', payload);
     const {method, id} = payload;
     if (method == 'wallet_switchEthereumChain') {
-      if (payload?.params?.[0]?.chainId == '0x38') {
+      const chainId = payload?.params?.[0]?.chainId;
+      if (chainId == '0x38') {
         global.type = 'BSC';
         global.mode = 'Live';
         setImageLabel('BNB');
-        // setTimeout(() => {
-        //   webview.current.reload();
-        // }, 6000);
         closeModel();
         setApproveModalVisible(false);
-      } else if (payload?.params?.[0]?.chainId == '0x1') {
+        postMessageToWebView({id, result: null});
+        setTimeout(() => webview.current?.reload(), 300);
+      } else if (chainId == '0x1') {
         global.type = 'ETH';
         global.mode = 'Live';
         setImageLabel('ETH');
-        // setTimeout(() => {
-        //   webview.current.reload();
-        // }, 6000);
-
         closeModel();
         setApproveModalVisible(false);
+        postMessageToWebView({id, result: null});
+        setTimeout(() => webview.current?.reload(), 300);
       } else {
         Toast.show('Check your selected network!');
-        alert('Check your selected network!');
+        handleReject(id, 'Unsupported chain');
       }
+      return;
     }
 
     try {
       switch (method) {
-        case 'eth_requestAccounts': {
-          setApproveModalVisible(true);
-          setApprovalDetails(event.nativeEvent);
+        case 'eth_requestAccounts':
+        case 'wallet_requestPermissions': {
+          const walletAddress = getWalletAddress(getActiveNetworkWallet());
+          if (!isEmpty(walletAddress)) {
+            postMessageToWebView({
+              id,
+              result: buildConnectResult(method, walletAddress),
+            });
+            injectConnectedAccount(walletAddress);
+            setDappWalletConnected(true);
+          } else {
+            handleReject(id, t('dapps.browser.noWallet'));
+          }
           break;
         }
         case 'eth_estimateGas': {
@@ -771,6 +708,102 @@ const Web3Browser = props => {
     if (webview && webview.current) {
       webview.current.postMessage(JSON.stringify(result));
     }
+  };
+
+  const rejectDappConnection = () => {
+    if (pendingConnectPayload?.id != null) {
+      handleReject(pendingConnectPayload.id, 'User rejected connection');
+    }
+    setApproveModalVisible(false);
+    setPendingConnectPayload(null);
+  };
+
+  const buildConnectResult = (method, walletAddress) => {
+    if (method === 'wallet_requestPermissions') {
+      return [
+        {
+          parentCapability: 'eth_accounts',
+          date: Date.now(),
+          caveats: [
+            {
+              type: 'restrictReturnedAccounts',
+              value: [walletAddress],
+            },
+          ],
+        },
+      ];
+    }
+    return [walletAddress];
+  };
+
+  const injectConnectedAccount = walletAddress => {
+    if (!webview?.current || isEmpty(walletAddress)) {
+      return;
+    }
+    const chainHex = toChainIdHex(isBscDapp ? 56 : 1);
+    const safeAddr = JSON.stringify(walletAddress);
+    const safeChain = JSON.stringify(chainHex);
+    webview.current.injectJavaScript(`
+      (function() {
+        var addr = ${safeAddr};
+        var chainId = ${safeChain};
+        if (window.ethereum) {
+          if (window.ethereum._setAddress) {
+            window.ethereum._setAddress(addr);
+          } else {
+            window.ethereum.selectedAddress = addr;
+          }
+          window.ethereum.chainId = chainId;
+          if (window.ethereum.emit) {
+            window.ethereum.emit('connect', { chainId: chainId });
+            window.ethereum.emit('accountsChanged', [addr]);
+          }
+        }
+        try {
+          window.dispatchEvent(new Event('eip6963:requestProvider'));
+        } catch (e) {}
+        true;
+      })();
+    `);
+  };
+
+  const getWebViewInjectScript = () =>
+    isBscDapp ? injectJavaScriptBNB() : injectJavaScript();
+
+  const promptInAppConnect = () => {
+    const walletAddress = getWalletAddress(getActiveNetworkWallet());
+    if (isEmpty(walletAddress)) {
+      Toast.show(t('dapps.browser.noWallet'));
+      return;
+    }
+    setPendingConnectPayload({
+      id: Math.floor(Date.now() / 1000),
+      method: 'eth_requestAccounts',
+      jsonrpc: '2.0',
+    });
+    setApproveModalVisible(true);
+  };
+
+  const handleApproveDappConnection = () => {
+    const walletAddress = getWalletAddress(getActiveNetworkWallet());
+    if (isEmpty(walletAddress)) {
+      Toast.show(t('dapps.browser.noWallet'));
+      return;
+    }
+    if (pendingConnectPayload?.id != null) {
+      postMessageToWebView({
+        id: pendingConnectPayload.id,
+        result: buildConnectResult(
+          pendingConnectPayload.method,
+          walletAddress,
+        ),
+      });
+    }
+    injectConnectedAccount(walletAddress);
+    setApproveModalVisible(false);
+    setPendingConnectPayload(null);
+    setDappWalletConnected(true);
+    Toast.show(t('dapps.browser.walletConnected'));
   };
 
   //web3 function lists starts here
@@ -1112,7 +1145,7 @@ const Web3Browser = props => {
         <Text
           style={{
             color: theme.text,
-            fontFamily: Fonts.Bold,
+            fontFamily: FONT_BOLD,
             fontSize: 12,
             textAlign: 'center',
           }}>
@@ -1130,10 +1163,81 @@ const Web3Browser = props => {
     setWalletDetails(arr);
   };
 
+  const recoverFromBlockedNavigation = () => {
+    Toast.show(t('dapps.browser.externalWalletBlocked'));
+    injectConnectedAccount(getWalletAddress(getActiveNetworkWallet()));
+    const web = webview.current;
+    if (!web) {
+      return;
+    }
+    web.stopLoading();
+    if (canGoBack) {
+      web.goBack();
+      return;
+    }
+    const fallback = lastGoodUrlRef.current || myUrl;
+    if (fallback && isAllowedDappNavigationUrl(fallback)) {
+      web.injectJavaScript(
+        `window.location.replace(${JSON.stringify(fallback)}); true;`,
+      );
+    }
+  };
+
   const handleNavigation = navigationEvent => {
     const {url} = navigationEvent;
+    if (shouldBlockDappNavigation(url)) {
+      recoverFromBlockedNavigation();
+      return false;
+    }
+    lastGoodUrlRef.current = url;
     dispatch(addScanDetails(url));
     return true;
+  };
+
+  const handleWebViewLoadStart = syntheticEvent => {
+    const url = syntheticEvent?.nativeEvent?.url;
+    if (!shouldBlockDappNavigation(url)) {
+      lastGoodUrlRef.current = url;
+      return;
+    }
+    recoverFromBlockedNavigation();
+  };
+
+  const handleWebViewError = syntheticEvent => {
+    const {code, description} = syntheticEvent?.nativeEvent || {};
+    const isUnknownScheme =
+      code === -10 ||
+      (description && description.includes('ERR_UNKNOWN_URL_SCHEME'));
+    if (!isUnknownScheme) {
+      return;
+    }
+    recoverFromBlockedNavigation();
+  };
+
+  const handleWebViewHttpError = syntheticEvent => {
+    const url = syntheticEvent?.nativeEvent?.url;
+    if (shouldBlockDappNavigation(url)) {
+      recoverFromBlockedNavigation();
+    }
+  };
+
+  useEffect(() => {
+    if (myUrl && isAllowedDappNavigationUrl(myUrl)) {
+      lastGoodUrlRef.current = myUrl;
+    }
+  }, [myUrl]);
+
+  useEffect(() => {
+    if (!isEmpty(address)) {
+      setDappWalletConnected(true);
+    }
+  }, [address]);
+
+  const handleWebViewLoadEnd = () => {
+    const walletAddress = getWalletAddress(getActiveNetworkWallet());
+    if (!isEmpty(walletAddress)) {
+      injectConnectedAccount(walletAddress);
+    }
   };
 
   const onShare = async () => {
@@ -1188,46 +1292,66 @@ const Web3Browser = props => {
           pressButton={pressButton}
         />
 
-        {isEmpty(web3JsContent) || isEmpty(ethersJsContent) ? (
+        {scriptsLoading || isEmpty(web3JsContent) || isEmpty(ethersJsContent) ? (
           <ActivityIndicatorElement />
         ) : null}
 
         {!isEmpty(web3JsContent) &&
           !isEmpty(ethersJsContent) &&
-          global.type == 'ETH' && (
-            <WebView
-              ref={webview}
-              source={{uri: myUrl}}
-              mixedContentMode={'compatibility'}
-              setSupportMultipleWindows={connectWalletUrl}
-              onShouldStartLoadWithRequest={handleNavigation}
-              originWhitelist={['*']}
-              javaScriptEnabled
-              domStorageEnabled={true}
-              javaScriptEnabledAndroid
-              injectedJavaScriptBeforeContentLoaded={injectJavaScript()}
-              onLoadProgress={e => {
-                const state = e.nativeEvent;
-                setCanGoBack(state.canGoBack);
-              }}
-              onMessage={event => onMessage(event)}
-            />
+          isEmpty(myUrl) &&
+          !scriptsLoading && (
+            <View style={{flex: 1, justifyContent: 'center', padding: 20}}>
+              <Text
+                style={{
+                  textAlign: 'center',
+                  fontFamily: FONT_BOLD,
+                  color: theme.text,
+                }}>
+                {t('dapps.browser.noUrl')}
+              </Text>
+            </View>
           )}
 
         {!isEmpty(web3JsContent) &&
           !isEmpty(ethersJsContent) &&
-          global.type == 'BSC' && (
+          !isEmpty(myUrl) &&
+          isEmpty(address) &&
+          !scriptsLoading && (
+            <View style={{flex: 1, justifyContent: 'center', padding: 20}}>
+              <Text
+                style={{
+                  textAlign: 'center',
+                  fontFamily: FONT_BOLD,
+                  color: theme.text,
+                }}>
+                {t('dapps.browser.noEvmWallet')}
+              </Text>
+            </View>
+          )}
+
+        {!isEmpty(web3JsContent) &&
+          !isEmpty(ethersJsContent) &&
+          !isEmpty(myUrl) &&
+          !isEmpty(address) && (
             <WebView
+              key={`${ImageLabel || 'ETH'}-${address}`}
               ref={webview}
               source={{uri: myUrl}}
               mixedContentMode={'compatibility'}
-              setSupportMultipleWindows={connectWalletUrl}
+              setSupportMultipleWindows={false}
+              thirdPartyCookiesEnabled
+              sharedCookiesEnabled
               onShouldStartLoadWithRequest={handleNavigation}
-              originWhitelist={['*']}
+              onLoadStart={handleWebViewLoadStart}
+              onLoadEnd={handleWebViewLoadEnd}
+              onError={handleWebViewError}
+              onHttpError={handleWebViewHttpError}
+              originWhitelist={['https://*', 'http://*', 'about:*', 'data:*']}
               javaScriptEnabled
               domStorageEnabled={true}
               javaScriptEnabledAndroid
-              injectedJavaScriptBeforeContentLoaded={injectJavaScriptBNB()}
+              allowsInlineMediaPlayback
+              injectedJavaScriptBeforeContentLoaded={getWebViewInjectScript()}
               onLoadProgress={e => {
                 const state = e.nativeEvent;
                 setCanGoBack(state.canGoBack);
@@ -1319,7 +1443,7 @@ const Web3Browser = props => {
                           <Text
                             style={{
                               fontSize: 16,
-                              fontFamily: Fonts.Bold,
+                              fontFamily: FONT_BOLD,
                               color: theme.text,
                             }}>
                             {item.currencySymbol}
@@ -1339,7 +1463,7 @@ const Web3Browser = props => {
                   <Text
                     style={{
                       fontSize: 16,
-                      fontFamily: Fonts.Bold,
+                      fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
                     No Network Found!
@@ -1354,12 +1478,8 @@ const Web3Browser = props => {
 
         <Modal
           isVisible={approveModalVisible}
-          onRequestClose={() => {
-            setApproveModalVisible(false);
-          }}
-          onBackdropPress={() => {
-            setApproveModalVisible(false);
-          }}
+          onRequestClose={rejectDappConnection}
+          onBackdropPress={rejectDappConnection}
           backdropPressToClose={true}
           animationInTiming={600}
           animationOutTiming={500}
@@ -1383,10 +1503,10 @@ const Web3Browser = props => {
               <Text
                 style={{
                   fontSize: 16,
-                  fontFamily: Fonts.Bold,
+                  fontFamily: FONT_BOLD,
                   color: theme.text,
                 }}>
-                Connect Dapp
+                {t('dapps.browser.connectDappTitle')}
               </Text>
               <Icon
                 type={AppIcons.FontAwesome}
@@ -1394,22 +1514,20 @@ const Web3Browser = props => {
                 color={theme.text}
                 style={{alignSelf: 'center'}}
                 size={25}
-                onPress={() => {
-                  setApproveModalVisible(false);
-                }}
+                onPress={rejectDappConnection}
               />
             </View>
 
-            {approvalDetails != null && (
+            {(pendingConnectPayload != null || approveModalVisible) && (
               <View style={{marginTop: 20, alignSelf: 'center'}}>
                 <Text
                   style={{
                     fontSize: 12,
-                    fontFamily: Fonts.Bold,
+                    fontFamily: FONT_BOLD,
                     color: theme.text,
                     textAlign: 'center',
                   }}>
-                  {approvalDetails.url}
+                  {dappItem?.url || myUrl || ''}
                 </Text>
 
                 <TouchableOpacity
@@ -1436,19 +1554,19 @@ const Web3Browser = props => {
                         <Text
                           style={{
                             fontSize: 10,
-                            fontFamily: Fonts.Bold,
+                            fontFamily: FONT_BOLD,
                             color: theme.text,
                           }}>
-                          {state && state.data[0].walletname}
+                          {activeWallet?.walletname || activeWallet?.walletName}
                         </Text>
 
                         <Text
                           style={{
                             fontSize: 10,
-                            fontFamily: Fonts.Bold,
+                            fontFamily: FONT_BOLD,
                             color: theme.text,
                           }}>
-                          {state && state.data[0].walletaddress}
+                          {getWalletAddress(activeWallet)}
                         </Text>
                       </View>
 
@@ -1482,7 +1600,7 @@ const Web3Browser = props => {
                     style={{
                       marginHorizontal: 15,
                       fontSize: 12,
-                      fontFamily: Fonts.Bold,
+                      fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
                     View your wallet balance and activity.
@@ -1506,7 +1624,7 @@ const Web3Browser = props => {
                     style={{
                       marginHorizontal: 15,
                       fontSize: 12,
-                      fontFamily: Fonts.Bold,
+                      fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
                     Request approval for transactions.
@@ -1526,8 +1644,8 @@ const Web3Browser = props => {
               fontSize={14}
               fontColor={Colors.WHITE}
               fontWeight={'bold'}
-              value={'CONNECT'}
-              onPress={() => {}}
+              value={t('dapps.browser.connectApprove')}
+              onPress={handleApproveDappConnection}
             />
             <View style={{marginTop: 20}} />
           </SafeAreaView>
@@ -1538,44 +1656,3 @@ const Web3Browser = props => {
 };
 
 export default Web3Browser;
-
-const styles = theme =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    headerStyle: {
-      height: 55,
-      backgroundColor: Colors.PRIMARY,
-    },
-    largeFont: {
-      color: Colors.WHITE,
-      fontFamily: Fonts.Bold,
-      fontSize: 12,
-      flex: 1,
-      textAlign: 'center',
-    },
-    leftImgView: {
-      flexDirection: 'row',
-      marginHorizontal: 20,
-      justifyContent: 'space-between',
-    },
-    rightImgView: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-    },
-    activityIndicatorStyle: {
-      flex: 1,
-      position: 'absolute',
-      marginLeft: 'auto',
-      marginRight: 'auto',
-      marginTop: 'auto',
-      marginBottom: 'auto',
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      justifyContent: 'center',
-    },
-  });

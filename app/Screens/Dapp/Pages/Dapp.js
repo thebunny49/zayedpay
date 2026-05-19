@@ -15,7 +15,6 @@ import {
   ScrollView,
   Image,
   ImageBackground,
-  Platform,
 } from 'react-native';
 import themeContext from '../../../Global/Theme/themeContext';
 import {DappLists, DappTabLists} from '../../../BlockChainActions/WalletDatas';
@@ -35,7 +34,8 @@ import {DappListApi, DappcategoryApi} from '../../../api/Actions';
 import {useFocusEffect} from '@react-navigation/native';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import isEmpty from '../../../Global/Helper/isEmpty';
-import RNFS from 'react-native-fs';
+import Toast from 'react-native-simple-toast';
+import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {Searchbar} from 'react-native-paper';
 import AppLoader from '../../../Global/Components/AppLoader';
@@ -75,6 +75,21 @@ const translateDappDescription = (title, description, t) => {
   return mapKey ? t(mapKey) : description;
 };
 
+/** Backend id for the "All" DApp category tab */
+const ALL_CATEGORY_ID = '65fbbdb17a697dd0f7d4efc5';
+
+const findAllCategoryIndex = categories => {
+  if (!Array.isArray(categories) || categories.length === 0) {
+    return 0;
+  }
+  const idx = categories.findIndex(
+    c =>
+      c?._id === ALL_CATEGORY_ID ||
+      String(c?.categoryName || '').trim().toLowerCase() === 'all',
+  );
+  return idx >= 0 ? idx : 0;
+};
+
 const Dapp = props => {
   const theme = useContext(themeContext);
   const {t} = useTranslation();
@@ -82,11 +97,11 @@ const Dapp = props => {
   const style = styles(theme);
   const dispatch = useDispatch();
   const [category, setCategries] = useState([]);
-  const [curencyID, setCurrencyID] = useState([]);
+  const [curencyID, setCurrencyID] = useState('All');
   const [Dapplist, setDappList] = useState([]);
   const [tabIndex, setTabIndex] = useState({
     index: 0,
-    label: Dapplist[0]?.categoryName,
+    label: 'All',
   });
   const [isLoading, setLoading] = useState(false);
   // const [web3JsContent, setWeb3JsContent] = useState('');
@@ -114,11 +129,20 @@ const Dapp = props => {
   useFocusEffect(
     React.useCallback(() => {
       DappcategoryCall();
-      setTabIndex({
-        index: 0,
-      });
     }, []),
   );
+
+  const selectAllTab = categories => {
+    const allIndex = findAllCategoryIndex(categories);
+    const allCategory = categories[allIndex];
+    setTabIndex({
+      index: allIndex,
+      label: allCategory?.categoryName || 'All',
+    });
+    setCurrencyID(
+      allCategory?._id === ALL_CATEGORY_ID ? 'All' : allCategory?._id,
+    );
+  };
 
   const DappListCall = async () => {
     try {
@@ -142,9 +166,7 @@ const Dapp = props => {
 
       if (status) {
         setCategries(data);
-        setCurrencyID(
-          data[0]?._id == '65fbbdb17a697dd0f7d4efc5' ? 'All' : data[0]?._id,
-        );
+        selectAllTab(data);
       }
     } catch (e) {
       console.log(e, 'err on DappcategoryCall');
@@ -154,40 +176,42 @@ const Dapp = props => {
   async function loadWeb3Script() {
     try {
       setLoading(true);
-      if (web3JsContent === '') {
-        if (Platform.OS === 'ios') {
-          const content = await RNFS.readFile(
-            `${RNFS.MainBundlePath}/web3.1.2.7.js`,
-            'utf8',
-          );
-          console.log(content, 'content');
-          setWeb3JsContent(content);
-        } else {
-          const content = await RNFS.readFileAssets('web3.1.2.7.js', 'utf8');
-          setWeb3JsContent(content);
-        }
+      if (isEmpty(web3JsContent) || isEmpty(ethersJsContent)) {
+        const loaded = await loadDappScripts();
+        setWeb3JsContent(loaded.web3JsContent);
+        setEtherJsContent(loaded.ethersJsContent);
       }
-      if (ethersJsContent === '') {
-        if (Platform.OS === 'ios') {
-          const content = await RNFS.readFile(
-            `${RNFS.MainBundlePath}/ethers5.0.js`,
-            'utf8',
-          );
-          setEtherJsContent(content);
-        } else {
-          const content = await RNFS.readFileAssets('ethers5.0.js', 'utf8');
-          setEtherJsContent(content);
-        }
-      }
-      setLoading(false);
-      // Use the content here
     } catch (error) {
+      console.error('Error reading DApp scripts: ', error);
+      Toast.show('Failed to load DApp browser scripts');
+    } finally {
       setLoading(false);
-      console.error('Error reading file: ', error);
     }
   }
+
+  const openDappInBrowser = item => {
+    if (isEmpty(web3JsContent) || isEmpty(ethersJsContent)) {
+      Toast.show('Loading DApp browser, please wait...');
+      return;
+    }
+    if (isEmpty(item?.url)) {
+      Toast.show('This DApp has no URL configured');
+      return;
+    }
+    dispatch(
+      dappWeb({
+        status: 'true',
+        item,
+      }),
+    );
+    props.navigation.navigate('Web3Browser', {
+      web3JsContent,
+      ethersJsContent,
+    });
+  };
   const formSvgUrl = (urls, item) => {
-    const url = urls + '/images/' + item;
+    const baseUrl = urls || WalletConstants?.apiURl || '';
+    const url = baseUrl + '/images/' + item;
     return item?.appimage?.includes('.svg') ? (
       <>
         <SvgUri width="24" height="24" uri={url} />
@@ -215,16 +239,7 @@ const Dapp = props => {
       saveUrl = 'https://www.google.com/search?q=' + redirecturl;
     }
     const url = {name: 'name', url: saveUrl};
-    dispatch(
-      dappWeb({
-        status: 'true',
-        item: url,
-      }),
-    );
-    props.navigation.navigate('Web3Browser', {
-      web3JsContent: web3JsContent,
-      ethersJsContent: ethersJsContent,
-    });
+    openDappInBrowser(url);
   };
 
   const renderFooter = () => {
@@ -241,7 +256,7 @@ const Dapp = props => {
             label: item?.categoryName,
           });
           setCurrencyID(
-            item?._id == '65fbbdb17a697dd0f7d4efc5' ? 'All' : item?._id,
+            item?._id === ALL_CATEGORY_ID ? 'All' : item?._id,
           );
         }}
         style={{marginHorizontal: 6}}>
@@ -265,18 +280,7 @@ const Dapp = props => {
   const renderItem = ({item, index}) => {
     return (
       <TouchableOpacity
-        onPress={() => {
-          dispatch(
-            dappWeb({
-              status: 'true',
-              item: item,
-            }),
-          );
-          props.navigation.navigate('Web3Browser', {
-            web3JsContent: web3JsContent,
-            ethersJsContent: ethersJsContent,
-          });
-        }}
+        onPress={() => openDappInBrowser(item)}
         style={[style.dappCard, {flexDirection: rowDirection}]}>
         <View style={style.dappIconWrap}>
           {formSvgUrl(WalletConstants.apiURl, item?.appimage)}

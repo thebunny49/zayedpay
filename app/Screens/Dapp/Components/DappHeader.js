@@ -125,9 +125,11 @@ const DappHeader = props => {
               fontSize: 12,
               textAlign,
             }}>
-            {dappStatusFromRedux.item.url != undefined
+            {dappStatusFromRedux?.item?.url != undefined
               ? dappStatusFromRedux.item.url
-              : dappStatusFromRedux.item}
+              : typeof dappStatusFromRedux?.item === 'string'
+              ? dappStatusFromRedux.item
+              : dappStatusFromRedux?.item?.title || ''}
           </Text>
         </View>
         <View style={{flex: 0.5}}>

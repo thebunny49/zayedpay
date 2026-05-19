@@ -17,14 +17,9 @@ import AppPasscode from '../../../../Global/Components/AppPasscode';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import {useDispatch, useSelector} from 'react-redux';
 import {
-  addWallet,
   setPassWrongAttempt,
   setSecurityTimer,
 } from '../../../../Redux/Actions/walletDetailsAction';
-import {getBalance} from '../../../../BlockChainActions/getBalance';
-import {updateCurrencyData} from '../../../../api/Actions';
-import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
-import isEmpty from '../../../../Global/Helper/isEmpty';
 import {useTranslation} from 'react-i18next';
 
 const EnterPasscode = props => {
@@ -44,17 +39,6 @@ const EnterPasscode = props => {
   );
   const wrongAttemptCount = useSelector(
     state => state.passcodeWrongAttemptReducer.wrongAttempt,
-  );
-
-  //wallet
-  const defaultCurrencyRedux = useSelector(
-    state => state.defaultCurrencyReducer.defaultCurrency,
-  );
-
-  const walletDetails = useSelector(state => state.walletReducer.walletList);
-
-  const selectedWalletIndex = useSelector(
-    state => state.walletIndexReducer.index,
   );
 
   const [yourPasscode, setYourPasscode] = useState('');
@@ -144,15 +128,6 @@ const EnterPasscode = props => {
     }
   }, [pinValues]);
 
-  useFocusEffect(
-    React.useCallback(() => {
-      if (!isEmpty(defaultCurrencyRedux?.Code) && !isEmpty(walletDetails)) {
-        getWalletData();
-      }
-      return () => {};
-    }, [defaultCurrencyRedux?.Code, selectedWalletIndex, walletDetails]),
-  );
-
   //get passcode status
   const getPasscodeStatus = () => {
     setYourPasscode(passcodeValue);
@@ -179,75 +154,6 @@ const EnterPasscode = props => {
     if (securityTimer != undefined) {
       setSavedDuration(new Date(moment(securityTimer).format()));
     }
-  };
-
-  async function fetchBalance(data) {
-    const {currencyList = []} = await getFiatPriceandImage(data);
-    for (let i = 0; i < currencyList.length; i++) {
-      const {balance, accurateBal} = await getBalance(data[i]);
-      currencyList[i].balance = parseFloat(balance);
-      currencyList[i].accurateBal = accurateBal;
-    }
-    return {res: currencyList};
-  }
-
-  const getFiatPriceandImage = async data => {
-    try {
-      let partDta = [];
-      data?.map((item, index) => {
-        partDta.push({
-          contractAddress: item?.contractAddress,
-          currencySymbol: item?.currencySymbol,
-          imgUrl: item?.imgUrl,
-          fiatVal: item?.fiatVal,
-          capId: item?.capId,
-        });
-      });
-      let params = {
-        fiatSymbol: defaultCurrencyRedux?.symbol,
-        walletArr: partDta,
-      };
-      if (!isEmpty(params?.walletArr)) {
-        const {currencyListRes = []} = await updateCurrencyData(params);
-        for (var c = 0; c < data.length; c++) {
-          data[c].imgUrl =
-            currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-          data[c].fiatVal = currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
-        }
-
-        dispatch(selectedCurrencyList(data));
-        return {
-          currencyList: data,
-        };
-      } else {
-        return {
-          currencyList: [],
-        };
-      }
-    } catch (err) {
-      console.log(err, 'err on getFiatPriceandImage');
-      return {
-        currencyList: Array.isArray(data) ? data : [],
-      };
-    }
-  };
-  //getting selected wallet details
-  const getWalletData = async () => {
-    let filteredDisabledData = [];
-    walletDetails[selectedWalletIndex]?.map((paramData, paramIndex) => {
-      if (paramData?.tokenType == 'ERC20' || paramData?.tokenType == 'BEP20') {
-        global.walletAddressForConnectWallet = paramData?.walletaddress;
-        global.privatKeyForConnectWallet = paramData?.privKey;
-      }
-      if (paramData.enabledStatus == true) {
-        filteredDisabledData.push(paramData);
-      }
-    });
-
-    try {
-      const {res} = await fetchBalance(filteredDisabledData);
-      dispatch(selectedCurrencyList(res));
-    } catch (e) {}
   };
 
   return (

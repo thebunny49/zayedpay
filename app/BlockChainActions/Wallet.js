@@ -5,7 +5,7 @@ import Toast from 'react-native-simple-toast';
 import {importWalletList, networkList, tokenList} from './WalletDatas';
 import uuid from 'react-native-uuid';
 
-import {getBalance} from './getBalance';
+import {fetchWalletBalances} from '../Global/Helper/walletBalanceFetch';
 
 // import {updateCurrencyData} from '../FiatActions/CoinmarketCap';
 import {
@@ -279,57 +279,10 @@ export const getImportList = async () => {
 };
 
 export async function fetchBalanceAndOtherDetails(data, fiatSymbol) {
-  console.log(data, 'fiatSymbol', fiatSymbol, 'search enable');
-  const {currencyList = []} = await getFiatPriceandImage(data, fiatSymbol);
-  for (let i = 0; i < currencyList.length; i++) {
-    const {balance, accurateBal} = await getBalance(currencyList[i]);
-    currencyList[i].balance = parseFloat(balance);
-    currencyList[i].accurateBal = accurateBal;
-  }
-  return {res: currencyList};
-}
-
-async function getFiatPriceandImage(data, fiatSymbol) {
-  try {
-    let partDta = [];
-    data?.map((item, index) => {
-      partDta.push({
-        capId: item?.capId,
-        contractAddress: item?.contractAddress,
-        currencySymbol: item?.currencySymbol,
-        fiatVal: item?.fiatVal,
-        imgUrl: item?.imgUrl,
-      });
-    });
-    var params = {
-      walletArr: partDta,
-      fiatSymbol: fiatSymbol,
-    };
-
-    if (!isEmpty(params?.walletArr)) {
-      const {currencyListRes = []} = await updateCurrencyData(params);
-
-      for (var c = 0; c < data.length; c++) {
-        data[c].imgUrl =
-          currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-        data[c].fiatVal = currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
-      }
-
-      console.log(data, 'data');
-      return {
-        currencyList: data,
-      };
-    } else {
-      return {
-        currencyList: [],
-      };
-    }
-  } catch (err) {
-    console.log(err, 'err on getFiatPriceandImage');
-    return {
-      currencyList: Array.isArray(data) ? data : [],
-    };
-  }
+  const res = await fetchWalletBalances(data, fiatSymbol, {
+    forcePriceRefresh: true,
+  });
+  return {res};
 }
 
 async function fetchImage(data) {

@@ -24,13 +24,7 @@ import {ExplorerUrlApi} from '../../../../api/Actions';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {WalletConstants} from '../../../../config/Wallet/WalletConstants';
 import WalletHistorySkletonLoader from '../../Components/WalletHistorySkeletoLoader';
-import Svg, {
-  Defs,
-  LinearGradient as SvgLinearGradient,
-  Path,
-  Stop,
-  Circle,
-} from 'react-native-svg';
+import TradingViewPriceChart from '../../Components/TradingViewPriceChart';
 import {useDirection} from '../../../../localization/DirectionProvider';
 import {DetailRow} from '../../../../localization/primitives';
 import {useTranslation} from 'react-i18next';
@@ -65,9 +59,9 @@ const WalletHistory = props => {
   const [ethUrl, setETHUrl] = useState('');
   const [bnbUrl, setBNBUrl] = useState('');
   const [selectedRange, setSelectedRange] = useState('1D');
-  const [chartPoints, setChartPoints] = useState([]);
-  const [chartLoading, setChartLoading] = useState(false);
   const [chartDelta, setChartDelta] = useState(0);
+  const [marketPrice, setMarketPrice] = useState(null);
+  const [change24h, setChange24h] = useState(null);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -93,7 +87,7 @@ const WalletHistory = props => {
   }, [defaultCurrencyRedux]);
 
   useEffect(() => {
-    fetchMarketChart(selectedRange);
+    fetchMarketData(selectedRange);
   }, [selectedRange, walletDetailsFromRedux?.currencySymbol, defaultCurrencyRedux?.symbol]);
 
   const getCoinGeckoId = () => {
@@ -131,70 +125,31 @@ const WalletHistory = props => {
     }
   };
 
-  const normalizeChartPoints = prices => {
-    if (!Array.isArray(prices) || prices.length === 0) {
-      return [];
-    }
-    const values = prices.map(item => Number(item[1]) || 0);
-    const sourcePoints = values.length > 42 ? values.slice(values.length - 42) : values;
-    const max = Math.max(...values);
-    const min = Math.min(...values);
-    const spread = Math.max(max - min, 1);
-    return sourcePoints.map((value, index) => {
-      const x = sourcePoints.length > 1 ? (index / (sourcePoints.length - 1)) * 100 : 0;
-      const y = 88 - ((value - min) / spread) * 68;
-      return {
-        x,
-        y,
-      };
-    });
-  };
-
-  const createSmoothPath = points => {
-    if (!points || points.length === 0) {
-      return '';
-    }
-    if (points.length === 1) {
-      return `M ${points[0].x} ${points[0].y}`;
-    }
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < points.length; i++) {
-      const prev = points[i - 1];
-      const curr = points[i];
-      const controlX = (prev.x + curr.x) / 2;
-      path += ` Q ${controlX} ${prev.y} ${curr.x} ${curr.y}`;
-    }
-    return path;
-  };
-
-  const createAreaPath = points => {
-    if (!points || points.length === 0) {
-      return '';
-    }
-    const linePath = createSmoothPath(points);
-    const firstPoint = points[0];
-    const lastPoint = points[points.length - 1];
-    return `${linePath} L ${lastPoint.x} 96 L ${firstPoint.x} 96 Z`;
-  };
-
-  const fetchMarketChart = async range => {
+  const fetchMarketData = async range => {
     const vsCurrency = (defaultCurrencyRedux?.symbol || 'usd').toLowerCase();
     const coinId = getCoinGeckoId();
     const days = getDaysFromRange(range);
-    setChartLoading(true);
     try {
-      const {data} = await axios.get(
-        `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
-        {
-          params: {
-            vs_currency: vsCurrency,
-            days,
+      const [chartResponse, priceResponse] = await Promise.all([
+        axios.get(
+          `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
+          {
+            params: {
+              vs_currency: vsCurrency,
+              days,
+            },
           },
-        },
-      );
-      const prices = data?.prices || [];
-      const points = normalizeChartPoints(prices);
-      setChartPoints(points);
+        ),
+        axios.get('https://api.coingecko.com/api/v3/simple/price', {
+          params: {
+            ids: coinId,
+            vs_currencies: vsCurrency,
+            include_24hr_change: true,
+          },
+        }),
+      ]);
+
+      const prices = chartResponse.data?.prices || [];
       if (prices.length >= 2) {
         const first = Number(prices[0][1]) || 0;
         const last = Number(prices[prices.length - 1][1]) || 0;
@@ -203,11 +158,19 @@ const WalletHistory = props => {
       } else {
         setChartDelta(0);
       }
+
+      const coinPrice = priceResponse.data?.[coinId];
+      if (coinPrice) {
+        setMarketPrice(Number(coinPrice[vsCurrency]) || 0);
+        setChange24h(Number(coinPrice[`${vsCurrency}_24h_change`]) || 0);
+      } else {
+        setMarketPrice(null);
+        setChange24h(null);
+      }
     } catch (e) {
-      setChartPoints([]);
       setChartDelta(0);
-    } finally {
-      setChartLoading(false);
+      setMarketPrice(null);
+      setChange24h(null);
     }
   };
 
@@ -327,9 +290,14 @@ const WalletHistory = props => {
   };
 
   const keyExtractor = useCallback((item, index) => index.toString(), []);
+  const tokenUnitPrice =
+    marketPrice != null
+      ? marketPrice
+      : Number(walletDetailsFromRedux?.fiatVal) || 0;
+  const displayChange24h =
+    change24h != null ? change24h : Number(chartDelta) || 0;
   const totalFiatValue = (
-    (Number(walletDetailsFromRedux?.balance) || 0) *
-    (Number(walletDetailsFromRedux?.fiatVal) || 0)
+    (Number(walletDetailsFromRedux?.balance) || 0) * tokenUnitPrice
   ).toFixed(2);
   const shortContract = !isEmpty(walletDetailsFromRedux?.contractAddress)
     ? `${walletDetailsFromRedux.contractAddress.slice(
@@ -463,13 +431,13 @@ const WalletHistory = props => {
             style={[
               styles.heroPercent,
               {
-                color: Number(chartDelta) >= 0 ? Colors.GREEN : Colors.RED,
+                color: Number(displayChange24h) >= 0 ? Colors.GREEN : Colors.RED,
                 marginStart: 10,
                 writingDirection: numericWritingDirection,
               },
             ]}>
-            ({Number(chartDelta) > 0 ? '+' : ''}
-            {Number(chartDelta).toFixed(2)}%)
+            ({Number(displayChange24h) > 0 ? '+' : ''}
+            {Number(displayChange24h).toFixed(2)}%)
           </Text>
         </View>
       </View>
@@ -483,39 +451,16 @@ const WalletHistory = props => {
           },
         ]}>
         <View style={styles.chartArea}>
-          {chartLoading ? (
-            <Text style={[styles.chartLoaderText, {textAlign, writingDirection}]}>
-              {t('walletHistory.loadingChart')}
-            </Text>
-          ) : chartPoints.length > 1 ? (
-            <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <Defs>
-                <SvgLinearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor="#5B8CFF" stopOpacity="0.20" />
-                  <Stop offset="100%" stopColor="#5B8CFF" stopOpacity="0.02" />
-                </SvgLinearGradient>
-              </Defs>
-              <Path d={createAreaPath(chartPoints)} fill="url(#chartFill)" />
-              <Path
-                d={createSmoothPath(chartPoints)}
-                stroke="#5A67F2"
-                strokeWidth="1.3"
-                fill="none"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              <Circle
-                cx={chartPoints[chartPoints.length - 1].x}
-                cy={chartPoints[chartPoints.length - 1].y}
-                r="1.2"
-                fill="#5A67F2"
-              />
-            </Svg>
-          ) : (
-            <Text style={[styles.chartLoaderText, {textAlign, writingDirection}]}>
-              {t('walletHistory.noChartData')}
-            </Text>
-          )}
+          <TradingViewPriceChart
+            currencySymbol={walletDetailsFromRedux?.currencySymbol}
+            fiatSymbol={defaultCurrencyRedux?.symbol || 'usd'}
+            range={selectedRange}
+            theme={theme}
+            height={220}
+            textAlign={textAlign}
+            loadingLabel={t('walletHistory.loadingChart')}
+            unavailableLabel={t('walletHistory.noChartData')}
+          />
         </View>
         <View style={[styles.rangeRow, {flexDirection: rowDirection}]}>
           {['1D', '1W', '1M', '3M', '1Y', '3Y'].map((label, idx) => (
@@ -626,13 +571,13 @@ const WalletHistory = props => {
         ]}>
         <DetailRow
           label={t('walletHistory.tokenPrice')}
-          value={`${fiatSymbol}${Number(walletDetailsFromRedux?.fiatVal || 0).toFixed(4)}`}
+          value={`${fiatSymbol}${Number(tokenUnitPrice).toFixed(2)}`}
           valueColor={theme.text}
         />
         <DetailRow
           label={t('walletHistory.change24h')}
-          value={`${Number(chartDelta) > 0 ? '+' : ''}${Number(chartDelta).toFixed(2)}%`}
-          valueColor={Number(chartDelta) >= 0 ? Colors.GREEN : Colors.RED}
+          value={`${Number(displayChange24h) > 0 ? '+' : ''}${Number(displayChange24h).toFixed(2)}%`}
+          valueColor={Number(displayChange24h) >= 0 ? Colors.GREEN : Colors.RED}
         />
         <DetailRow
           label={t('walletHistory.portfolioValue')}
@@ -678,6 +623,7 @@ const WalletHistory = props => {
         }}>
         <FlatList
           data={transactionList}
+          nestedScrollEnabled
           showsVerticalScrollIndicator={false}
           renderItem={_renderItem}
           keyExtractor={keyExtractor}
@@ -764,13 +710,9 @@ const styles = StyleSheet.create({
     borderColor: '#ECEEF3',
   },
   chartArea: {
-    height: 170,
+    height: 220,
     borderRadius: 12,
-    backgroundColor: '#F3F4F7',
     overflow: 'hidden',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 10,
   },
   chartLoaderText: {
     fontFamily: Fonts.Medium,

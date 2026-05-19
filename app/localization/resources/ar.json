@@ -87,6 +87,17 @@
   "dapps": {
     "title": "التطبيقات اللامركزية",
     "searchUrlPlaceholder": "ابحث عن رابط",
+    "browser": {
+      "connectHint": "محفظة FX متصلة بالفعل في هذا المتصفح. اضغط Connect Wallet في الموقع ثم وافق على CONNECT هنا. لا تختر Trust Wallet أو MetaMask من القائمة.",
+      "connectButton": "ربط محفظة FX",
+      "externalWalletBlocked": "لا حاجة لفتح تطبيق Trust أو MetaMask. وافق على الاتصال من داخل التطبيق.",
+      "walletConnected": "تم ربط المحفظة",
+      "noWallet": "لا توجد محفظة. أنشئ أو استورد محفظة أولاً.",
+      "noUrl": "لا يوجد رابط DApp. ارجع وافتح تطبيقاً من القائمة.",
+      "noEvmWallet": "أضف أو فعّل محفظة ETH / BNB لاستخدام التطبيقات اللامركزية.",
+      "connectDappTitle": "ربط التطبيق",
+      "connectApprove": "ربط"
+    },
     "categories": {
       "defi": "التمويل اللامركزي DeFi",
       "smartChain": "سلسلة BNB الذكية",
@@ -194,7 +205,13 @@
     "scanner": {
       "title": "مسح رمز WalletConnect",
       "hint": "وجّه الكاميرا نحو رمز التطبيق اللامركزي",
-      "invalidQr": "رمز WalletConnect غير صالح"
+      "invalidQr": "رمز WalletConnect غير صالح",
+      "uploadImage": "رفع صورة الرمز",
+      "scanningImage": "جاري مسح الصورة…",
+      "noQrInImage": "لم يتم العثور على رمز QR في الصورة",
+      "pickImageFailed": "تعذر فتح المعرض",
+      "scannedContent": "المحتوى الممسوح",
+      "noTextFound": "لم يتم العثور على نص!"
     }
   },
   "tabs": {

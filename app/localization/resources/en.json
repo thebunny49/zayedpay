@@ -87,6 +87,17 @@
   "dapps": {
     "title": "Dapps",
     "searchUrlPlaceholder": "Search URL",
+    "browser": {
+      "connectHint": "Your Zayedpay Wallet is already in this browser. Tap Connect Wallet on the site, then approve CONNECT here. Do not pick Trust Wallet or MetaMask from the list.",
+      "connectButton": "Connect Zayedpay Wallet",
+      "externalWalletBlocked": "Opening Trust/MetaMask app is not needed. Approve connection in this app.",
+      "walletConnected": "Wallet connected",
+      "noWallet": "No wallet found. Create or import a wallet first.",
+      "noUrl": "No DApp URL. Go back and open a DApp from the list.",
+      "noEvmWallet": "Add or enable an ETH / BNB wallet to use DApps.",
+      "connectDappTitle": "Connect Dapp",
+      "connectApprove": "CONNECT"
+    },
     "categories": {
       "defi": "Defi",
       "smartChain": "Smart Chain",
@@ -190,7 +201,13 @@
     "scanner": {
       "title": "Scan WalletConnect QR",
       "hint": "Point your camera at the dApp QR code",
-      "invalidQr": "Invalid WalletConnect QR code"
+      "invalidQr": "Invalid WalletConnect QR code",
+      "uploadImage": "Upload QR image",
+      "scanningImage": "Scanning image…",
+      "noQrInImage": "No QR code found in this image",
+      "pickImageFailed": "Could not open gallery",
+      "scannedContent": "Scanned Content",
+      "noTextFound": "No text found!"
     }
   },
   "tabs": {

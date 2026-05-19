@@ -5,6 +5,8 @@ import {
   SafeAreaView,
   StyleSheet,
   StatusBar,
+  TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import QRCodeScanner from 'react-native-qrcode-scanner';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -16,6 +18,7 @@ import {addScanDetails} from '../../Redux/Actions/scanDetailsAction';
 import isEmpty from '../Helper/isEmpty';
 import {isWalletConnectUri} from '../Helper/walletConnectUri';
 import {pairWalletConnect} from '../../Screens/Wallet/Pages/WalletConnect/walletConnectFlow';
+import {pickImageAndScanQr} from '../Helper/scanQrFromImage';
 import {Colors} from '../Theme/Colors';
 import {RNCamera} from 'react-native-camera';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
@@ -33,22 +36,26 @@ const AppScanner = props => {
 
   const [qrCodeData, SetQrCodeData] = useState('');
   const [isFlashOn, setIsFlashOn] = useState(false);
+  const [isPickingImage, setIsPickingImage] = useState(false);
 
-  const CopyAddress = () => {
-    Clipboard.setString(qrCodeData);
+  const CopyAddress = data => {
+    const value = data ?? qrCodeData;
+    Clipboard.setString(value);
     nav();
-    setScanDetails(qrCodeData);
+    setScanDetails(value);
   };
 
   useEffect(() => {
     setScanDetails('');
     handledScanRef.current = false;
   }, []);
+
   useEffect(() => {
     if (!isWalletConnectMode && !isEmpty(qrCodeData)) {
-      CopyAddress();
+      CopyAddress(qrCodeData);
     }
   }, [qrCodeData]);
+
   const nav = () => {
     props.navigation.goBack();
   };
@@ -66,8 +73,8 @@ const AppScanner = props => {
     }, 350);
   };
 
-  const onSuccess = e => {
-    const data = e?.data?.trim?.() ?? e?.data ?? '';
+  const processScannedData = rawData => {
+    const data = rawData?.trim?.() ?? rawData ?? '';
 
     if (isWalletConnectMode) {
       if (!isWalletConnectUri(data)) {
@@ -80,6 +87,41 @@ const AppScanner = props => {
     }
 
     SetQrCodeData(data);
+  };
+
+  const onSuccess = e => {
+    processScannedData(e?.data);
+  };
+
+  const onUploadImagePress = async () => {
+    if (isPickingImage) {
+      return;
+    }
+    try {
+      setIsPickingImage(true);
+      const result = await pickImageAndScanQr();
+
+      if (result.cancelled) {
+        return;
+      }
+
+      if (result.error === 'no_qr') {
+        Toast.show(t('walletConnect.scanner.noQrInImage'));
+        return;
+      }
+
+      if (result.error) {
+        Toast.show(t('walletConnect.scanner.pickImageFailed'));
+        return;
+      }
+
+      processScannedData(result.data);
+    } catch (err) {
+      console.log('pickImageAndScanQr error', err);
+      Toast.show(t('walletConnect.scanner.pickImageFailed'));
+    } finally {
+      setIsPickingImage(false);
+    }
   };
 
   function marker(color, size, borderLength, thickness, borderRadius) {
@@ -96,7 +138,8 @@ const AppScanner = props => {
             borderTopWidth: thickness,
             borderLeftWidth: thickness,
             borderTopLeftRadius: borderRadius,
-          }}></View>
+          }}
+        />
         <View
           style={{
             position: 'absolute',
@@ -108,7 +151,8 @@ const AppScanner = props => {
             borderTopWidth: thickness,
             borderRightWidth: thickness,
             borderTopRightRadius: borderRadius,
-          }}></View>
+          }}
+        />
         <View
           style={{
             position: 'absolute',
@@ -120,7 +164,8 @@ const AppScanner = props => {
             borderBottomWidth: thickness,
             borderLeftWidth: thickness,
             borderBottomLeftRadius: borderRadius,
-          }}></View>
+          }}
+        />
         <View
           style={{
             position: 'absolute',
@@ -132,14 +177,14 @@ const AppScanner = props => {
             borderBottomWidth: thickness,
             borderRightWidth: thickness,
             borderBottomRightRadius: borderRadius,
-          }}></View>
+          }}
+        />
       </View>
     );
   }
 
   return (
     <SafeAreaView style={style.container}>
-      {/* <Header name={'Scan Address'} leftImage={'back'} /> */}
       <StatusBar
         barStyle={'light-content'}
         backgroundColor={theme.background}
@@ -171,7 +216,7 @@ const AppScanner = props => {
                 justifyContent: 'space-between',
                 marginHorizontal: 20,
               }}>
-              <View>
+              <View style={{flex: 1, paddingRight: 12}}>
                 <Text
                   style={{
                     fontSize: 12,
@@ -180,7 +225,7 @@ const AppScanner = props => {
                   }}>
                   {isWalletConnectMode
                     ? t('walletConnect.scanner.title')
-                    : 'Scanned Content'}
+                    : t('walletConnect.scanner.scannedContent')}
                 </Text>
                 <Text
                   style={{
@@ -192,7 +237,7 @@ const AppScanner = props => {
                     ? qrCodeData?.slice(0, 30) + '..'
                     : isWalletConnectMode
                       ? t('walletConnect.scanner.hint')
-                      : 'No text found!'}
+                      : t('walletConnect.scanner.noTextFound')}
                 </Text>
               </View>
 
@@ -211,25 +256,36 @@ const AppScanner = props => {
             </View>
           </View>
         }
-        // bottomContent={
-        //   <View>
-        //     <TouchableOpacity
-        //       onPress={() => {
-        //         !isEmpty(qrCodeData)
-        //           ? CopyAddress()
-        //           : props?.navigation?.goBack();
-        //       }}>
-        //       <Text
-        //         style={{
-        //           fontSize: 12,
-        //           fontFamily: Fonts.Bold,
-        //           color: theme.text,
-        //         }}>
-        //         {!isEmpty(qrCodeData) ? 'Add' : 'Go Back'}
-        //       </Text>
-        //     </TouchableOpacity>
-        //   </View>
-        // }
+        bottomContent={
+          <View style={style.bottomWrap}>
+            <TouchableOpacity
+              style={[
+                style.uploadButton,
+                {
+                  backgroundColor: Colors.PRIMARY,
+                  opacity: isPickingImage ? 0.7 : 1,
+                },
+              ]}
+              onPress={onUploadImagePress}
+              disabled={isPickingImage}
+              activeOpacity={0.85}>
+              {isPickingImage ? (
+                <ActivityIndicator color={Colors.WHITE} size="small" />
+              ) : (
+                <MaterialIcons
+                  name="photo-library"
+                  color={Colors.WHITE}
+                  size={22}
+                />
+              )}
+              <Text style={style.uploadButtonText}>
+                {isPickingImage
+                  ? t('walletConnect.scanner.scanningImage')
+                  : t('walletConnect.scanner.uploadImage')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        }
       />
     </SafeAreaView>
   );
@@ -242,5 +298,28 @@ const styles = theme =>
     container: {
       flex: 1,
       backgroundColor: theme.background,
+    },
+    bottomWrap: {
+      width: '100%',
+      paddingHorizontal: 20,
+      paddingBottom: 28,
+      alignItems: 'center',
+      marginTop: 20,
+    },
+    uploadButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 20,
+      borderRadius: 25,
+      minWidth: 220,
+      backgroundColor: Colors.PRIMARY,
+    },
+    uploadButtonText: {
+      color: Colors.WHITE,
+      fontFamily: Fonts.Bold,
+      fontSize: 13,
+      marginLeft: 8,
     },
   });
