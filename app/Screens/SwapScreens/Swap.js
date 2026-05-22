@@ -26,6 +26,7 @@ import '@ethersproject/shims';
 import {ethers} from 'ethers';
 import BEP20 from '../../ABI/BEP20.json';
 import {convert} from '../../Global/Helper/convert';
+import {fromWei} from '../../Global/Helper/bigIntSafe';
 import {getTokenDetail, getLPDetails} from './SwapActions';
 import AppLoader from '../../Global/Components/AppLoader';
 import {useSelector, useDispatch} from 'react-redux';
@@ -538,8 +539,7 @@ const Swap = props => {
     // console.log(fromValue.symbol, 'fromValue.symbol', fromValue);
     if (fromValue.symbol == 'BNB') {
       setswaploading(true);
-      var gasCal = await gasCalculation();
-      gasCal = gasCal / 10 ** 18;
+      var gasCal = fromWei(await gasCalculation(), 18);
       // console.log('gasCalgasCal', gasCal);
       var val = parseFloat(text) - parseFloat(gasCal);
       if (val / 10 ** 9 > parseFloat(text)) {

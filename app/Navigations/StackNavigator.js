@@ -57,7 +57,7 @@ import Onboarding from '../Screens/Startup/Pages/Onboarding';
 import Logout from '../Screens/Startup/Pages/Logout';
 import {
   AboutUs,
-  BlankScreen,
+  ConnectOwnWallet,
   SelectFiatCurrency,
   SettingsHome,
   Support,
@@ -154,7 +154,7 @@ const StackNavigator = () => {
       {stackScreen('Support', Support)}
       {stackScreen('SelectFiatCurrency', SelectFiatCurrency)}
       {stackScreen('AboutUs', AboutUs)}
-      {stackScreen('BlankScreen', BlankScreen)}
+      {stackScreen('ConnectOwnWallet', ConnectOwnWallet)}
       {stackScreen('AppScanner', AppScanner)}
 
       {stackScreen('WalletHome', BottomTab)}

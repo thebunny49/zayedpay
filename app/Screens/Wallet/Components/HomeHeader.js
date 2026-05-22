@@ -21,10 +21,12 @@ import {useDirection} from '../../../localization/DirectionProvider';
 import AppButton from '../../../Global/Components/AppButton';
 import {Colors} from '../../../Global/Theme/Colors';
 import NumberSkeleton from '../../../Global/Components/NumberSkeleton';
+import {parseTokenFiatPrice} from '../../../Global/Helper/walletBalanceFetch';
 
 const {width: SCREEN_W, height: SCREEN_H} = Dimensions.get('window');
 const DROPDOWN_MAX_H = Math.max(200, Math.min(SCREEN_H * 0.42, 360));
 const SCROLL_MAX_H = Math.max(100, DROPDOWN_MAX_H - 130);
+const ROW_LTR = {flexDirection: 'row', direction: 'ltr'};
 
 const HomeHeader = props => {
   const {t} = useTranslation();
@@ -55,13 +57,15 @@ const HomeHeader = props => {
       const pad = 12;
       const measuredW = w > 0 ? w : SCREEN_W - pad * 2;
       const width = Math.min(SCREEN_W - pad * 2, Math.max(measuredW, 200));
-      const left = Math.max(pad, Math.min(x, SCREEN_W - width - pad));
+      const left = isRtl
+        ? Math.max(pad, Math.min(x + measuredW - width, SCREEN_W - width - pad))
+        : Math.max(pad, Math.min(x, SCREEN_W - width - pad));
       const menuTop = y + (h > 0 ? h : 54) + 4;
       const maxMenuTop = Math.max(8, SCREEN_H - DROPDOWN_MAX_H - 24);
       setMenuPos({top: Math.min(menuTop, maxMenuTop), left, width});
       setDropdownOpen(true);
     });
-  }, []);
+  }, [isRtl]);
 
   const closeDropdown = useCallback(() => setDropdownOpen(false), []);
 
@@ -96,7 +100,7 @@ const HomeHeader = props => {
     const topHolding = walletItems.reduce(
       (acc, item) => {
         const tokenBalance = toNumber(item?.accurateBal ?? item?.balance);
-        const fiatVal = toNumber(item?.fiatVal);
+        const fiatVal = parseTokenFiatPrice(item?.fiatVal);
         const holdingFiat = tokenBalance * fiatVal;
         if (holdingFiat > acc.holdingFiat) {
           return {
@@ -143,11 +147,12 @@ const HomeHeader = props => {
   return (
     <View style={styles.wrap}>
       <View style={[styles.topBar, {flexDirection: rowDirection}]}>
-        <Text style={[styles.brand, {textAlign, writingDirection}]}>
+        <Text
+          style={[styles.brand, {textAlign, writingDirection}]}
+          numberOfLines={1}>
           {t('walletHome.header.appName')}
         </Text>
-        {/* LTR cluster so wallet stays left of settings (matches RTL shell reference). */}
-        <View style={[styles.topActions, {flexDirection: 'row', direction: 'ltr'}]}>
+        <View style={[styles.topActions, {flexDirection: rowDirection}]}>
           <TouchableOpacity
             onPress={() => {
               props.navigation.navigate('WalletList');
@@ -168,65 +173,131 @@ const HomeHeader = props => {
         </View>
       </View>
 
-      <View style={[styles.accountRow, {flexDirection: rowDirection}]}>
-        <View ref={chipRef} collapsable={false} style={styles.chipMeasureWrap}>
-          <TouchableOpacity
-            onPress={openDropdown}
-            activeOpacity={0.9}
-            style={[styles.accountChip, {flexDirection: rowDirection}]}
-            accessibilityRole="button"
-            accessibilityLabel={t('walletHome.header.chooseWallet')}>
-            <View style={styles.accountIcon}>
-              <Text style={styles.accountIconText}>
-                {`A${Number(selectedWalletIndex) + 1}`}
-              </Text>
+      <View style={[styles.accountRow, ROW_LTR]}>
+        {isRtl ? (
+          <>
+            <View style={styles.accountActions}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!accountAddress) {
+                    return;
+                  }
+                  Clipboard.setString(accountAddress);
+                  Toast.show(t('walletHome.header.addressCopied'));
+                }}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <Icon
+                  type={AppIcons.Feather}
+                  name={'copy'}
+                  size={16}
+                  color={'#6B7280'}
+                />
+              </TouchableOpacity>
             </View>
-            <View style={styles.accountTextWrap}>
-              <Text style={[styles.accountTitle, {textAlign}]} numberOfLines={1}>
-                {displayWallet}
-              </Text>
-              <Text
-                style={[styles.accountSub, {textAlign, writingDirection: 'ltr'}]}
-                numberOfLines={1}>
-                {shortAddress}
-              </Text>
+            <View ref={chipRef} collapsable={false} style={styles.chipMeasureWrap}>
+              <TouchableOpacity
+                onPress={openDropdown}
+                activeOpacity={0.9}
+                style={[
+                  styles.accountChip,
+                  {flexDirection: 'row', direction: 'rtl'},
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={t('walletHome.header.chooseWallet')}>
+                <View style={styles.accountIcon}>
+                  <Text style={styles.accountIconText}>
+                    {`A${Number(selectedWalletIndex) + 1}`}
+                  </Text>
+                </View>
+                <View style={styles.accountTextWrap}>
+                  <Text style={[styles.accountTitle, {textAlign}]} numberOfLines={1}>
+                    {displayWallet}
+                  </Text>
+                  <Text
+                    style={[styles.accountSub, {textAlign, writingDirection: 'ltr'}]}
+                    numberOfLines={1}>
+                    {shortAddress}
+                  </Text>
+                </View>
+                {loader ? (
+                  <ActivityIndicator
+                    size="small"
+                    color="#0459BA"
+                    style={styles.chevronOrSpinner}
+                  />
+                ) : (
+                  <Icon
+                    type={AppIcons.Feather}
+                    name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={'#6B7280'}
+                    style={styles.chevronOrSpinner}
+                  />
+                )}
+              </TouchableOpacity>
             </View>
-            {loader ? (
-              <ActivityIndicator
-                size="small"
-                color="#0459BA"
-                style={styles.chevronOrSpinner}
-              />
-            ) : (
-              <Icon
-                type={AppIcons.Feather}
-                name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
-                size={16}
-                color={'#6B7280'}
-              />
-            )}
-          </TouchableOpacity>
-        </View>
-        <View style={styles.accountActions}>
-          <TouchableOpacity
-            onPress={() => {
-              if (!accountAddress) {
-                return;
-              }
-              Clipboard.setString(accountAddress);
-              Toast.show(t('walletHome.header.addressCopied'));
-            }}
-            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Icon type={AppIcons.Feather} name={'copy'} size={16} color={'#6B7280'} />
-          </TouchableOpacity>
-          {/* <Icon
-            type={AppIcons.Feather}
-            name={'more-vertical'}
-            size={16}
-            color={'#6B7280'}
-            style={styles.accountActionSecond}
-          /> */}
-        </View>
+          </>
+        ) : (
+          <>
+            <View ref={chipRef} collapsable={false} style={styles.chipMeasureWrap}>
+              <TouchableOpacity
+                onPress={openDropdown}
+                activeOpacity={0.9}
+                style={[styles.accountChip, ROW_LTR]}
+                accessibilityRole="button"
+                accessibilityLabel={t('walletHome.header.chooseWallet')}>
+                <View style={styles.accountIcon}>
+                  <Text style={styles.accountIconText}>
+                    {`A${Number(selectedWalletIndex) + 1}`}
+                  </Text>
+                </View>
+                <View style={styles.accountTextWrap}>
+                  <Text style={[styles.accountTitle, {textAlign}]} numberOfLines={1}>
+                    {displayWallet}
+                  </Text>
+                  <Text
+                    style={[styles.accountSub, {textAlign, writingDirection: 'ltr'}]}
+                    numberOfLines={1}>
+                    {shortAddress}
+                  </Text>
+                </View>
+                {loader ? (
+                  <ActivityIndicator
+                    size="small"
+                    color="#0459BA"
+                    style={styles.chevronOrSpinner}
+                  />
+                ) : (
+                  <Icon
+                    type={AppIcons.Feather}
+                    name={dropdownOpen ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={'#6B7280'}
+                    style={styles.chevronOrSpinner}
+                  />
+                )}
+              </TouchableOpacity>
+            </View>
+            <View style={styles.accountActions}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!accountAddress) {
+                    return;
+                  }
+                  Clipboard.setString(accountAddress);
+                  Toast.show(t('walletHome.header.addressCopied'));
+                }}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <Icon
+                  type={AppIcons.Feather}
+                  name={'copy'}
+                  size={16}
+                  color={'#6B7280'}
+                />
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </View>
 
       <Modal
@@ -342,13 +413,26 @@ const HomeHeader = props => {
       </Modal>
 
       <View style={styles.balanceCard}>
-        <View style={[styles.balanceTop, {flexDirection: rowDirection}]}>
-          <Text style={[styles.balanceLabel, {textAlign}]}>
-            {t('walletHome.header.totalBalance')}
-          </Text>
-          <Text style={[styles.upChip, {writingDirection}]}>
-            {walletBalanceMeta.chipLabel}
-          </Text>
+        <View style={[styles.balanceTop, ROW_LTR]}>
+          {isRtl ? (
+            <>
+              <Text style={[styles.upChip, {writingDirection}]}>
+                {walletBalanceMeta.chipLabel}
+              </Text>
+              <Text style={[styles.balanceLabel, {textAlign, flex: 1}]}>
+                {t('walletHome.header.totalBalance')}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.balanceLabel, {textAlign, flex: 1}]}>
+                {t('walletHome.header.totalBalance')}
+              </Text>
+              <Text style={[styles.upChip, {writingDirection}]}>
+                {walletBalanceMeta.chipLabel}
+              </Text>
+            </>
+          )}
         </View>
         {loader ? (
           <NumberSkeleton
@@ -359,7 +443,14 @@ const HomeHeader = props => {
           />
         ) : (
           <Text
-            style={[styles.balanceValue, {textAlign, writingDirection: 'ltr'}]}>
+            style={[
+              styles.balanceValue,
+              {
+                textAlign,
+                writingDirection: 'ltr',
+                alignSelf: isRtl ? 'flex-end' : 'flex-start',
+              },
+            ]}>
             {defaultCurrency}
             {isNaN(convertBal) == false ? convertBal : 0}
           </Text>
@@ -371,7 +462,15 @@ const HomeHeader = props => {
             style={styles.balanceSubSkeleton}
           />
         ) : (
-          <Text style={[styles.balanceSub, {textAlign, writingDirection: 'ltr'}]}>
+          <Text
+            style={[
+              styles.balanceSub,
+              {
+                textAlign,
+                writingDirection: 'ltr',
+                alignSelf: isRtl ? 'flex-end' : 'flex-start',
+              },
+            ]}>
             {walletBalanceMeta.subLabel}
           </Text>
         )}
@@ -408,7 +507,7 @@ const HomeHeader = props => {
         </View> */}
       </View>
 
-      <View style={[styles.actionsRow, {flexDirection: rowDirection}]}>
+      <View style={[styles.actionsRow, ROW_LTR, isRtl && styles.actionsRowRtl]}>
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
@@ -417,7 +516,9 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'trending-up'} size={20} color={'#16A34A'} />
           </View>
-          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+          <Text
+            style={[styles.actionText, {writingDirection, textAlign: 'center'}]}
+            numberOfLines={1}>
             {t('walletHome.header.actions.staking')}
           </Text>
         </TouchableOpacity>
@@ -430,7 +531,9 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'shuffle'} size={20} color={'#111827'} />
           </View>
-          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+          <Text
+            style={[styles.actionText, {writingDirection, textAlign: 'center'}]}
+            numberOfLines={1}>
             {t('walletHome.header.actions.swap')}
           </Text>
         </TouchableOpacity>
@@ -445,7 +548,9 @@ const HomeHeader = props => {
               <Icon type={AppIcons.Feather} name={'send'} size={20} color={'#0EA5E9'} />
             </View>
           </View>
-          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+          <Text
+            style={[styles.actionText, {writingDirection, textAlign: 'center'}]}
+            numberOfLines={1}>
             {t('walletHome.header.actions.send')}
           </Text>
         </TouchableOpacity>
@@ -458,7 +563,9 @@ const HomeHeader = props => {
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'download'} size={20} color={'#EA580C'} />
           </View>
-          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+          <Text
+            style={[styles.actionText, {writingDirection, textAlign: 'center'}]}
+            numberOfLines={1}>
             {t('walletHome.header.actions.receive')}
           </Text>
         </TouchableOpacity>
@@ -474,7 +581,9 @@ const HomeHeader = props => {
               resizeMode="contain"
             />
           </View>
-          <Text style={[styles.actionText, {writingDirection}]} numberOfLines={1}>
+          <Text
+            style={[styles.actionText, {writingDirection, textAlign: 'center'}]}
+            numberOfLines={1}>
             {t('walletHome.header.actions.scan')}
           </Text>
         </TouchableOpacity>
@@ -503,11 +612,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   brand: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: Fonts.Bold,
     color: '#1D6FB8',
     fontSize: 16,
   },
-  topActions: {flexDirection: 'row', alignItems: 'center'},
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    marginStart: 8,
+  },
   topActionGap: {marginStart: 10},
   avatarWrap: {
     width: 28,
@@ -520,9 +636,8 @@ const styles = StyleSheet.create({
   avatar: {width: '100%', height: '100%'},
   accountRow: {
     marginTop: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   chipMeasureWrap: {
     flex: 1,
@@ -552,7 +667,6 @@ const styles = StyleSheet.create({
   accountTitle: {fontFamily: Fonts.Bold, fontSize: 16, color: '#111827'},
   accountSub: {fontFamily: Fonts.Medium, fontSize: 12, color: '#6B7280', marginTop: 2},
   accountActions: {
-    marginStart: 10,
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 0,
@@ -567,7 +681,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8F5FA',
     padding: 12,
   },
-  balanceTop: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  balanceTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+  },
   balanceLabel: {fontFamily: Fonts.Medium, color: '#1F2937', fontSize: 15},
   upChip: {
     backgroundColor: '#26C281',
@@ -612,6 +731,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 6,
+    width: '100%',
+  },
+  actionsRowRtl: {
+    flexDirection: 'row-reverse',
   },
   actionItem: {alignItems: 'center', flex: 1, minWidth: 0},
   actionIconWrap: {

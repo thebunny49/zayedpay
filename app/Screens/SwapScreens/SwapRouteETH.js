@@ -4,6 +4,7 @@ import BEP20ABI from '../../ABI/BEP20.json';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
 import {transferCrypto} from '../../BlockChainActions/Wallet';
 import {convert} from '../../Global/Helper/convert';
+import {fromWei, hexWeiToNumber, multiplyWeiValues, weiToIntegerString} from '../../Global/Helper/bigIntSafe';
 
 var web3 = new Web3(WalletConstants.ETH_RPC);
 
@@ -22,10 +23,10 @@ export async function swapBalances(fromData, toData, wallet) {
       var toBal = await toContract.methods.balanceOf(wallet).call();
 
       return {
-        fromBalanceOf: fromBal,
-        fromBalance: fromBal / 10 ** parseFloat(fromData.decimals),
-        toBalanceOf: toBal,
-        toBalance: toBal / 10 ** parseFloat(toData.decimals),
+        fromBalanceOf: weiToIntegerString(fromBal),
+        fromBalance: fromWei(fromBal, fromData.decimals),
+        toBalanceOf: weiToIntegerString(toBal),
+        toBalance: fromWei(toBal, toData.decimals),
       };
     } else if (
       fromData &&
@@ -39,10 +40,10 @@ export async function swapBalances(fromData, toData, wallet) {
       var toBal = await toContract.methods.balanceOf(wallet).call();
 
       return {
-        fromBalanceOf: parseFloat(fromBal),
-        fromBalance: parseFloat(fromBal) / 10 ** 18,
-        toBalanceOf: toBal,
-        toBalance: toBal / 10 ** parseFloat(toData.decimals),
+        fromBalanceOf: weiToIntegerString(fromBal),
+        fromBalance: fromWei(fromBal, 18),
+        toBalanceOf: weiToIntegerString(toBal),
+        toBalance: fromWei(toBal, toData.decimals),
       };
     } else if (
       toData &&
@@ -56,10 +57,10 @@ export async function swapBalances(fromData, toData, wallet) {
       let toBal = await web3.eth.getBalance(wallet);
 
       return {
-        fromBalanceOf: fromBal,
-        fromBalance: fromBal / 10 ** parseFloat(fromData.decimals),
-        toBalanceOf: toBal,
-        toBalance: toBal / 10 ** 18,
+        fromBalanceOf: weiToIntegerString(fromBal),
+        fromBalance: fromWei(fromBal, fromData.decimals),
+        toBalanceOf: weiToIntegerString(toBal),
+        toBalance: fromWei(toBal, 18),
       };
     }
   } catch (err) {
@@ -90,17 +91,16 @@ export async function getUserBalance(
       let Bal = await web3.eth.getBalance(wallet);
       console.log(Bal, '>>>>>>>>>>>>>>>>?');
       return {
-        balance: Bal / 10 ** 18,
-        balanceOf: Bal,
+        balance: fromWei(Bal, 18),
+        balanceOf: weiToIntegerString(Bal),
       };
     } else {
       var Contract = new web3.eth.Contract(BEP20ABI, passedAddress);
       const rawBal = await Contract.methods.balanceOf(wallet).call();
-      const Bal = String(rawBal);
-      const balVal = parseFloat(Bal) / 10 ** decimals;
+      const balVal = fromWei(rawBal, decimals);
       return {
         balance: balVal.toString(),
-        balanceOf: Bal,
+        balanceOf: weiToIntegerString(rawBal),
       };
     }
   } catch (err) {
@@ -131,7 +131,7 @@ export async function swapping(
     web3.eth.accounts.wallet.add(account);
 
     var BNBBal = await web3.eth.getBalance(address);
-    BNBBal = BNBBal / 10 ** 18;
+    BNBBal = fromWei(BNBBal, 18);
 
     var result = {};
     var Contract = new web3.eth.Contract(RouterABI, WalletConstants.ETHRouter);
@@ -390,8 +390,7 @@ export async function gasCalculation() {
     let gasPrice = await web3.eth.getGasPrice();
     // console.log(gasPrice, 'gasPricegasPricegasPrice');
     let gasLimit = 50000;
-    var gasCal = gasPrice * gasLimit;
-    return gasCal;
+    return multiplyWeiValues(gasPrice, gasLimit);
   } catch (err) {
     console.log('gasCalculation err', err);
     return 0;
@@ -420,7 +419,7 @@ export async function getEstimateGasSwap(
     web3.eth.accounts.wallet.add(account);
 
     var BNBBal = await web3.eth.getBalance(address);
-    BNBBal = BNBBal / 10 ** 18;
+    BNBBal = fromWei(BNBBal, 18);
 
     var result = {};
     var Contract = new web3.eth.Contract(RouterABI, WalletConstants.BNBRouter);
@@ -542,8 +541,8 @@ export async function getBnbBalance(wallet) {
   try {
     let Bal = await web3.eth.getBalance(wallet);
     return {
-      balance: Bal / 10 ** 18,
-      balanceOf: Bal,
+      balance: fromWei(Bal, 18),
+      balanceOf: weiToIntegerString(Bal),
     };
   } catch (err) {
     return {

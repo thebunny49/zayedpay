@@ -1,12 +1,16 @@
+import axios from 'axios';
 import isEmpty from './isEmpty';
 import {updateCurrencyData} from '../../api/Actions';
+import {getCoingeckoIdForSymbol} from '../../config/Wallet/CoingeckoIds';
 import {
   getBalance,
   getBalanceMultiCall,
 } from '../../BlockChainActions/getBalance';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
+import {enrichTokenIconMeta} from '../../config/Wallet/tokenIconMeta';
+import {getCustomNetworks} from '../../BlockChainActions/NetworkStore';
 
-const FIAT_CACHE_TTL_MS = 60000;
+const FIAT_CACHE_TTL_MS = 120000;
 
 let fiatPriceCache = {
   fiatSymbol: '',
@@ -15,8 +19,131 @@ let fiatPriceCache = {
   fetchedAt: 0,
 };
 
+function normalizeContractAddress(addr) {
+  return String(addr || '').trim().toLowerCase();
+}
+
 function fiatEntryKey(item) {
-  return `${item?.capId || ''}|${item?.contractAddress || ''}|${item?.currencySymbol || ''}`;
+  return `${item?.capId || ''}|${normalizeContractAddress(item?.contractAddress)}|${String(item?.currencySymbol || '').trim().toUpperCase()}`;
+}
+
+/** Parse API / stored price for balance math (balance * fiatVal). */
+export function parseTokenFiatPrice(value) {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+/**
+ * Backend echoes stale fiatVal from the request — never send cached prices.
+ * Match response rows by capId + contract + symbol (not array index only).
+ */
+export function buildWalletPriceRequestArr(list) {
+  return (list || []).map(item => ({
+    contractAddress: item?.contractAddress ?? '',
+    currencySymbol: item?.currencySymbol,
+    imgUrl: item?.imgUrl ?? '',
+    fiatVal: 0,
+    capId: item?.capId,
+  }));
+}
+
+/**
+ * Live market prices from CoinGecko (backend /updatefiatprice can be stale, e.g. ETH ~$3555 vs ~$2135).
+ * Overwrites fiatVal for every token we can map; backend is still used for icons only.
+ */
+async function applyLiveMarketPricesFromCoingecko(list, fiatSymbol) {
+  const fiat = String(fiatSymbol || 'usd').trim().toLowerCase();
+  const ids = [
+    ...new Set(
+      (list || [])
+        .map(item => getCoingeckoIdForSymbol(item?.currencySymbol))
+        .filter(Boolean),
+    ),
+  ];
+  if (ids.length === 0) {
+    return list;
+  }
+
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(
+      ',',
+    )}&vs_currencies=${fiat}&include_24hr_change=true`;
+    const res = await axios.get(url);
+    const prices = res?.data || {};
+
+    return (list || []).map(item => {
+      const cgId = getCoingeckoIdForSymbol(item?.currencySymbol);
+      if (!cgId || !prices[cgId]) {
+        return item;
+      }
+
+      const live = parseTokenFiatPrice(prices[cgId]?.[fiat]);
+      if (live <= 0) {
+        return item;
+      }
+
+      const next = {...item, fiatVal: live};
+      const change24h = parseFloat(prices[cgId]?.[`${fiat}_24h_change`]);
+      if (Number.isFinite(change24h)) {
+        next.change = change24h;
+      }
+      return next;
+    });
+  } catch (err) {
+    console.log(err, 'applyLiveMarketPricesFromCoingecko');
+    return list;
+  }
+}
+
+/** Prefer live CoinGecko fiat when both backend and CG returned a price. */
+export function mergeCoingeckoFiatPrices(priced, cgList) {
+  const cgById = new Map();
+  (cgList || []).forEach(item => {
+    if (item?._id != null) {
+      cgById.set(item._id, item);
+    }
+  });
+
+  return (priced || []).map(item => {
+    const cg = cgById.get(item._id);
+    const live = cg ? parseTokenFiatPrice(cg.fiatVal) : 0;
+    if (live <= 0) {
+      return item;
+    }
+    return {
+      ...item,
+      fiatVal: live,
+      change: cg.change ?? item.change,
+    };
+  });
+}
+
+export function applyFiatPricesFromApiResponse(list, currencyListRes) {
+  const priceByKey = new Map();
+  (currencyListRes || []).forEach(row => {
+    if (row) {
+      priceByKey.set(fiatEntryKey(row), row);
+    }
+  });
+
+  return (list || []).map((item, index) => {
+    const matched =
+      priceByKey.get(fiatEntryKey(item)) ?? currencyListRes?.[index];
+    if (!matched) {
+      return item;
+    }
+
+    const next = {
+      ...item,
+      imgUrl: matched.imgUrl === '' ? '' : matched.imgUrl ?? item.imgUrl,
+      fiatVal: parseTokenFiatPrice(matched.fiatVal),
+    };
+    const parsedChange = parseFloat(matched.change);
+    if (Number.isFinite(parsedChange)) {
+      next.change = parsedChange;
+    }
+    return next;
+  });
 }
 
 function buildWalletTokenKey(fiatSymbol, walletArr) {
@@ -90,6 +217,18 @@ export function getWalletTokensFingerprint(walletDetails, walletIndex) {
     .join(',');
 }
 
+/** True when Redux/persisted home list matches the active wallet's enabled tokens. */
+export function isWalletListCacheValid(cachedList, fingerprint) {
+  if (!fingerprint || isEmpty(cachedList)) {
+    return false;
+  }
+  const cachedIds = (cachedList || [])
+    .map(t => String(t?._id ?? ''))
+    .sort()
+    .join(',');
+  return cachedIds === fingerprint;
+}
+
 export function getEnabledWalletTokens(walletDetails, walletIndex) {
   const list = [];
   const walletRow = walletDetails?.[walletIndex];
@@ -115,76 +254,161 @@ function cloneTokenList(data) {
   return (data || []).map(item => ({...item}));
 }
 
+function hasTokenContract(item) {
+  return normalizeContractAddress(item?.contractAddress) !== '';
+}
+
+/** Only true native coins (empty contract + known symbol/type) — not every empty-contract row. */
+function isNativeCoinToken(item) {
+  if (hasTokenContract(item)) {
+    return false;
+  }
+  const sym = String(item?.currencySymbol || '')
+    .trim()
+    .toUpperCase();
+  if (sym === 'ETH') {
+    return item?.tokenType === 'ERC20' || item?.evmType === 'ETH';
+  }
+  if (sym === 'BNB') {
+    return item?.tokenType === 'BEP20' || item?.evmType === 'BNB';
+  }
+  if (sym === 'BTC') {
+    return item?.tokenType === 'BTC' || item?.evmType === 'BTC';
+  }
+  if (sym === 'TRX') {
+    return item?.tokenType === 'TRC20';
+  }
+  return false;
+}
+
+function isBep20ContractToken(item) {
+  if (!hasTokenContract(item)) {
+    return false;
+  }
+  return item?.tokenType === 'BEP20' || item?.evmType === 'BNB';
+}
+
+function isErc20ContractToken(item) {
+  if (!hasTokenContract(item)) {
+    return false;
+  }
+  if (isBep20ContractToken(item) || isTrc20ContractToken(item)) {
+    return false;
+  }
+  // ERC20 / L2 tokens and catalog rows with contract only → ETH multicall.
+  return true;
+}
+
+function isTrc20ContractToken(item) {
+  return (
+    hasTokenContract(item) &&
+    item?.tokenType === 'TRC20' &&
+    item?.evmType !== 'ETH' &&
+    item?.evmType !== 'BNB'
+  );
+}
+
+/** Rows that must not use ETH native balance (e.g. ARB with missing contract in catalog). */
+function isUnconfiguredToken(item) {
+  return (
+    !isNativeCoinToken(item) &&
+    !isErc20ContractToken(item) &&
+    !isBep20ContractToken(item) &&
+    !isTrc20ContractToken(item)
+  );
+}
+
 function filterTokenGroups(currencyList) {
-  const filteredNetworks = currencyList?.filter(item => {
-    if (
-      item?.contractAddress == '' ||
-      (item?.evmType != 'ETH' && item?.evmType != 'BNB')
-    ) {
-      return true;
-    }
-    return false;
+  const list = currencyList || [];
+  return {
+    filteredNetworks: list.filter(isNativeCoinToken),
+    filteredTokensErc20: list.filter(isErc20ContractToken),
+    filteredTokensBep20: list.filter(isBep20ContractToken),
+    filteredTrc20: list.filter(isTrc20ContractToken),
+    unconfigured: list.filter(isUnconfiguredToken),
+  };
+}
+
+function zeroBalanceFields(item) {
+  return {...item, balance: 0, accurateBal: 0};
+}
+
+/** Preserve input order and include every token (nothing dropped from multicall grouping). */
+function assembleOnChainResults(originalList, fetchedById) {
+  return (originalList || []).map(item => {
+    const row = fetchedById.get(item?._id);
+    return row != null ? row : zeroBalanceFields(item);
   });
-  const filteredTokensErc20 = currencyList?.filter(item => {
-    if (
-      item?.contractAddress != '' &&
-      item?.evmType == 'ETH' &&
-      item?.tokenType == 'ERC20'
-    ) {
-      return true;
-    }
-    return false;
-  });
-  const filteredTokensBep20 = currencyList?.filter(item => {
-    if (
-      item?.contractAddress != '' &&
-      item?.evmType == 'BNB' &&
-      item?.tokenType === 'BEP20'
-    ) {
-      return true;
-    }
-    return false;
-  });
-  return {filteredNetworks, filteredTokensErc20, filteredTokensBep20};
 }
 
 /** On-chain balances only (multicall + parallel native fetches). */
 export async function fetchOnChainBalances(data) {
   const currencyList = cloneTokenList(data);
-  const {filteredNetworks, filteredTokensErc20, filteredTokensBep20} =
-    filterTokenGroups(currencyList);
+  const {
+    filteredNetworks,
+    filteredTokensErc20,
+    filteredTokensBep20,
+    filteredTrc20,
+    unconfigured,
+  } = filterTokenGroups(currencyList);
+
+  const customNetworks = await getCustomNetworks();
+  const balanceOptions = {customNetworks};
 
   const [ethMulti, bnbMulti] = await Promise.all([
-    getBalanceMultiCall(filteredTokensErc20, WalletConstants.ETH_RPC),
-    getBalanceMultiCall(filteredTokensBep20, WalletConstants.BNB_RPC),
+    filteredTokensErc20.length > 0
+      ? getBalanceMultiCall(filteredTokensErc20, WalletConstants.ETH_RPC)
+      : Promise.resolve({result: []}),
+    filteredTokensBep20.length > 0
+      ? getBalanceMultiCall(filteredTokensBep20, WalletConstants.BNB_RPC)
+      : Promise.resolve({result: []}),
   ]);
   const erc20Result = ethMulti?.result || [];
   const bep20Result = bnbMulti?.result || [];
 
   await Promise.all(
     filteredNetworks.map(async (item, index) => {
-      const {balance, accurateBal} = await getBalance(item);
+      const {balance, accurateBal} = await getBalance(item, balanceOptions);
       filteredNetworks[index].balance = parseFloat(balance);
       filteredNetworks[index].accurateBal = accurateBal;
     }),
   );
 
-  return [...filteredNetworks, ...erc20Result, ...bep20Result];
+  await Promise.all(
+    filteredTrc20.map(async (item, index) => {
+      const {balance, accurateBal} = await getBalance(item, balanceOptions);
+      filteredTrc20[index].balance = parseFloat(balance);
+      filteredTrc20[index].accurateBal = accurateBal;
+    }),
+  );
+
+  unconfigured.forEach((item, index) => {
+    unconfigured[index] = zeroBalanceFields(item);
+  });
+
+  const fetchedById = new Map();
+  [
+    ...filteredNetworks,
+    ...erc20Result,
+    ...bep20Result,
+    ...filteredTrc20,
+    ...unconfigured,
+  ].forEach(item => {
+    if (item?._id != null) {
+      fetchedById.set(item._id, item);
+    }
+  });
+
+  return assembleOnChainResults(currencyList, fetchedById);
 }
 
 export async function fetchFiatPrices(data, fiatSymbol, {forceRefresh = false} = {}) {
-  const list = cloneTokenList(data);
+  const list = cloneTokenList(data).map(enrichTokenIconMeta);
   if (isEmpty(list)) {
     return list;
   }
 
-  const partDta = list.map(item => ({
-    contractAddress: item?.contractAddress,
-    currencySymbol: item?.currencySymbol,
-    imgUrl: item?.imgUrl,
-    fiatVal: item?.fiatVal,
-    capId: item?.capId,
-  }));
+  const partDta = buildWalletPriceRequestArr(list);
 
   if (!forceRefresh && applyFiatCacheToData(list, fiatSymbol, partDta)) {
     return list;
@@ -195,15 +419,15 @@ export async function fetchFiatPrices(data, fiatSymbol, {forceRefresh = false} =
       fiatSymbol,
       walletArr: partDta,
     };
-    const {currencyListRes = []} = await updateCurrencyData(params);
-
-    for (let c = 0; c < list.length; c++) {
-      list[c].imgUrl =
-        currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-      list[c].fiatVal =
-        currencyListRes[c]?.fiatVal ?? list[c]?.fiatVal ?? 0;
-    }
-    storeFiatCache(fiatSymbol, partDta, list);
+    const [apiRes, cgPriced] = await Promise.all([
+      updateCurrencyData(params),
+      applyLiveMarketPricesFromCoingecko(list, fiatSymbol),
+    ]);
+    const currencyListRes = apiRes?.currencyListRes ?? [];
+    let priced = applyFiatPricesFromApiResponse(list, currencyListRes);
+    priced = mergeCoingeckoFiatPrices(priced, cgPriced);
+    storeFiatCache(fiatSymbol, partDta, priced);
+    return priced;
   } catch (err) {
     console.log(err, 'err on fetchFiatPrices');
   }
@@ -251,7 +475,7 @@ function mergePricedWithBalances(balancedItems, pricedItems) {
     return {
       ...item,
       imgUrl: priced.imgUrl == '' ? '' : priced.imgUrl ?? item.imgUrl,
-      fiatVal: priced.fiatVal ?? item.fiatVal ?? 0,
+      fiatVal: parseTokenFiatPrice(priced.fiatVal ?? item.fiatVal),
     };
   });
 }
@@ -269,12 +493,14 @@ export async function fetchWalletBalances(
     return [];
   }
 
+  const tokenList = (data || []).map(enrichTokenIconMeta);
+
   const [pricedList, onChainList] = await Promise.all([
-    fetchFiatPrices(data, fiatSymbol, {forceRefresh: forcePriceRefresh}),
-    fetchOnChainBalances(data),
+    fetchFiatPrices(tokenList, fiatSymbol, {forceRefresh: forcePriceRefresh}),
+    fetchOnChainBalances(tokenList),
   ]);
 
   const merged = mergePricedWithBalances(onChainList, pricedList);
-  const ordered = updateResultOrder(merged, data);
+  const ordered = updateResultOrder(merged, tokenList);
   return sortFiatValByBalance(ordered);
 }

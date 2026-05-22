@@ -3,16 +3,22 @@ import {
   View,
   Text,
   SafeAreaView,
-  TouchableOpacity,
   FlatList,
   StyleSheet,
 } from 'react-native';
+import AppTouchable from '../../../../Global/Components/AppTouchable';
 import {Colors} from '../../../../Global/Theme/Colors';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {useDispatch, useSelector} from 'react-redux';
 import Search from '../../../../Global/Components/Search';
 import {useFocusEffect} from '@react-navigation/native';
 import {addCurrencyDetails} from '../../../../Redux/Actions/walletDetailsAction';
+import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
+import {
+  fetchWalletBalances,
+  getEnabledWalletTokens,
+  parseTokenFiatPrice,
+} from '../../../../Global/Helper/walletBalanceFetch';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
@@ -170,33 +176,65 @@ const SendList = props => {
   const dispatch = useDispatch();
   const setWalletDetailsinRedux = item => dispatch(addCurrencyDetails(item));
 
-  const currencyListFromRedux = useSelector(
-    state => state.selectedCurrencyListReducer.selectedList,
+  const walletDetails = useSelector(state => state.walletReducer.walletList);
+  const selectedWalletIndex = useSelector(
+    state => state.walletIndexReducer.index,
   );
 
   useFocusEffect(
     React.useCallback(() => {
-      setState({
-        data: currencyListFromRedux,
-        loading: false,
-      });
-      let sum = 0;
-      for (let i = 0; i < currencyListFromRedux.length; i++) {
-        sum += currencyListFromRedux[i].balance;
-      }
+      let cancelled = false;
 
-      // console.log('sum', sum);
-      if (sum > 0) {
-        if (!isEmpty(defaultCurrencyRedux)) {
-          getDefaultCurrency();
+      const loadList = async () => {
+        setState(prev => ({...prev, loading: true}));
+        const fiatSymbol = defaultCurrencyRedux?.symbol;
+        let tokens = getEnabledWalletTokens(walletDetails, selectedWalletIndex);
+
+        if (isEmpty(tokens) || isEmpty(fiatSymbol)) {
+          if (!cancelled) {
+            setState({data: [], loading: false});
+            setBalValStatus(false);
+          }
+          return;
         }
 
-        setBalValStatus(true);
-      } else {
-        setBalValStatus(false);
-      }
-      return () => {};
-    }, [defaultCurrencyRedux]),
+        try {
+          const list = await fetchWalletBalances(tokens, fiatSymbol, {
+            forcePriceRefresh: true,
+          });
+          if (cancelled) {
+            return;
+          }
+          dispatch(selectedCurrencyList(list));
+          setState({data: list, loading: false});
+
+          let sum = 0;
+          for (let i = 0; i < list.length; i++) {
+            sum += parseFloat(list[i]?.balance) || 0;
+          }
+
+          if (sum > 0) {
+            if (!isEmpty(defaultCurrencyRedux)) {
+              getDefaultCurrency();
+            }
+            setBalValStatus(true);
+          } else {
+            setBalValStatus(false);
+          }
+        } catch (e) {
+          console.log(e, 'SendList fetch balances');
+          if (!cancelled) {
+            setState({data: [], loading: false});
+            setBalValStatus(false);
+          }
+        }
+      };
+
+      loadList();
+      return () => {
+        cancelled = true;
+      };
+    }, [walletDetails, selectedWalletIndex, defaultCurrencyRedux, dispatch]),
   );
 
   //get DefaultCurrency from db
@@ -208,11 +246,12 @@ const SendList = props => {
 
   const _renderItem = ({item, index}) => {
     return (
-      <TouchableOpacity
+      <AppTouchable
         onPress={() => {
           setWalletDetailsinRedux(item);
           navigation.navigate('WalletSend');
-        }}>
+        }}
+        style={{borderRadius: 14, overflow: 'hidden'}}>
         <View
           style={[
             style.tokenCard,
@@ -273,19 +312,10 @@ const SendList = props => {
                 <Text
                   style={[style.fiatValue, {textAlign}]}>
                   {defaultCurrency}
-                  {isNaN(parseFloat(item.fiatVal).toFixed(2)) == false
-                    ? parseFloat(item.fiatVal).toFixed(2)
-                    : 0}
+                  {parseTokenFiatPrice(item.fiatVal).toFixed(2)}
                 </Text>
 
-                <Text
-                  style={{
-                    ...style.changeText,
-                    color: item.change > 0 ? Colors.GREEN : Colors.RED,
-                  }}>
-                  {item.change > 0 && '+'}
-                  {item.change != '' ? item.change + '%' : ''}
-                </Text>
+              
               </View>
               <View style={[style.fiatRightWrap, {alignItems: endAlign}]}>
                 <View
@@ -296,7 +326,9 @@ const SendList = props => {
                     <Text
                       style={[style.fiatTotal, {textAlign}]}>
                       {defaultCurrency}
-                      {(item.balance * parseFloat(item?.fiatVal)).toFixed(2)}
+                      {(
+                        item.balance * parseTokenFiatPrice(item?.fiatVal)
+                      ).toFixed(2)}
                     </Text>
                   </>
                 </View>
@@ -304,7 +336,7 @@ const SendList = props => {
             </View>
           </View>
         </View>
-      </TouchableOpacity>
+      </AppTouchable>
     );
   };
   return (

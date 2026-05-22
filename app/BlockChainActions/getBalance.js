@@ -37,10 +37,10 @@ const getBalanceMultiCall = async (tokenList, rpcUrl) => {
 
   //format multicall result
   for (var p2 = 0; p2 < tokenList.length; p2++) {
-    var decimals = tokenList[p2].decimal;
+    var decimals = tokenList[p2].decimal || 18;
 
-    var bal = await getFormatMulticall(balanceResult, 'tokenBalances-' + p2, 0);
-    bal = bal && bal.hex ? bal.hex / 10 ** decimals : 0;
+    var raw = await getFormatMulticall(balanceResult, 'tokenBalances-' + p2, 0);
+    var bal = parseMulticallBalance(raw, decimals);
 
     tokenList[p2].balance = bal;
     tokenList[p2].accurateBal = parseFloat(bal);
@@ -52,6 +52,32 @@ const getBalanceMultiCall = async (tokenList, rpcUrl) => {
     status: true,
   };
 };
+
+/** Normalize multicall return (BigInt / hex object / number) to token units. */
+function parseMulticallBalance(raw, decimals) {
+  if (raw == null || raw === '') {
+    return 0;
+  }
+  let wei = 0;
+  if (typeof raw === 'bigint') {
+    wei = Number(raw);
+  } else if (typeof raw === 'object' && raw.hex != null) {
+    const hex = raw.hex;
+    wei =
+      typeof hex === 'bigint'
+        ? Number(hex)
+        : parseInt(String(hex).replace(/^0x/i, ''), 16);
+  } else if (typeof raw === 'object' && raw._hex != null) {
+    wei = parseInt(String(raw._hex).replace(/^0x/i, ''), 16);
+  } else {
+    wei = Number(raw);
+  }
+  if (!Number.isFinite(wei)) {
+    return 0;
+  }
+  const dec = parseFloat(decimals) || 18;
+  return wei / 10 ** dec;
+}
 
 export async function getFormatMulticall(results, name, pos) {
   try {
@@ -72,7 +98,7 @@ export async function getFormatMulticall(results, name, pos) {
   }
 }
 
-const getBalance = async currencyDetails => {
+const getBalance = async (currencyDetails, options = {}) => {
   let currencyName = currencyDetails?.currencyName;
   let tokenType = currencyDetails?.tokenType;
   let evmType = currencyDetails?.evmType;
@@ -81,6 +107,7 @@ const getBalance = async currencyDetails => {
     currencyName: currencyName,
     tokenType: tokenType,
     evmType: evmType,
+    customNetworks: options.customNetworks,
   };
 
   const {rpcUrl} = await getEvmRpcURls(params);

@@ -2,7 +2,6 @@ import React, {useEffect, useState, useContext} from 'react';
 import {
   Text,
   View,
-  TouchableHighlight,
   SafeAreaView,
   StyleSheet,
   ScrollView,
@@ -16,18 +15,20 @@ import {useSelector} from 'react-redux';
 import {useFocusEffect} from '@react-navigation/native';
 import QRCode from 'react-native-qrcode-svg';
 import Toast from 'react-native-simple-toast';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppButton from '../../../../Global/Components/AppButton';
+import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import RNScreenshotPrevent, {
   addListener,
 } from 'react-native-screenshot-prevent';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const ShowWalletPhrase = props => {
   const [selectedMnemonic, setSelectedMnemonic] = useState([]);
   const [copyVal, seedCopyFunc] = useState('');
   const [qrdata, setQrData] = useState('');
-  //redux
+
   const selectedWalletNameDetails = useSelector(
     state => state.walletNameEditReducer.walletName,
   );
@@ -39,24 +40,28 @@ const ShowWalletPhrase = props => {
     setQrData(selectedWalletNameDetails.item.mnemonic);
   }, [selectedWalletNameDetails]);
 
-  //theme config
   const theme = useContext(themeContext);
+  const {textAlign, rowDirection} = useDirection();
   const style = styles(theme);
+
+  const cardBg = theme.PrimaryCardColor || theme.cardBackground;
+  const borderColor = theme.theme === 'dark' ? '#2D3440' : '#E8ECF2';
+  const iconBg =
+    theme.theme === 'dark' ? 'rgba(4, 89, 186, 0.22)' : Colors.CARDCOLOR;
 
   useFocusEffect(
     React.useCallback(() => {
       const onBackPress = () => {
         props.navigation.navigate('ShowWalletDetails');
       };
-      // Add Event Listener for hardwareBackPress
       BackHandler.addEventListener('hardwareBackPress', onBackPress);
 
       return () => {
-        // Once the Screen gets blur Remove Event Listener
         BackHandler.removeEventListener('hardwareBackPress', onBackPress);
       };
     }, []),
   );
+
   useEffect(() => {
     RNScreenshotPrevent.enabled(true);
     const subscription = addListener(() => {
@@ -73,51 +78,25 @@ const ShowWalletPhrase = props => {
       RNScreenshotPrevent.disableSecureView();
     };
   }, []);
-  /**
-   * add item for dynamic interests
-   */
-  const Item = ({item, count, onPress, textColor, backgroundColor}) => (
-    <TouchableHighlight
-      onPress={onPress}
-      style={{
-        backgroundColor: backgroundColor,
-        borderColor: Colors.GREY,
-        marginRight: 10,
-        marginTop: 12,
-        alignItems: 'center',
-        borderStyle: 'solid',
-        paddingHorizontal: 12,
-        borderRadius: 5,
-        paddingVertical: 8,
-      }}>
-      <Text
-        style={{
-          paddingHorizontal: 5,
-          color: textColor,
-          fontSize: 14,
-          fontFamily: Fonts.semiBold,
-        }}>
-        {count + 1}.{item}
-      </Text>
-    </TouchableHighlight>
-  );
 
-  /**
-   * map interests in the array
-   */
   const mapData = () => {
     return selectedMnemonic.map((item, index) => {
-      const backgroundColor = item.checked ? Colors.PRIMARY : Colors.WHITE;
-      const color = item.checked ? Colors.WHITE : Colors.GREY;
-      //console.log(seedList)
+      const backgroundColor = item.checked ? Colors.PRIMARY : cardBg;
+      const color = item.checked ? Colors.WHITE : theme.text;
       return (
-        <Item
+        <View
           key={index.toString()}
-          item={item}
-          count={index}
-          backgroundColor={backgroundColor}
-          textColor={color}
-        />
+          style={[
+            style.wordChip,
+            {backgroundColor, borderColor},
+          ]}>
+          <Text style={style.wordIndex}>{index + 1}</Text>
+          <Text
+            style={[style.wordLabel, {color}]}
+            numberOfLines={1}>
+            {item}
+          </Text>
+        </View>
       );
     });
   };
@@ -129,138 +108,212 @@ const ShowWalletPhrase = props => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <AppHeader name={'View Phrase'} leftImage={'walletDetails'} />
+      <SafeAreaView style={style.topInset} />
       <SafeAreaView style={style.container}>
-        <ScrollView>
-          <View style={{marginTop: '10%'}}>
-            <View style={{marginHorizontal: 20}}>
-              <Text style={style.pharseTxt}>Your Recovery Phrase</Text>
-              <Text style={style.des}>
-                Copy these Recovery phrases in the same order and stored them in
-                a safe place
-              </Text>
-            </View>
-            <View style={style.mapData}>{mapData()}</View>
+        <AppMainHeader name="Recovery phrase" leftImage="walletDetails" />
 
-            {/* copy btn section */}
-
-            <View style={{marginTop: 10}}>
-              <AppButton
-                borderRadius={25}
-                marginBottom={5}
-                marginTop={10}
-                width={'40%'}
-                height={40}
-                alignSelf={'center'}
-                elevation={5}
-                fontSize={12}
-                backgroundColor={theme.primary}
-                fontColor={Colors.WHITE}
-                fontFamily={Fonts.Bold}
-                value={'COPY'}
-                onPress={() => copyToClipboard()}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={style.scrollContent}>
+          <View style={style.heroBlock}>
+            <View style={[style.heroIconWrap, {backgroundColor: iconBg, borderColor}]}>
+              <Icon
+                type={AppIcons.Feather}
+                name="file-text"
+                size={28}
+                color={Colors.PRIMARY}
               />
             </View>
-            {/* notes section */}
+            <Text style={[style.title, {color: theme.text, textAlign}]}>
+              Your recovery phrase
+            </Text>
+            <Text style={[style.subtitle, {textAlign}]}>
+              Copy these words in the same order and store them in a safe place.
+            </Text>
+          </View>
 
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                fontSize: 12,
-                color: 'red',
-                marginTop: 10,
-                width: '80%',
-                textAlign: 'center',
-                alignSelf: 'center',
-              }}>
+          <View
+            style={[
+              style.phraseCard,
+              {backgroundColor: cardBg, borderColor},
+            ]}>
+            <View style={[style.phraseGrid, {flexDirection: rowDirection}]}>
+              {mapData()}
+            </View>
+          </View>
+
+          <AppButton
+            borderRadius={12}
+            marginTop={16}
+            marginBottom={4}
+            width="92%"
+            height={48}
+            alignSelf="center"
+            elevation={0}
+            fontSize={14}
+            backgroundColor={theme.primary || Colors.PRIMARY}
+            fontColor={Colors.WHITE}
+            fontFamily={Fonts.semiBold}
+            value="Copy phrase"
+            onPress={() => copyToClipboard()}
+          />
+
+          <View
+            style={[
+              style.warningCard,
+              {
+                flexDirection: rowDirection,
+                backgroundColor:
+                  theme.theme === 'dark'
+                    ? 'rgba(251, 63, 78, 0.12)'
+                    : Colors.LIGHTRED,
+                borderColor:
+                  theme.theme === 'dark' ? 'rgba(251, 63, 78, 0.35)' : '#F5C6CB',
+              },
+            ]}>
+            <Icon
+              type={AppIcons.Feather}
+              name="alert-triangle"
+              size={18}
+              color={Colors.RED}
+            />
+            <Text style={[style.warningText, {textAlign}]}>
               If someone has your secret phrase, they will have full control of
               your wallet.
             </Text>
-            <View
-              style={{
-                alignSelf: 'center',
-                justifyContent: 'center',
-                marginTop: 40,
-                backgroundColor: Colors.WHITE,
-                elevation: 10,
-                shadowColor: Colors.GREY,
-                shadowOffset: {width: 0, height: 2},
-                paddingVertical: 20,
-                paddingHorizontal: 20,
-                marginHorizontal: 40,
-                borderRadius: 10,
-                bottom: 5,
-              }}>
-              {qrdata != '' && (
-                <View style={{alignSelf: 'center'}}>
-                  <QRCode value={qrdata} />
-                </View>
-              )}
-            </View>
+          </View>
+
+          <Text style={[style.qrSectionLabel, {color: Colors.GREY, textAlign}]}>
+            QR code
+          </Text>
+          <View
+            style={[
+              style.qrCard,
+              {backgroundColor: cardBg, borderColor},
+            ]}>
+            {qrdata !== '' && (
+              <View style={style.qrInner}>
+                <QRCode value={qrdata} size={160} />
+              </View>
+            )}
           </View>
         </ScrollView>
       </SafeAreaView>
     </>
   );
 };
+
 export default ShowWalletPhrase;
 
 const styles = theme =>
   StyleSheet.create({
+    topInset: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
     },
-    scanTxt: {
-      fontFamily: Fonts.Bold,
-      fontSize: 12,
-      color: Colors.PRIMARY,
-      textAlign: 'center',
+    scrollContent: {
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 32,
     },
-    continueBtn: {
-      borderRadius: 10,
-      height: 45,
-      width: '50%',
-      alignSelf: 'center',
-      marginTop: 20,
-      backgroundColor: Colors.PRIMARY,
-    },
-    copyTxt: {
-      fontFamily: Fonts.Bold,
-      fontSize: 18,
-      color: Colors.PRIMARY,
-      textAlign: 'center',
-    },
-    copyView: {
-      marginTop: '5%',
-      flexDirection: 'row',
-      justifyContent: 'center',
+    heroBlock: {
       alignItems: 'center',
+      paddingHorizontal: 8,
+      marginBottom: 16,
     },
-    mapData: {
-      flexDirection: 'row',
+    heroIconWrap: {
+      width: 64,
+      height: 64,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      marginBottom: 12,
+    },
+    title: {
+      fontFamily: Fonts.Bold,
+      fontSize: 20,
+    },
+    subtitle: {
+      marginTop: 8,
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: Colors.GREY,
+      lineHeight: 20,
+      maxWidth: 320,
+    },
+    phraseCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 14,
+    },
+    phraseGrid: {
       flexWrap: 'wrap',
       justifyContent: 'center',
-      marginHorizontal: 10,
-      marginTop: 15,
+      gap: 8,
     },
-    des: {
+    wordChip: {
+      width: '30%',
+      minWidth: 96,
+      flexGrow: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    wordIndex: {
+      width: 22,
       fontFamily: Fonts.semiBold,
       fontSize: 12,
-      color: Colors.GREY,
-      textAlign: 'center',
-      marginHorizontal: 20,
+      color: Colors.PRIMARY,
     },
-    pharseTxt: {
+    wordLabel: {
+      flex: 1,
       fontFamily: Fonts.semiBold,
-      fontSize: 20,
-      color: theme.text,
-      textAlign: 'center',
+      fontSize: 14,
+    },
+    warningCard: {
+      alignItems: 'flex-start',
+      gap: 10,
+      marginTop: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    warningText: {
+      flex: 1,
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      lineHeight: 18,
+      color: Colors.RED,
+    },
+    qrSectionLabel: {
+      marginTop: 24,
+      marginBottom: 8,
+      marginStart: 4,
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    qrCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      paddingVertical: 24,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+    },
+    qrInner: {
+      padding: 12,
+      borderRadius: 12,
+      backgroundColor: Colors.WHITE,
     },
   });

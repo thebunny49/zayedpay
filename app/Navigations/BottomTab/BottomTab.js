@@ -1,5 +1,5 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import React, {useContext, useMemo} from 'react';
+import React, {useContext, useEffect, useMemo} from 'react';
 import {
   Image,
   Platform,
@@ -28,6 +28,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Market from '../../Screens/Market';
 import {useDirection} from '../../localization/DirectionProvider';
+import {preloadDappScripts} from '../../Global/Helper/loadDappScripts';
 
 const EmptyScreen = () => null;
 
@@ -167,10 +168,16 @@ export default function BottomTab() {
     [walletDetails, selectedWalletIndex],
   );
 
-  const TabArr = useMemo(
-    () => (filteredWallet?.length > 0 ? OptionLists : OptionLists2),
-    [filteredWallet?.length],
-  );
+  const {isRtl} = useDirection();
+
+  const TabArr = useMemo(() => {
+    const list = filteredWallet?.length > 0 ? OptionLists : OptionLists2;
+    return isRtl ? [...list].reverse() : list;
+  }, [filteredWallet?.length, isRtl]);
+
+  useEffect(() => {
+    preloadDappScripts();
+  }, []);
 
   return (
     <SafeAreaView style={{flex: 1}}>

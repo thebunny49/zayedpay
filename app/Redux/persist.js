@@ -31,6 +31,10 @@ const persistPasscodeWrongAttempt = {
   key: 'passcodeWrongAttempt',
   storage: EncryptedStorage,
 };
+const persistSelectedCurrencyList = {
+  key: 'selectedCurrencyList',
+  storage: EncryptedStorage,
+};
 
 export {
   persistWallet,
@@ -41,4 +45,5 @@ export {
   persistSecurityTimer,
   persistNotification,
   persistPasscodeWrongAttempt,
+  persistSelectedCurrencyList,
 };

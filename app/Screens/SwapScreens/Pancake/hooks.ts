@@ -28,21 +28,17 @@ import FactoryABI from '../../../ABI/FactoryABI.json';
 
 import Web3 from 'web3';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
+import {hexWeiToNumber} from '../../../Global/Helper/bigIntSafe';
 
 const provider = ethers.getDefaultProvider(WalletConstants.BNB_RPC);
 
 export const ZERO_PERCENT = new Percent('0');
 export const ONE_HUNDRED_PERCENT = new Percent('1');
-export const BETTER_TRADE_LESS_HOPS_THRESHOLD = new Percent(
-  JSBI.BigInt(50),
-  JSBI.BigInt(10000),
-);
+// Use string literals — JSBI v4 + Hermes throws if Percent gets raw JSBI values.
+export const BETTER_TRADE_LESS_HOPS_THRESHOLD = new Percent('50', '10000');
 
-const BASE_FEE = new Percent(JSBI.BigInt(25), JSBI.BigInt(10000));
-const ONE_HUNDRED_PERCENT1 = new Percent(
-  JSBI.BigInt(10000),
-  JSBI.BigInt(10000),
-);
+const BASE_FEE = new Percent('25', '10000');
+const ONE_HUNDRED_PERCENT1 = new Percent('10000', '10000');
 const INPUT_FRACTION_AFTER_FEE = ONE_HUNDRED_PERCENT1.subtract(BASE_FEE);
 
 export function formatExecutionPrice(
@@ -676,8 +672,8 @@ export function computeTradePriceBreakdown(trade?: Trade | null): {
   // the x*y=k impact
   const priceImpactWithoutFeePercent = priceImpactWithoutFeeFraction
     ? new Percent(
-        priceImpactWithoutFeeFraction?.numerator,
-        priceImpactWithoutFeeFraction?.denominator,
+        priceImpactWithoutFeeFraction.numerator.toString(),
+        priceImpactWithoutFeeFraction.denominator.toString(),
       )
     : undefined;
 
@@ -837,7 +833,7 @@ export async function getallPairs() {
     );
 
     var length = await getFormatMulticall(pairsresult, 'allPairsLength', 0);
-    length = parseInt(length.hex);
+    length = hexWeiToNumber(length.hex);
     var pairPos = [];
     for (var p = 0; p < length; p++) {
       pairPos.push({

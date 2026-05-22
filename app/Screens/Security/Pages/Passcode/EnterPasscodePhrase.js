@@ -13,86 +13,113 @@ import {Fonts} from '../../../../assets/Fonts/Fonts';
 import {useFocusEffect} from '@react-navigation/native';
 import Toast from 'react-native-simple-toast';
 import AppPasscode from '../../../../Global/Components/AppPasscode';
-import AppHeader from '../../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import {useSelector} from 'react-redux';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const EnterPasscodePhrase = props => {
-  //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
+  const {textAlign, rowDirection} = useDirection();
   const style = styles(theme);
+
+  const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
   const [enteredPin, setEnteredPin] = useState('');
   const [yourPasscode, setYourPasscode] = useState('');
-  const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
+
+  const cardBg = theme.PrimaryCardColor || theme.cardBackground;
+  const borderColor = theme.theme === 'dark' ? '#2D3440' : '#E8ECF2';
+  const iconBg =
+    theme.theme === 'dark' ? 'rgba(4, 89, 186, 0.22)' : Colors.CARDCOLOR;
 
   useFocusEffect(
     React.useCallback(() => {
+      setYourPasscode(passcodeStatus || '');
       const onBackPress = () => {
-        BackHandler.exitApp();
+        props.navigation.goBack();
         return true;
       };
-      // Add Event Listener for hardwareBackPress
       BackHandler.addEventListener('hardwareBackPress', onBackPress);
-      getPasscodeStatus();
       return () => {
-        // Once the Screen gets blur Remove Event Listener
         BackHandler.removeEventListener('hardwareBackPress', onBackPress);
       };
-    }, [passcodeStatus]),
+    }, [passcodeStatus, props.navigation]),
   );
 
   useEffect(() => {
-    if (enteredPin.length == 6) {
-      if (yourPasscode != enteredPin) {
-        setEnteredPin('');
-        Toast.show('Passcode does not match!');
-      } else if (yourPasscode == enteredPin) {
-        props.navigation.navigate('ShowWalletPhrase');
-      }
+    if (enteredPin.length !== 6) {
+      return;
     }
-  }, [enteredPin]);
-
-  //get passcode status
-  const getPasscodeStatus = () => {
-    setYourPasscode(passcodeStatus);
-  };
+    if (yourPasscode !== enteredPin) {
+      setEnteredPin('');
+      Toast.show(t('security.enterPasscodePhrase.mismatch'));
+    } else {
+      props.navigation.navigate('ShowWalletPhrase');
+    }
+  }, [enteredPin, yourPasscode, props.navigation, t]);
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: theme.primary,
-        }}
-      />
-
-      <AppHeader name={'Enter Passcode'} leftImage={'exitApp'} />
+      <SafeAreaView style={styles.topInset} />
       <SafeAreaView style={style.container}>
+        <AppMainHeader
+          name={t('security.enterPasscodePhrase.headerTitle')}
+          leftImage="backMain"
+        />
         <StatusBar
-          barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
+          barStyle={theme?.theme === 'light' ? 'dark-content' : 'light-content'}
           backgroundColor={theme.background}
         />
         <View style={style.contentWrap}>
           <View style={style.topContent}>
-            <View style={style.iconWrap}>
+            <View
+              style={[
+                style.iconWrap,
+                {backgroundColor: iconBg, borderColor},
+              ]}>
               <Icon
-                type={AppIcons.Ionicons}
-                name={'document-text-outline'}
-                color={theme.text}
-                size={26}
+                type={AppIcons.Feather}
+                name="file-text"
+                color={Colors.PRIMARY}
+                size={28}
               />
             </View>
-            <Text style={style.title}>Enter Passcode</Text>
-            <Text style={style.subtitle}>
-              Verify your identity to view recovery phrase.
+            <Text style={[style.title, {color: theme.text, textAlign}]}>
+              {t('security.enterPasscodePhrase.title')}
+            </Text>
+            <Text style={[style.subtitle, {textAlign}]}>
+              {t('security.enterPasscodePhrase.subtitle')}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              style.tipCard,
+              {
+                flexDirection: rowDirection,
+                backgroundColor: cardBg,
+                borderColor,
+              },
+            ]}>
+            <Icon
+              type={AppIcons.Feather}
+              name="shield"
+              size={16}
+              color={Colors.PRIMARY}
+            />
+            <Text style={[style.tipText, {textAlign}]}>
+              {t('security.enterPasscodePhrase.helper')}
             </Text>
           </View>
 
           <View style={style.passcodeSection}>
-            <Text style={style.progressLabel}>
-              Enter 6 digits {enteredPin?.length > 0 ? `(${enteredPin.length}/6)` : ''}
+            <Text style={[style.progressLabel, {color: theme.text, textAlign}]}>
+              {t('security.enterPasscodePhrase.progress', {
+                count: enteredPin?.length || 0,
+              })}
             </Text>
-            <Text style={style.helperText}>Keep your recovery phrase private and secure.</Text>
             <View style={style.passcodeWrap}>
               <AppPasscode
                 setPin={setEnteredPin}
@@ -107,72 +134,79 @@ const EnterPasscodePhrase = props => {
     </>
   );
 };
+
 export default EnterPasscodePhrase;
 
 const styles = theme =>
   StyleSheet.create({
+    topInset: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
     },
     contentWrap: {
       flex: 1,
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       paddingTop: 8,
-      paddingBottom: 8,
+      paddingBottom: 16,
     },
     topContent: {
-      marginTop: '12%',
+      marginTop: 24,
       alignItems: 'center',
+      paddingHorizontal: 8,
     },
     iconWrap: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 64,
+      height: 64,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(0, 0, 0, 0.04)',
       borderWidth: 1,
-      borderColor: 'rgba(0, 0, 0, 0.06)',
     },
     title: {
       marginTop: 16,
-      color: theme.text,
-      fontSize: 30,
-      fontFamily: Fonts.semiBold,
-      letterSpacing: 0.3,
+      fontSize: 22,
+      fontFamily: Fonts.Bold,
     },
     subtitle: {
       marginTop: 8,
       fontFamily: Fonts.Medium,
-      fontSize: 16,
+      fontSize: 14,
       color: Colors.GREY,
-      textAlign: 'center',
-      lineHeight: 23,
-      maxWidth: 300,
+      lineHeight: 21,
+      maxWidth: 320,
+    },
+    tipCard: {
+      alignItems: 'flex-start',
+      gap: 10,
+      marginTop: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    tipText: {
+      flex: 1,
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      lineHeight: 18,
+      color: Colors.GREY,
     },
     passcodeSection: {
       flex: 1,
-      marginTop: 36,
+      marginTop: 28,
       alignItems: 'center',
     },
     progressLabel: {
       fontFamily: Fonts.semiBold,
-      fontSize: 15,
-      color: theme.text,
-      marginBottom: 5,
-    },
-    helperText: {
-      fontFamily: Fonts.Medium,
-      fontSize: 13,
-      color: Colors.GREY,
-      marginBottom: 12,
+      fontSize: 14,
+      marginBottom: 14,
     },
     passcodeWrap: {
-      backgroundColor: 'transparent',
-      borderRadius: 20,
       width: '100%',
-      paddingTop: 2,
       paddingHorizontal: 4,
     },
   });

@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState, useCallback} from 'react';
+import React, {useEffect, useMemo, useState, useCallback, useRef} from 'react';
 import {
   FlatList,
   Image,
@@ -6,7 +6,6 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import {Fonts} from '../../assets/Fonts/Fonts';
@@ -17,38 +16,18 @@ import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../localization/DirectionProvider';
 import NumberSkeleton from '../../Global/Components/NumberSkeleton';
 import MarketListSkeleton from './Components/MarketListSkeleton';
+import AppTouchable from '../../Global/Components/AppTouchable';
+import {
+  buildMarketDisplay,
+  fetchCoinGeckoJson,
+  formatCurrency,
+  formatNumber,
+  formatPercent,
+  hasMarketDisplayValues,
+} from './marketDataHelpers';
 
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const LIST_VS_CURRENCY = 'usd';
-
-const formatNumber = value => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return '0';
-  }
-  return numeric.toLocaleString('en-US');
-};
-
-const formatCurrency = value => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return '$0.00';
-  }
-  if (numeric < 1) {
-    return `$${numeric.toFixed(6)}`;
-  }
-  return `$${numeric.toLocaleString('en-US', {
-    maximumFractionDigits: 2,
-  })}`;
-};
-
-const formatPercent = value => {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return '0.00%';
-  }
-  return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`;
-};
 
 const MarketDetailRow = ({label, value, loading, style}) => {
   const {rowDirection, textAlign, writingDirection, valueTextAlign, numericWritingDirection} =
@@ -92,10 +71,20 @@ const Market = () => {
   const [loadingInfo, setLoadingInfo] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
+  const detailRequestRef = useRef(0);
 
   const selectedToken = useMemo(
     () => tokens.find(item => item.id === selectedTokenId) || null,
     [selectedTokenId, tokens],
+  );
+
+  const marketDisplay = useMemo(
+    () => buildMarketDisplay(selectedToken, selectedTokenInfo),
+    [selectedToken, selectedTokenInfo],
+  );
+
+  const hasListMarketData = hasMarketDisplayValues(
+    buildMarketDisplay(selectedToken, null),
   );
 
   const filteredTokens = useMemo(() => {
@@ -112,20 +101,20 @@ const Market = () => {
 
   const fetchTokenList = useCallback(async () => {
     try {
-      const response = await fetch(
+      const result = await fetchCoinGeckoJson(
         `${COINGECKO_BASE_URL}/coins/markets?vs_currency=${LIST_VS_CURRENCY}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h`,
       );
-      const result = await response.json();
       const safeResult = Array.isArray(result) ? result : [];
       setTokens(safeResult);
-      if (!selectedTokenId && safeResult.length > 0) {
-        setSelectedTokenId(safeResult[0].id);
-      } else if (selectedTokenId) {
-        const exists = safeResult.some(item => item.id === selectedTokenId);
-        if (!exists && safeResult.length > 0) {
-          setSelectedTokenId(safeResult[0].id);
+      setSelectedTokenId(prev => {
+        if (!prev && safeResult.length > 0) {
+          return safeResult[0].id;
         }
-      }
+        if (prev && safeResult.some(item => item.id === prev)) {
+          return prev;
+        }
+        return safeResult[0]?.id ?? prev;
+      });
     } catch (e) {
       console.log('Market token list error', e);
       setTokens([]);
@@ -133,24 +122,31 @@ const Market = () => {
       setLoadingList(false);
       setRefreshing(false);
     }
-  }, [selectedTokenId]);
+  }, []);
 
   const fetchTokenInfo = useCallback(async tokenId => {
     if (!tokenId) {
       return;
     }
+    const requestId = ++detailRequestRef.current;
     setLoadingInfo(true);
     try {
-      const response = await fetch(
+      const result = await fetchCoinGeckoJson(
         `${COINGECKO_BASE_URL}/coins/${tokenId}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
       );
-      const result = await response.json();
+      if (requestId !== detailRequestRef.current) {
+        return;
+      }
       setSelectedTokenInfo(result);
     } catch (e) {
       console.log('Market token info error', e);
-      setSelectedTokenInfo(null);
+      if (requestId === detailRequestRef.current) {
+        setSelectedTokenInfo(null);
+      }
     } finally {
-      setLoadingInfo(false);
+      if (requestId === detailRequestRef.current) {
+        setLoadingInfo(false);
+      }
     }
   }, []);
 
@@ -158,11 +154,16 @@ const Market = () => {
     fetchTokenList();
   }, [fetchTokenList]);
 
+  // Stagger detail fetch after list loads to reduce CoinGecko rate-limit failures on some devices.
   useEffect(() => {
-    if (selectedTokenId) {
-      fetchTokenInfo(selectedTokenId);
+    if (!selectedTokenId || loadingList) {
+      return;
     }
-  }, [selectedTokenId, fetchTokenInfo]);
+    const timer = setTimeout(() => {
+      fetchTokenInfo(selectedTokenId);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [selectedTokenId, loadingList, fetchTokenInfo]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -172,17 +173,19 @@ const Market = () => {
     }
   };
 
+  const showDetailLoading = loadingInfo && !hasListMarketData;
+  const selectedChange24h = marketDisplay.change24h ?? 0;
+
   const renderTokenItem = ({item}) => {
     const isSelected = item.id === selectedTokenId;
     const change24h = item?.price_change_percentage_24h ?? 0;
     return (
-      <TouchableOpacity
-        activeOpacity={0.85}
+      <AppTouchable
         onPress={() => setSelectedTokenId(item.id)}
         style={[
           styles.tokenRow,
           isSelected && styles.tokenRowSelected,
-          {flexDirection: rowDirection},
+          {flexDirection: rowDirection, overflow: 'hidden'},
         ]}>
         <View style={[styles.tokenMainLeft, {flexDirection: rowDirection}]}>
           <Image source={{uri: item?.image}} style={styles.tokenIcon} />
@@ -214,12 +217,9 @@ const Market = () => {
             {formatPercent(change24h)}
           </Text>
         </View>
-      </TouchableOpacity>
+      </AppTouchable>
     );
   };
-
-  const marketData = selectedTokenInfo?.market_data || {};
-  const selectedChange24h = marketData?.price_change_percentage_24h ?? 0;
 
   return (
     <>
@@ -261,7 +261,7 @@ const Market = () => {
                   </Text>
                 </View>
               </View>
-              {loadingInfo ? (
+              {showDetailLoading ? (
                 <NumberSkeleton size="chip" width={64} />
               ) : (
                 <Text
@@ -277,7 +277,7 @@ const Market = () => {
               )}
             </View>
 
-            {loadingInfo ? (
+            {showDetailLoading ? (
               <NumberSkeleton
                 size="hero"
                 width={140}
@@ -290,44 +290,48 @@ const Market = () => {
                   styles.currentPriceText,
                   {textAlign, writingDirection: 'ltr'},
                 ]}>
-                {formatCurrency(marketData?.current_price?.usd)}
+                {formatCurrency(marketDisplay.currentPrice)}
               </Text>
             )}
 
             <MarketDetailRow
               label={t('marketScreen.currentPrice')}
-              value={formatCurrency(marketData?.current_price?.usd)}
-              loading={loadingInfo}
+              value={formatCurrency(marketDisplay.currentPrice)}
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
             <MarketDetailRow
               label={t('marketScreen.marketCap')}
-              value={`$${formatNumber(marketData?.market_cap?.usd)}`}
-              loading={loadingInfo}
+              value={`$${formatNumber(marketDisplay.marketCap)}`}
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
             <MarketDetailRow
               label={t('marketScreen.volume24h')}
-              value={`$${formatNumber(marketData?.total_volume?.usd)}`}
-              loading={loadingInfo}
+              value={`$${formatNumber(marketDisplay.volume24h)}`}
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
             <MarketDetailRow
               label={t('marketScreen.circulatingSupply')}
-              value={formatNumber(marketData?.circulating_supply)}
-              loading={loadingInfo}
+              value={formatNumber(marketDisplay.circulatingSupply)}
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
             <MarketDetailRow
               label={t('marketScreen.allTimeHigh')}
-              value={formatCurrency(marketData?.ath?.usd)}
-              loading={loadingInfo}
+              value={formatCurrency(marketDisplay.ath)}
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
             <MarketDetailRow
               label={t('marketScreen.marketCapRank')}
-              value={`#${selectedTokenInfo?.market_cap_rank || '-'}`}
-              loading={loadingInfo}
+              value={
+                marketDisplay.rank != null && marketDisplay.rank !== ''
+                  ? `#${marketDisplay.rank}`
+                  : '-'
+              }
+              loading={showDetailLoading}
               style={styles.infoRowBorder}
             />
           </View>
@@ -386,7 +390,6 @@ const marketDetailStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // backgroundColor: '#F8FAFC',
     paddingHorizontal: 14,
     paddingTop: 4,
   },
@@ -401,16 +404,6 @@ const styles = StyleSheet.create({
   searchBarSurface: {
     borderWidth: 1,
     borderColor: '#D6DEE8',
-  },
-  infoLoadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  infoLoadingText: {
-    marginStart: 8,
-    color: '#6B7280',
-    fontSize: 12,
   },
   infoCard: {
     borderWidth: 1,
@@ -560,11 +553,6 @@ const styles = StyleSheet.create({
   },
   negativeText: {
     color: '#DC2626',
-  },
-  loaderWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   emptyText: {
     textAlign: 'center',

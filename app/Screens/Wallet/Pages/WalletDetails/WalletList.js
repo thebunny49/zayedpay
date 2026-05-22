@@ -4,12 +4,10 @@ import {
   View,
   SafeAreaView,
   StyleSheet,
-  Image,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
-import {Images} from '../../../../assets/Images/Images';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useFocusEffect} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
@@ -18,6 +16,7 @@ import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import AppLoader from '../../../../Global/Components/AppLoader';
+import AppTouchable from '../../../../Global/Components/AppTouchable';
 import {setWalletIndex} from '../../../../Redux/Actions/walletDetailsAction';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
@@ -103,9 +102,8 @@ const WalletList = props => {
     const isMultiCoin = walletMeta.walletType != 'SingleCoin';
     const isSelected = selectedIndex == index;
     return (
-      <TouchableOpacity
+      <AppTouchable
         onPress={() => nav(index)}
-        activeOpacity={0.9}
         style={[
           style.walletCard,
           {
@@ -116,6 +114,7 @@ const WalletList = props => {
               : theme.theme === 'dark'
               ? '#2D3440'
               : '#E8ECF2',
+            overflow: 'hidden',
           },
         ]}>
         <View style={[style.leftWrap, {flexDirection: rowDirection}]}>
@@ -125,10 +124,23 @@ const WalletList = props => {
             size={22}
             color={isSelected ? Colors.PRIMARY : Colors.GREY}
           />
-          <Image
-            source={isMultiCoin ? Images.currentLogo : Images.singleCoin}
-            style={style.walletIcon}
-          />
+          <View
+            style={[
+              style.walletIconWrap,
+              {
+                backgroundColor:
+                  theme.theme === 'dark'
+                    ? 'rgba(4, 89, 186, 0.22)'
+                    : Colors.CARDCOLOR,
+              },
+            ]}>
+            <Icon
+              type={AppIcons.MaterialIcons}
+              name="account-balance-wallet"
+              size={20}
+              color={Colors.PRIMARY}
+            />
+          </View>
           <View style={style.walletTextWrap}>
             <Text
               style={[style.walletName, {color: theme.text, textAlign}]}
@@ -152,6 +164,7 @@ const WalletList = props => {
             props.navigation.navigate('ShowWalletDetails');
           }}
           hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+          activeOpacity={0.7}
           style={style.menuBtn}>
           <Icon
             type={AppIcons.Entypo}
@@ -160,7 +173,7 @@ const WalletList = props => {
             color={theme.text}
           />
         </TouchableOpacity>
-      </TouchableOpacity>
+      </AppTouchable>
     );
   };
 
@@ -263,12 +276,14 @@ const styles = theme =>
       flex: 1,
       marginEnd: 8,
     },
-    walletIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+    walletIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
       marginStart: 10,
       marginEnd: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     walletTextWrap: {
       flex: 1,

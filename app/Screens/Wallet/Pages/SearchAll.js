@@ -7,7 +7,6 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator,
-  TouchableOpacity,
 } from 'react-native';
 
 import ToggleSwitch from 'toggle-switch-react-native';
@@ -21,6 +20,7 @@ import Search from '../../../Global/Components/Search';
 import isEmpty from '../../../Global/Helper/isEmpty';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import AppHeader from '../../../Global/Components/AppHeader';
+import AppTouchable from '../../../Global/Components/AppTouchable';
 import {
   addValuestoArrofObj,
   addValuestoArrofObjs,
@@ -29,6 +29,7 @@ import {
   updateInnerArray,
   updateObjectProperty,
 } from '../../../Global/Helper/HelperJSFunc';
+import {fetchFiatPrices} from '../../../Global/Helper/walletBalanceFetch';
 import {
   fetchBalanceAndOtherDetails,
   getCustomTokenNetworks,
@@ -42,7 +43,6 @@ import {
 } from '../../../Redux/Actions/walletDetailsAction';
 import {importWallet} from '../../../Redux/Actions/importWalletAction';
 import {getTokenListApi} from './WalletTokens/Actions';
-import {updateCurrencyData} from '../../../api/Actions';
 import {sleep} from '../../../Global/Helper/Sleep';
 
 const TokenList = props => {
@@ -113,36 +113,13 @@ const TokenList = props => {
 
   const getFiatPriceandImage = async data => {
     try {
-      let partDta = [];
-      data?.map((item, index) => {
-        partDta.push({
-          contractAddress: item?.contractAddress,
-          currencySymbol: item?.currencySymbol,
-          imgUrl: item?.imgUrl,
-          fiatVal: item?.fiatVal,
-          capId: item?.capId,
-        });
-      });
-      let params = {
-        fiatSymbol: defaultCurrencyRedux?.symbol,
-        walletArr: partDta,
-      };
-      // console.log(params, 'params');
-      if (!isEmpty(params?.walletArr)) {
-        const {currencyListRes = []} = await updateCurrencyData(params);
-        for (var c = 0; c < data.length; c++) {
-          data[c].imgUrl =
-            currencyListRes[c]?.imgUrl == '' ? '' : currencyListRes[c]?.imgUrl;
-          data[c].fiatVal = currencyListRes[c]?.fiatVal ?? data[c]?.fiatVal ?? 0;
-        }
-        return {
-          currencyList: data,
-        };
-      } else {
-        return {
-          currencyList: [],
-        };
+      if (isEmpty(data) || isEmpty(defaultCurrencyRedux?.symbol)) {
+        return {currencyList: []};
       }
+      const currencyList = await fetchFiatPrices(data, defaultCurrencyRedux.symbol, {
+        forceRefresh: true,
+      });
+      return {currencyList};
     } catch (err) {
       console.log(err, 'err on getFiatPriceandImage');
       return {
@@ -196,8 +173,8 @@ const TokenList = props => {
       enabledStatus: true,
       isCustomToken: item?.isCustomToken,
       decimal: item?.decimal,
-      balance: item?.balance,
-      accurateBal: item?.accurateBal,
+      balance: 0,
+      accurateBal: 0,
       fiatVal: item?.fiatVal,
       change: item?.change,
       imgUrl: item?.imgUrl,
@@ -278,11 +255,11 @@ const TokenList = props => {
           marginVertical: 20,
           marginTop: 10,
         }}>
-        <TouchableOpacity
+        <AppTouchable
           onPress={() => {
             toggleFunction(item, index);
           }}
-          style={{flexDirection: 'row'}}>
+          style={{flexDirection: 'row', borderRadius: 12}}>
           <View style={{flex: 0.8}}>
             <View
               style={{
@@ -326,7 +303,7 @@ const TokenList = props => {
 
             <Text style={style.currencyNameTxt}>{item?.currencyName}</Text>
           </View>
-        </TouchableOpacity>
+        </AppTouchable>
       </View>
     );
   };

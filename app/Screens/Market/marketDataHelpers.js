@@ -1,0 +1,106 @@
+'use strict';
+
+/** CoinGecko list endpoint uses numbers; detail endpoint uses { usd: number }. */
+export const pickUsdAmount = field => {
+  if (field == null) {
+    return undefined;
+  }
+  if (typeof field === 'number' && Number.isFinite(field)) {
+    return field;
+  }
+  if (typeof field === 'object') {
+    const usd = field.usd;
+    if (typeof usd === 'number' && Number.isFinite(usd)) {
+      return usd;
+    }
+  }
+  return undefined;
+};
+
+export const formatNumber = value => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return '0';
+  }
+  try {
+    return numeric.toLocaleString('en-US');
+  } catch {
+    const parts = Math.floor(Math.abs(numeric)).toString().split('');
+    const withCommas = [];
+    for (let i = parts.length - 1, count = 0; i >= 0; i--, count++) {
+      if (count > 0 && count % 3 === 0) {
+        withCommas.unshift(',');
+      }
+      withCommas.unshift(parts[i]);
+    }
+    const prefix = numeric < 0 ? '-' : '';
+    return `${prefix}${withCommas.join('')}`;
+  }
+};
+
+export const formatCurrency = value => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return '$0.00';
+  }
+  if (numeric < 1) {
+    return `$${numeric.toFixed(6)}`;
+  }
+  try {
+    return `$${numeric.toLocaleString('en-US', {maximumFractionDigits: 2})}`;
+  } catch {
+    return `$${formatNumber(numeric)}`;
+  }
+};
+
+export const formatPercent = value => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return '0.00%';
+  }
+  return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`;
+};
+
+/** Unified market fields for the detail card (list row + optional detail API). */
+export const buildMarketDisplay = (listItem, detailInfo) => {
+  const md = detailInfo?.market_data || {};
+
+  return {
+    currentPrice:
+      pickUsdAmount(md.current_price) ?? pickUsdAmount(listItem?.current_price),
+    marketCap: pickUsdAmount(md.market_cap) ?? pickUsdAmount(listItem?.market_cap),
+    volume24h:
+      pickUsdAmount(md.total_volume) ?? pickUsdAmount(listItem?.total_volume),
+    circulatingSupply:
+      md.circulating_supply ?? listItem?.circulating_supply,
+    ath: pickUsdAmount(md.ath) ?? pickUsdAmount(listItem?.ath),
+    change24h:
+      md.price_change_percentage_24h ?? listItem?.price_change_percentage_24h,
+    rank: detailInfo?.market_cap_rank ?? listItem?.market_cap_rank,
+  };
+};
+
+export const hasMarketDisplayValues = display =>
+  Number.isFinite(Number(display?.currentPrice));
+
+const FETCH_TIMEOUT_MS = 20000;
+
+export async function fetchCoinGeckoJson(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {signal: controller.signal});
+    if (!response.ok) {
+      throw new Error(`CoinGecko HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    if (data?.status?.error_code) {
+      throw new Error(
+        data?.status?.error_message || 'CoinGecko API error',
+      );
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}

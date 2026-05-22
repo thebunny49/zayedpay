@@ -24,6 +24,7 @@ import BackgroundTimer from 'react-native-background-timer';
 import HomeHeader from '../Components/HomeHeader';
 //component
 import HomeCurrencyList from '../Components/HomeCurrencyList';
+import AppTouchable from '../../../Global/Components/AppTouchable';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 //utils
 import {Fonts} from '../../../assets/Fonts/Fonts';
@@ -40,6 +41,8 @@ import {
   fetchWalletBalances,
   getEnabledWalletTokens,
   getWalletTokensFingerprint,
+  isWalletListCacheValid,
+  parseTokenFiatPrice,
 } from '../../../Global/Helper/walletBalanceFetch';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import LinearGradient from 'react-native-linear-gradient';
@@ -48,9 +51,16 @@ import {useDirection} from '../../../localization/DirectionProvider';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
 
 let intervalId;
+let homeDappsSessionLoaded = false;
+
 const WalletHome = props => {
   const {t} = useTranslation();
-  const {rowDirection, textAlign: rtlTextAlign, isRtl} = useDirection();
+  const {
+    rowDirection,
+    textAlign: rtlTextAlign,
+    writingDirection,
+    isRtl,
+  } = useDirection();
   const tabGradientStart = isRtl ? {x: 1, y: 0.5} : {x: 0, y: 0.5};
   const tabGradientEnd = isRtl ? {x: 0, y: 0.5} : {x: 1, y: 0.5};
   const tabList = [
@@ -86,7 +96,7 @@ const WalletHome = props => {
   useEffect(() => {
     setTabIndex({
       index: 0,
-      label: tabList[0]?.name,
+      label: t('walletHome.tabs.tokens'),
     });
 
     const subscription = AppState.addEventListener('change', nextAppState => {
@@ -126,7 +136,7 @@ const WalletHome = props => {
   const [homeDapps, setHomeDapps] = useState([]);
   const [tabIndex, setTabIndex] = useState({
     index: 0,
-    label: tabList[0]?.name,
+    label: '',
   });
 
   const parseNumericValue = value => {
@@ -139,6 +149,9 @@ const WalletHome = props => {
     [walletDetails, selectedWalletIndex],
   );
 
+  const fetchInFlightRef = useRef(null);
+  const lastTokensFingerprintRef = useRef('');
+
   useFocusEffect(
     React.useCallback(() => {
       if (
@@ -146,9 +159,6 @@ const WalletHome = props => {
         !isEmpty(successTransactionDetails?.msg)
       ) {
         setModalVisible(true);
-      }
-      if (selectedWallet?.length == 0) {
-        setLoader(true);
       }
 
       if (!isEmpty(selectedWallet) && selectedWallet?.length != 0) {
@@ -162,13 +172,27 @@ const WalletHome = props => {
     React.useCallback(() => {
       setTabIndex({
         index: 0,
-        label: tabList[0]?.name,
+        label: t('walletHome.tabs.tokens'),
       });
       if (!isEmpty(defaultCurrency) && !isEmpty(walletDetails)) {
-        getWalletData();
+        const tokenSetChanged =
+          lastTokensFingerprintRef.current !== enabledTokensFingerprint;
+        lastTokensFingerprintRef.current = enabledTokensFingerprint;
+        const afterTransaction =
+          !isEmpty(successTransactionDetails?.hash) ||
+          !isEmpty(successTransactionDetails?.msg);
+        getWalletData({
+          forcePriceRefresh: tokenSetChanged || afterTransaction,
+          showLoader: false,
+        });
       }
       return () => {};
-    }, [defaultCurrency, selectedWalletIndex, enabledTokensFingerprint]),
+    }, [
+      defaultCurrency,
+      selectedWalletIndex,
+      enabledTokensFingerprint,
+      successTransactionDetails,
+    ]),
   );
 
   useFocusEffect(
@@ -180,13 +204,13 @@ const WalletHome = props => {
         } else if (tabIndex?.index == 1) {
           setTabIndex({
             index: 0,
-            label: tabList[0]?.name,
+            label: t('walletHome.tabs.tokens'),
           });
           return true;
         } else if (tabIndex?.index == 2) {
           setTabIndex({
             index: 1,
-            label: tabList[1]?.name,
+            label: t('walletHome.tabs.dapps'),
           });
           return true;
         }
@@ -204,41 +228,69 @@ const WalletHome = props => {
 
   useFocusEffect(
     React.useCallback(() => {
-      fetchHomeDapps();
+      if (!homeDappsSessionLoaded) {
+        homeDappsSessionLoaded = true;
+        fetchHomeDapps();
+      }
       return () => {};
     }, []),
   );
 
-  //getting selected wallet details
-  const getWalletData = async ({forcePriceRefresh = false} = {}) => {
+  // Stale-while-revalidate: show Redux cache immediately, refresh in background.
+  const getWalletData = async ({forcePriceRefresh = false, showLoader} = {}) => {
     const filteredDisabledData = getEnabledWalletTokens(
       walletDetails,
       selectedWalletIndex,
     );
     const hasCachedList =
-      !isEmpty(selectedWallet) && selectedWallet?.length > 0;
+      !isEmpty(selectedWallet) &&
+      selectedWallet?.length > 0 &&
+      isWalletListCacheValid(selectedWallet, enabledTokensFingerprint);
+    const shouldShowLoader = showLoader ?? !hasCachedList;
 
-    if (!hasCachedList) {
+    if (shouldShowLoader) {
       setLoader(true);
+    }
+
+    if (!hasCachedList && filteredDisabledData.length > 0) {
       dispatch(selectedCurrencyList(filteredDisabledData));
     }
 
-    try {
-      const res = await fetchWalletBalances(
-        filteredDisabledData,
-        defaultCurrencyRedux?.symbol,
-        {forcePriceRefresh},
-      );
-      global.homeListLoader = false;
-      dispatch(selectedCurrencyList(res));
-    } catch (e) {
-      console.log(e, 'getWalletData');
-    } finally {
-      setLoader(false);
+    const runFetch = async () => {
+      try {
+        const res = await fetchWalletBalances(
+          filteredDisabledData,
+          defaultCurrencyRedux?.symbol,
+          {forcePriceRefresh},
+        );
+        global.homeListLoader = false;
+        dispatch(selectedCurrencyList(res));
+      } catch (e) {
+        console.log(e, 'getWalletData');
+      } finally {
+        setLoader(false);
+        setRefreshing(false);
+      }
+    };
+
+    if (fetchInFlightRef.current) {
+      return fetchInFlightRef.current;
     }
+
+    const promise = runFetch();
+    fetchInFlightRef.current = promise;
+    promise.finally(() => {
+      if (fetchInFlightRef.current === promise) {
+        fetchInFlightRef.current = null;
+      }
+    });
+    return promise;
   };
 
-  const refreshWalletData = () => getWalletData({forcePriceRefresh: true});
+  const refreshWalletData = async () => {
+    setRefreshing(true);
+    await getWalletData({forcePriceRefresh: true, showLoader: false});
+  };
 
   const selectWalletByIndex = async index => {
     if (index === selectedWalletIndex) {
@@ -246,6 +298,10 @@ const WalletHome = props => {
     }
     dispatch(setWalletIndex(index));
     clearFiatPriceCache();
+    lastTokensFingerprintRef.current = getWalletTokensFingerprint(
+      walletDetails,
+      index,
+    );
     const filteredDisabledData = getEnabledWalletTokens(walletDetails, index);
     setLoader(true);
     try {
@@ -269,7 +325,7 @@ const WalletHome = props => {
       const balanceValue = !isEmpty(item?.accurateBal)
         ? parseNumericValue(item?.accurateBal)
         : parseNumericValue(item?.balance);
-      const fiatValue = parseNumericValue(item?.fiatVal);
+      const fiatValue = parseTokenFiatPrice(item?.fiatVal);
       return total + balanceValue * fiatValue;
     }, 0);
 
@@ -343,16 +399,9 @@ const WalletHome = props => {
 
   const fetchHomeDapps = async () => {
     try {
-      let categoryId = 'All';
-      const {status: categoryStatus, data: categoryData} = await DappcategoryApi();
-      if (categoryStatus && Array.isArray(categoryData) && categoryData?.length > 0) {
-        categoryId =
-          categoryData[0]?._id == '65fbbdb17a697dd0f7d4efc5'
-            ? 'All'
-            : categoryData[0]?._id;
-      }
-
-      const {status, data} = await DappListApi({categoryId});
+      const [{status, data}] = await Promise.all([
+        DappListApi({categoryId: 'All'}),
+      ]);
       if (!status || isEmpty(data)) {
         return;
       }
@@ -386,7 +435,7 @@ const WalletHome = props => {
   const scrollOffsetY = useRef(new Animated.Value(0)).current;
 
   const renderDappItem = (item, index) => (
-    <TouchableOpacity
+    <AppTouchable
       key={item.id}
       onPress={() => {
         if (!isEmpty(item?.url)) {
@@ -411,6 +460,7 @@ const WalletHome = props => {
         marginBottom: 8,
         flexDirection: rowDirection,
         alignItems: 'center',
+        overflow: 'hidden',
       }}>
       <View
         style={{
@@ -441,7 +491,7 @@ const WalletHome = props => {
         size={18}
         color={theme.theme === 'dark' ? Colors.WHITE : '#9CA3AF'}
       />
-    </TouchableOpacity>
+    </AppTouchable>
   );
 
   const filteredWallet = walletDetails[selectedWalletIndex]?.filter(
@@ -616,10 +666,30 @@ const WalletHome = props => {
           <KeyboardAwareScrollView scrollEnabled={false}>
             <View
               style={{
-                flexDirection: rowDirection,
+                flexDirection: 'row',
+                direction: 'ltr',
                 alignItems: 'center',
                 marginTop: 10,
               }}>
+              {tabIndex?.index == 0 && SelectBTN === 0 && isRtl && (
+                <TouchableOpacity
+                  onPress={() => {
+                    props.navigation.navigate('TokenList');
+                  }}
+                  style={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginEnd: 4,
+                  }}>
+                  <Image
+                    source={
+                      theme.theme != 'dark' ? Images.Filter_Home : Images.FiterDark
+                    }
+                    style={{width: 50, height: 50}}
+                    resizeMode="contain"
+                  />
+                </TouchableOpacity>
+              )}
               {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <View style={{flex: 1, marginHorizontal: 10}}>
                   <TouchableOpacity
@@ -645,40 +715,23 @@ const WalletHome = props => {
                   </TouchableOpacity>
                 </View>
               )}
-
-              {tabIndex?.index == 0 && SelectBTN === 0 && (
+              {tabIndex?.index == 0 && SelectBTN === 0 && !isRtl && (
                 <TouchableOpacity
                   onPress={() => {
                     props.navigation.navigate('TokenList');
+                  }}
+                  style={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginEnd: 4,
                   }}>
-                  <View
-                    style={{
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginStart: 10,
-                    }}>
-                    {theme.theme != 'dark' ? (
-                      <Image
-                        source={Images.Filter_Home}
-                        style={{
-                          display: 'flex',
-                          width: 50,
-                          height: 50,
-                        }}
-                        resizeMode="contain"
-                      />
-                    ) : (
-                      <Image
-                        source={Images.FiterDark}
-                        style={{
-                          display: 'flex',
-                          width: 50,
-                          height: 50,
-                        }}
-                        resizeMode="contain"
-                      />
-                    )}
-                  </View>
+                  <Image
+                    source={
+                      theme.theme != 'dark' ? Images.Filter_Home : Images.FiterDark
+                    }
+                    style={{width: 50, height: 50}}
+                    resizeMode="contain"
+                  />
                 </TouchableOpacity>
               )}
             </View>
@@ -690,11 +743,13 @@ const WalletHome = props => {
           <>
             <Text
               style={{
-                textAlign: 'center',
+                textAlign: rtlTextAlign,
+                writingDirection,
                 fontFamily: Fonts.semiBold,
                 fontSize: 14,
                 color: Colors.GREY,
                 marginTop: 40,
+                marginHorizontal: 20,
               }}>
               {t('walletHome.noTokensFound')}
             </Text>
@@ -704,11 +759,13 @@ const WalletHome = props => {
               }}>
               <Text
                 style={{
-                  textAlign: 'center',
+                  textAlign: rtlTextAlign,
+                  writingDirection,
                   fontFamily: Fonts.semiBold,
                   fontSize: 12,
                   color: theme.text,
                   marginTop: 5,
+                  marginHorizontal: 20,
                 }}>
                 {t('walletHome.enableAssets')}
               </Text>
@@ -734,6 +791,7 @@ const WalletHome = props => {
                 color: theme.text,
                 marginBottom: 10,
                 textAlign: rtlTextAlign,
+                writingDirection,
               }}>
               {t('walletHome.exchange')}
             </Text>

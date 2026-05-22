@@ -1,3 +1,4 @@
+import './app/Global/touchDefaults';
 import React from 'react';
 import Routes from './app/Navigations/Routes';
 import {Provider} from 'react-redux';

@@ -1,14 +1,15 @@
-import React, {useContext, useEffect, useState} from 'react';
+import React, {useContext, useEffect, useState, useMemo} from 'react';
 import {
   Text,
   View,
   SafeAreaView,
   TouchableOpacity,
-  Alert,
+  StyleSheet,
+  TextInput,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 
 import {Colors} from '../../../../Global/Theme/Colors';
-
 import themeContext from '../../../../Global/Theme/themeContext';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useSelector, useDispatch} from 'react-redux';
@@ -20,8 +21,6 @@ import {transferValidate} from './transferValid';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
-import AppPhonePad from '../../../../Global/Components/AppPhonePad';
-import AppInput from '../../../../Global/Components/AppInput';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import AppButton from '../../../../Global/Components/AppButton';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
@@ -30,7 +29,33 @@ import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {convert} from '../../../../Global/Helper/convert';
 import {getMaxGasFee} from '../../../../BlockChainActions/EVMActions';
 import {BigNumber} from '@ethersproject/bignumber';
-import Toast from 'react-native-simple-toast';
+import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
+import {parseTokenFiatPrice} from '../../../../Global/Helper/walletBalanceFetch';
+
+const INPUT_BG = '#F3F5F9';
+
+const BALANCE_DISPLAY_DECIMALS = 4;
+
+const getSpendableBalanceNumber = walletItem => {
+  const raw =
+    walletItem?.accurateBal !== undefined &&
+    walletItem?.accurateBal !== null &&
+    walletItem?.accurateBal !== ''
+      ? walletItem.accurateBal
+      : walletItem?.balance;
+  const num = parseFloat(raw);
+  return Number.isFinite(num) ? num : 0;
+};
+
+/** Prefer accurateBal; show at most 4 decimal places. */
+const formatBalanceDisplay = walletItem => {
+  const num = getSpendableBalanceNumber(walletItem);
+  if (!Number.isFinite(num) || num === 0) {
+    return '0';
+  }
+  const fixed = num.toFixed(BALANCE_DISPLAY_DECIMALS);
+  return fixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+};
 
 const WalletSend = props => {
   //theme config
@@ -78,6 +103,12 @@ const WalletSend = props => {
   useEffect(() => {
     setScanDetails('');
   }, []);
+
+  useEffect(() => {
+    if (!isEmpty(addressBookAddress)) {
+      setToaddress(addressBookAddress);
+    }
+  }, [addressBookAddress]);
 
   useEffect(() => {
     getAdminFee();
@@ -270,6 +301,51 @@ const WalletSend = props => {
     setCurrency(defaultCurrencyRedux?.Code);
   };
 
+  const style = useMemo(() => createStyles(theme), [theme]);
+
+  const symbol = walletDetailsFromRedux?.currencySymbol || '';
+  const displayBalance = formatBalanceDisplay(walletDetailsFromRedux);
+  const spendableBalance = getSpendableBalanceNumber(walletDetailsFromRedux);
+  const unitPrice = parseTokenFiatPrice(walletDetailsFromRedux?.fiatVal);
+
+  const approxText = useMemo(() => {
+    if (unitPrice <= 0 || fiatAmount === 'NaN' || isEmpty(amount)) {
+      return '≈ 0.00';
+    }
+    if (fiatStatus) {
+      const crypto = parseFloat(fiatAmount || 0);
+      return `≈ ${Number.isFinite(crypto) ? crypto.toFixed(6) : '0.00'} ${symbol}`;
+    }
+    const fiat = parseFloat(fiatAmount || 0);
+    const code = defaultCurrencyRedux?.Code || '$';
+    return `≈ ${code}${Number.isFinite(fiat) ? fiat.toFixed(2) : '0.00'}`;
+  }, [
+    amount,
+    fiatAmount,
+    fiatStatus,
+    symbol,
+    unitPrice,
+    defaultCurrencyRedux?.Code,
+  ]);
+
+  const canContinue =
+    spendableBalance > 0 &&
+    toAddress.length > 0 &&
+    amount.length > 0 &&
+    (walletDetailsFromRedux?.currencySymbol === 'BTC'
+      ? parseFloat(amount) >= minimumInvest
+      : true);
+
+  const continueLabel =
+    spendableBalance <= 0
+      ? `${symbol} Balance is low`
+      : walletDetailsFromRedux?.currencySymbol === 'BTC' &&
+        toAddress.length > 0 &&
+        amount.length > 0 &&
+        parseFloat(amount) < minimumInvest
+      ? `${symbol} minimum amount ${minimumInvest}`
+      : 'Continue';
+
   async function maxAmount(amt) {
     if (
       walletDetailsFromRedux?.currencySymbol == 'BNB' ||
@@ -329,492 +405,418 @@ const WalletSend = props => {
     }
   }
 
+  const onAmountChange = text => {
+    if (text.includes(' ')) {
+      setAmount(text.trim().replace(/[- #*;,<>\{\}\[\]\\\/]/gi, ''));
+    } else {
+      setAmount(text.replace(/[- #*;,<>\{\}\[\]\\\/]/gi, ''));
+    }
+  };
+
+  const amountDisplayValue =
+    !isEmpty(amount) &&
+    String(walletDetailsFromRedux.accurateBal) === String(amount)
+      ? formatBalanceDisplay(walletDetailsFromRedux)
+      : amount;
+
+  const toggleFiatCurrency = () => {
+    if (fiatStatus === false) {
+      setCurrency(selectedCurrency);
+      setConvertSymbol(selectedCurrency);
+      setDisplaySymbol(walletDetailsFromRedux.currencySymbol);
+      setFiatStatus(true);
+      setAmount('');
+    } else {
+      setCurrency(selectedCurrency);
+      setDisplaySymbol(selectedCurrency);
+      setConvertSymbol(walletDetailsFromRedux.currencySymbol);
+      setFiatStatus(false);
+      setAmount('');
+    }
+  };
+
+  const inputBg =
+    theme.theme === 'dark' ? theme.cardBackground || INPUT_BG : INPUT_BG;
+
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
-        <AppMainHeader
-          name={`Send ${walletDetailsFromRedux?.currencySymbol} (${walletDetailsFromRedux?.tokenType})`}
-          leftImage={'backMain'}
-        />
+      <SafeAreaView style={style.safeTop} />
+      <SafeAreaView style={[style.safeMain, {backgroundColor: theme.background}]}>
+        <AppMainHeader name={`Send ${symbol}`} leftImage={'backMain'} />
+
         <KeyboardAwareScrollView
           showsVerticalScrollIndicator={false}
           enableResetScrollToCoords={false}
-          contentContainerStyle={{paddingBottom: 20}}>
-          <View style={{paddingHorizontal: 20, marginTop: 16}}>
-            {/* Recipient card */}
-            <View
-              style={{
-                backgroundColor: Colors.WHITE,
-                borderRadius: 16,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                shadowColor: Colors.GREY,
-                shadowOffset: {width: 0, height: 2},
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
-                elevation: 3,
-                marginBottom: 16,
-              }}>
-              <Text
-                style={{
-                  fontFamily: Fonts.semiBold,
-                  fontSize: 12,
-                  color: Colors.GREY,
-                  marginBottom: 6,
-                }}>
-                Recipient Address
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: theme.cardBackground,
-                  borderRadius: 12,
-                  paddingHorizontal: 12,
-                  height: 48,
-                }}>
-                <View style={{flex: 1}}>
-                  <AppInput
-                    backgroundColor={theme.cardBackground}
-                    fontColor={theme.text}
-                    fontSize={13}
-                    placeholderTextColor={Colors.GREY}
-                    placeholder={'0x...'}
-                    value={toAddress?.toString()}
-                    selectionColor={Colors.PRIMARY}
-                    height={44}
-                    onChangeText={text => {
-                      setToaddress(text);
-                    }}
-                    style={{
-                      borderRadius: 8,
-                      borderColor: 'transparent',
-                      width: '100%',
-                    }}
-                  />
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    marginLeft: 8,
-                  }}>
-                  <TouchableOpacity
-                    onPress={() => {
-                      fetchCopiedText();
-                    }}
-                    style={{
-                      padding: 6,
-                    }}>
-                    <Icon
-                      type={AppIcons.MaterialIcons}
-                      name={'content-paste'}
-                      size={22}
-                      color={Colors.GREY}
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => {
-                      props.navigation.navigate('AppScanner');
-                    }}
-                    style={{
-                      marginLeft: 4,
-                      padding: 6,
-                      borderRadius: 8,
-                      backgroundColor: Colors.PRIMARY,
-                    }}>
-                    <AntDesign name="scan1" color={Colors.WHITE} size={18} />
-                  </TouchableOpacity>
-                </View>
-              </View>
-              {toAddressErr == true && toAddress.length != 0 && (
-                <Text
-                  style={{
-                    marginTop: 6,
-                    fontFamily: Fonts.Medium,
-                    fontSize: 11,
-                    color: Colors.RED,
-                  }}>
-                  Invalid Address
-                </Text>
+          contentContainerStyle={style.scrollContent}>
+          {/* Available balance card */}
+          <LinearGradient
+            colors={[Colors.PRIMARY, Colors.BLUISHGREY]}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={style.balanceCard}>
+            <View style={style.balanceIconWrap}>
+              {CurrencyImages(
+                walletDetailsFromRedux?.imgUrl || '',
+                walletDetailsFromRedux?.tokenType,
+                symbol,
+                walletDetailsFromRedux?.capId,
               )}
             </View>
-
-            {/* Amount card */}
-            <View
-              style={{
-                backgroundColor: Colors.WHITE,
-                borderRadius: 16,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                shadowColor: Colors.GREY,
-                shadowOffset: {width: 0, height: 2},
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
-                elevation: 3,
-                marginBottom: 16,
-              }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  marginBottom: 8,
-                }}>
-                <Text
-                  style={{
-                    fontFamily: Fonts.semiBold,
-                    fontSize: 12,
-                    color: Colors.GREY,
-                  }}>
-                  Amount
-                </Text>
-                {walletDetailsFromRedux.fiatVal != 0 && fiatAmount != 'NaN' && (
-                  <Text
-                    style={{
-                      fontFamily: Fonts.Medium,
-                      fontSize: 11,
-                      color: Colors.GREY,
-                    }}>
-                    {defaultCurrencyRedux?.symbol}
-                    {parseFloat(fiatAmount || 0).toFixed(2)} Approx
-                  </Text>
-                )}
-              </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: theme.cardBackground,
-                  borderRadius: 12,
-                  paddingHorizontal: 12,
-                  height: 52,
-                }}>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingVertical: 6,
-                    paddingHorizontal: 10,
-                    borderRadius: 24,
-                    backgroundColor: Colors.CARDCOLOR,
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.semiBold,
-                      fontSize: 12,
-                      color: Colors.BLACK,
-                    }}>
-                    {walletDetailsFromRedux.currencySymbol}
-                  </Text>
-                </TouchableOpacity>
-                <View style={{flex: 1, alignItems: 'flex-end'}}>
-                  <AppInput
-                    backgroundColor={theme.cardBackground}
-                    keyboardType={'decimal-pad'}
-                    fontColor={theme.text}
-                    fontSize={14}
-                    placeholderTextColor={Colors.GREY}
-                    placeholder={
-                      fiatStatus == true
-                        ? '0.00 ' + selectedCurrency
-                        : '0.00 ' + walletDetailsFromRedux.currencySymbol
-                    }
-                    value={
-                      !isEmpty(amount) &&
-                      walletDetailsFromRedux.accurateBal == amount
-                        ? parseFloat(amount)?.toFixed(6)
-                        : amount
-                    }
-                    selectionColor={Colors.PRIMARY}
-                    height={45}
-                    onChangeText={amount => {
-                      if (amount.includes(' ')) {
-                        setAmount(
-                          amount.trim().replace(/[- #*;,<>\{\}\[\]\\\/]/gi, ''),
-                        );
-                      } else {
-                        setAmount(
-                          amount.replace(/[- #*;,<>\{\}\[\]\\\/]/gi, ''),
-                        );
-                      }
-                    }}
-                    style={{
-                      borderRadius: 8,
-                      borderColor: 'transparent',
-                      width: '100%',
-                      textAlign: 'right',
-                    }}
-                  />
-                </View>
-              </View>
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  marginTop: 8,
-                }}>
-                <TouchableOpacity
-                  disabled={
-                    fiatStatus == true ||
-                    walletDetailsFromRedux?.tokenType == 'TRC20'
-                  }
-                  onPress={() => {
-                    if (fiatStatus != true) {
-                      maxAmount(walletDetailsFromRedux?.accurateBal.toString());
-                    }
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.semiBold,
-                      fontSize: 11,
-                      color: Colors.PRIMARY,
-                    }}>
-                    MAX
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (fiatStatus == false) {
-                      setCurrency(selectedCurrency);
-                      setConvertSymbol(selectedCurrency);
-                      setDisplaySymbol(walletDetailsFromRedux.currencySymbol);
-                      setFiatStatus(true);
-                      setAmount('');
-                    } else {
-                      setCurrency(selectedCurrency);
-                      setDisplaySymbol(selectedCurrency);
-                      setConvertSymbol(walletDetailsFromRedux.currencySymbol);
-                      setFiatStatus(false);
-                      setAmount('');
-                    }
-                  }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.semiBold,
-                      fontSize: 11,
-                      color: Colors.GREY,
-                    }}>
-                    {walletDetailsFromRedux.fiatVal != 0
-                      ? convertSymbol.length > 4
-                        ? convertSymbol?.slice(0, 4) + '..'
-                        : convertSymbol
-                      : 'Token'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-          {amountErr == true && amountErr.length != 0 && (
-            <Text
-              style={{
-                fontFamily: Fonts.Medium,
-                fontSize: 12,
-                color: 'red',
-                marginHorizontal: 25,
-                alignSelf: 'flex-start',
-              }}>
-              Your balance is low
+            <Text style={style.balanceLabel}>Available Balance</Text>
+            <Text style={style.balanceAmount}>
+              {displayBalance} {symbol}
             </Text>
+          </LinearGradient>
+
+          {/* Recipient */}
+          <Text style={[style.sectionLabel, {color: theme.text}]}>
+            Recipient Address
+          </Text>
+          <View style={[style.inputRow, {backgroundColor: inputBg}]}>
+            <TextInput
+              style={[style.addressInput, {color: theme.text}]}
+              placeholder="Enter address"
+              placeholderTextColor={Colors.GREY}
+              value={toAddress?.toString()}
+              onChangeText={setToaddress}
+              selectionColor={Colors.PRIMARY}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TouchableOpacity onPress={fetchCopiedText} style={style.pasteBtn}>
+              <Text style={style.pasteText}>PASTE</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() =>
+                props.navigation.navigate('WalletAddressList', {
+                  tokenType: walletDetailsFromRedux?.tokenType,
+                  walletaddress: walletDetailsFromRedux?.walletaddress,
+                })
+              }
+              style={style.iconAction}>
+              <Icon
+                type={AppIcons.MaterialIcons}
+                name="bookmark-border"
+                size={22}
+                color={Colors.PRIMARY}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => props.navigation.navigate('AppScanner')}
+              style={style.iconAction}>
+              <AntDesign name="scan1" color={Colors.PRIMARY} size={20} />
+            </TouchableOpacity>
+          </View>
+          {toAddressErr === true && toAddress.length !== 0 && (
+            <Text style={style.errorText}>Invalid Address</Text>
           )}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              alignSelf: 'flex-end',
-              marginHorizontal: 20,
-              marginTop: 5,
-            }}>
-            <Text
-              style={{
-                color: Colors.GREY,
-                fontFamily: Fonts.Bold,
-              }}>
-              Balance -
+
+          {/* Amount */}
+          <View style={style.amountHeaderRow}>
+            <Text style={[style.sectionLabel, {color: theme.text, marginBottom: 0}]}>
+              Amount
             </Text>
-            <Text
-              style={{
-                color: theme.text,
-                fontFamily: Fonts.Bold,
-                marginHorizontal: 5,
-              }}>
-              {walletDetailsFromRedux.currencySymbol == 'BTC'
-                ? walletDetailsFromRedux.balance?.toFixed(6)
-                : walletDetailsFromRedux.currencySymbol == 'BNB'
-                ? walletDetailsFromRedux.balance?.toFixed(4)
-                : walletDetailsFromRedux.currencySymbol == 'ETH'
-                ? walletDetailsFromRedux.balance?.toFixed(5)
-                : walletDetailsFromRedux.currencySymbol == 'TRX'
-                ? walletDetailsFromRedux.balance?.toFixed(3)
-                : walletDetailsFromRedux.balance?.toFixed(3)}
-            </Text>
+            <TouchableOpacity
+              onPress={unitPrice > 0 ? toggleFiatCurrency : undefined}
+              disabled={unitPrice <= 0}
+              style={style.currencyPill}
+              activeOpacity={0.85}>
+              <Icon
+                type={AppIcons.MaterialIcons}
+                name="swap-horiz"
+                size={16}
+                color={Colors.PRIMARY}
+              />
+              <Text style={style.currencyPillText}>
+                {unitPrice > 0
+                  ? fiatStatus
+                    ? walletDetailsFromRedux.currencySymbol
+                    : convertSymbol.length > 6
+                    ? `${convertSymbol.slice(0, 6)}..`
+                    : convertSymbol || symbol
+                  : symbol || 'Token'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={[style.amountInputWrap, {backgroundColor: inputBg}]}>
+            <TextInput
+              style={[style.amountInput, {color: theme.text}]}
+              keyboardType="decimal-pad"
+              placeholder={
+                fiatStatus
+                  ? `0.00 ${selectedCurrency || defaultCurrencyRedux?.Code || ''}`
+                  : `0.00 ${symbol}`
+              }
+              placeholderTextColor={Colors.GREY}
+              value={amountDisplayValue}
+              onChangeText={onAmountChange}
+              selectionColor={Colors.PRIMARY}
+            />
+            <TouchableOpacity
+              disabled={
+                fiatStatus === true ||
+                walletDetailsFromRedux?.tokenType === 'TRC20'
+              }
+              onPress={() => {
+                if (fiatStatus !== true) {
+                  maxAmount(walletDetailsFromRedux?.accurateBal.toString());
+                }
+              }}
+              style={[
+                style.maxBtn,
+                (fiatStatus === true ||
+                  walletDetailsFromRedux?.tokenType === 'TRC20') &&
+                  style.maxBtnDisabled,
+              ]}>
+              <Text style={style.maxBtnText}>MAX</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={style.approxText}>{approxText}</Text>
+
+          {amountErr === true && (
+            <Text style={style.errorText}>Your balance is low</Text>
+          )}
+
+          {/* Network */}
+          <View style={[style.networkRow, {backgroundColor: inputBg}]}>
+            <View style={style.networkIconWrap}>
+              <Icon
+                type={AppIcons.MaterialIcons}
+                name="language"
+                size={22}
+                color={Colors.PRIMARY}
+              />
+            </View>
+            <View style={style.networkTextWrap}>
+              <Text style={style.networkLabel}>Network</Text>
+              <Text style={[style.networkValue, {color: theme.text}]}>
+                {symbol}
+                {walletDetailsFromRedux?.tokenType
+                  ? ` · ${walletDetailsFromRedux.tokenType}`
+                  : ''}
+              </Text>
+            </View>
+            <Icon
+              type={AppIcons.MaterialIcons}
+              name="check-circle"
+              size={24}
+              color={Colors.GREEN}
+            />
           </View>
 
-          {!isEmpty(
-            parseFloat(adminFeeDetails?.feePer) * parseFloat(amount),
-          ) && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                alignSelf: 'flex-end',
-                marginHorizontal: 20,
-                marginTop: 5,
-              }}>
-              {console.log(adminFeeDetails?.feePer, 'adminFeeDetails?.feePer,')}
-              <Text
-                style={{
-                  color: Colors.GREY,
-                  fontFamily: Fonts.Bold,
-                }}>
-                Admin Fee -
-              </Text>
-
-              <Text
-                style={{
-                  color: theme.text,
-                  fontFamily: Fonts.Bold,
-                  marginHorizontal: 5,
-                }}>
-                {!isNaN((adminFeeDetails?.feePer / 100) * amount)
-                  ? parseFloat(
-                      (adminFeeDetails?.feePer / 100) * amount,
-                    ).toFixed(8)
-                  : 0}
-              </Text>
-            </View>
+          {!isEmpty(parseFloat(adminFeeDetails?.feePer) * parseFloat(amount)) && (
+            <Text style={style.feeHint}>
+              Admin fee:{' '}
+              {!isNaN((adminFeeDetails?.feePer / 100) * amount)
+                ? parseFloat((adminFeeDetails?.feePer / 100) * amount).toFixed(8)
+                : 0}{' '}
+              {symbol}
+            </Text>
           )}
+        </KeyboardAwareScrollView>
 
-          {walletDetailsFromRedux.fiatVal != 0 && (
-            <>
-              {fiatAmount != 'NaN' && (
-                <AppInput
-                  rightText={displaySymbol}
-                  value={parseFloat(fiatAmount).toFixed(10)}
-                  backgroundColor={theme.cardBackground}
-                  fontColor={theme.text}
-                  fontSize={12}
-                  placeholderTextColor={Colors.GREY}
-                  placeholder={'0.00'}
-                  style={{borderColor: 'transparent'}}
-                  borderRadius={8}
-                  height={50}
-                  editable={false}
-                  alignSelf={'center'}
-                />
-              )}
-            </>
-          )}
-        </View>
-      </KeyboardAwareScrollView>
-
-      {/* for check low balance */}
-      {/* <AppPhonePad setAmount={setAmount} amount={amount} /> */}
-      <View style={{backgroundColor: theme.background}}>
-        {walletDetailsFromRedux.balance == 0 ||
-        walletDetailsFromRedux.balance == '0' ? (
+        <View style={[style.footer, {backgroundColor: theme.background}]}>
           <AppButton
-            disabled
-            borderRadius={25}
-            marginBottom={15}
-            marginTop={10}
-            alignSelf={'center'}
-            elevation={5}
-            fontSize={14}
-            fontColor={Colors.WHITE}
-            fontWeight={'bold'}
-            value={walletDetailsFromRedux.currencySymbol + ' Balance is low'}
+            disabled={!canContinue}
+            borderRadius={28}
+            marginBottom={16}
+            marginTop={8}
+            alignSelf="center"
+            elevation={canContinue ? 4 : 0}
+            fontSize={16}
+            width="92%"
+            fontColor={canContinue ? Colors.WHITE : Colors.GREY}
+            backgroundColor={canContinue ? theme.primary : Colors.CARDCOLOR}
+            fontWeight="bold"
+            value={continueLabel}
+            onPress={() => {
+              if (canContinue) {
+                addressValidateApi();
+              }
+            }}
           />
-        ) : (
-          <>
-            {walletDetailsFromRedux?.currencySymbol != 'BTC' ? (
-              <>
-                {toAddress.length != 0 && amount.length != 0 ? (
-                  <AppButton
-                    borderRadius={25}
-                    marginBottom={15}
-                    marginTop={10}
-                    alignSelf={'center'}
-                    elevation={5}
-                    fontSize={14}
-                    width={'90%'}
-                    fontColor={Colors.WHITE}
-                    backgroundColor={theme.primary}
-                    fontWeight={'bold'}
-                    value={'SEND'}
-                    onPress={() => {
-                      addressValidateApi();
-                    }}
-                  />
-                ) : (
-                  <AppButton
-                    disabled
-                    borderRadius={25}
-                    marginBottom={15}
-                    marginTop={10}
-                    alignSelf={'center'}
-                    elevation={5}
-                    fontSize={14}
-                    fontColor={theme.background}
-                    fontWeight={'bold'}
-                    value={'SEND'}
-                    width={'90%'}
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                {toAddress.length != 0 && amount >= minimumInvest ? (
-                  <AppButton
-                    borderRadius={25}
-                    marginBottom={15}
-                    marginTop={10}
-                    alignSelf={'center'}
-                    elevation={5}
-                    fontSize={14}
-                    width={'90%'}
-                    fontColor={Colors.WHITE}
-                    backgroundColor={theme.primary}
-                    fontWeight={'bold'}
-                    value={'SEND'}
-                    onPress={() => {
-                      addressValidateApi();
-                    }}
-                  />
-                ) : (
-                  <AppButton
-                    disabled
-                    borderRadius={25}
-                    marginBottom={15}
-                    marginTop={10}
-                    alignSelf={'center'}
-                    elevation={5}
-                    fontSize={14}
-                    fontColor={theme.background}
-                    fontWeight={'bold'}
-                    value={`${walletDetailsFromRedux?.currencySymbol} minimum amount ${minimumInvest}`}
-                    width={'90%'}
-                  />
-                )}
-              </>
-            )}
-          </>
-        )}
-      </View>
+        </View>
       </SafeAreaView>
     </>
   );
 };
+
+const createStyles = theme =>
+  StyleSheet.create({
+    safeTop: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
+    safeMain: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 24,
+    },
+    balanceCard: {
+      borderRadius: 20,
+      paddingVertical: 28,
+      alignItems: 'center',
+      marginTop: 8,
+      marginBottom: 22,
+    },
+    balanceIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: Colors.WHITE,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+      overflow: 'hidden',
+    },
+    balanceLabel: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: 'rgba(255,255,255,0.9)',
+      marginBottom: 6,
+    },
+    balanceAmount: {
+      fontFamily: Fonts.Bold,
+      fontSize: 26,
+      color: Colors.WHITE,
+    },
+    sectionLabel: {
+      fontFamily: Fonts.Bold,
+      fontSize: 15,
+      marginBottom: 10,
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      minHeight: 52,
+      marginBottom: 20,
+    },
+    addressInput: {
+      flex: 1,
+      fontFamily: Fonts.Medium,
+      fontSize: 14,
+      paddingVertical: 12,
+    },
+    pasteBtn: {
+      paddingHorizontal: 6,
+      paddingVertical: 8,
+    },
+    pasteText: {
+      fontFamily: Fonts.Bold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+    },
+    iconAction: {
+      padding: 6,
+      marginLeft: 2,
+    },
+    amountHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    currencyPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: Colors.CARDCOLOR,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+    },
+    currencyPillText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+      marginLeft: 4,
+    },
+    amountInputWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: 14,
+      paddingLeft: 16,
+      paddingRight: 8,
+      minHeight: 52,
+    },
+    amountInput: {
+      flex: 1,
+      fontFamily: Fonts.semiBold,
+      fontSize: 16,
+      paddingVertical: 12,
+    },
+    maxBtn: {
+      backgroundColor: Colors.CARDCOLOR,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    maxBtnDisabled: {
+      opacity: 0.45,
+    },
+    maxBtnText: {
+      fontFamily: Fonts.Bold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+    },
+    approxText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: Colors.GREY,
+      textAlign: 'right',
+      marginTop: 6,
+      marginBottom: 18,
+    },
+    networkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      marginBottom: 8,
+    },
+    networkIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: Colors.WHITE,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    networkTextWrap: {
+      flex: 1,
+    },
+    networkLabel: {
+      fontFamily: Fonts.Medium,
+      fontSize: 11,
+      color: Colors.GREY,
+      marginBottom: 2,
+    },
+    networkValue: {
+      fontFamily: Fonts.Bold,
+      fontSize: 15,
+    },
+    feeHint: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: Colors.GREY,
+      marginTop: 8,
+      textAlign: 'right',
+    },
+    errorText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: Colors.RED,
+      marginTop: -12,
+      marginBottom: 12,
+    },
+    footer: {
+      paddingHorizontal: 12,
+    },
+  });
 
 export default WalletSend;

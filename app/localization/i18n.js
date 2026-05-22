@@ -83,12 +83,22 @@ export const setAppLanguage = async language => {
   // Must be evaluated before forceRTL; afterward I18nManager.isRTL may not reflect native layout yet.
   const needsRestart = needsLayoutRestart(language);
 
-  applyLayoutDirection(language);
+  if (needsRestart) {
+    // RTL ↔ LTR: persist + flag native direction, then restart. Do not call changeLanguage here —
+    // that would repaint all strings while layout is still the old direction (two designs at once).
+    applyLayoutDirection(language);
+    return {
+      rtlChanged: true,
+      needsLayoutRestart: true,
+      language,
+    };
+  }
+
   await i18n.changeLanguage(language);
 
   return {
-    rtlChanged: needsRestart,
-    needsLayoutRestart: needsRestart,
+    rtlChanged: false,
+    needsLayoutRestart: false,
     language,
   };
 };

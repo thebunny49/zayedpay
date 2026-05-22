@@ -6,6 +6,7 @@ import BEP20 from '../../ABI/BEP20.json';
 import FactoryABI from '../../ABI/FactoryABI.json';
 import LPTokenABI from '../../ABI/LPABI.json';
 import {convert} from '../../Global/Helper/convert';
+import {hexWeiToNumber} from '../../Global/Helper/bigIntSafe';
 import JSBI from 'jsbi';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
 
@@ -152,8 +153,8 @@ export async function getAllReserves(
       0,
     );
 
-    var biswapreserve0 = parseInt(BiswapgetReserves[0].hex);
-    var biswapreserve1 = parseInt(BiswapgetReserves[1].hex);
+    var biswapreserve0 = hexWeiToNumber(BiswapgetReserves[0].hex);
+    var biswapreserve1 = hexWeiToNumber(BiswapgetReserves[1].hex);
   }
   var pancakereserve0 = 0;
   var pancakereserve1 = 0;
@@ -163,8 +164,8 @@ export async function getAllReserves(
       'getReservespancake',
       0,
     );
-    var pancakereserve0 = parseInt(pancakeReserves[0].hex);
-    var pancakereserve1 = parseInt(pancakeReserves[1].hex);
+    var pancakereserve0 = hexWeiToNumber(pancakeReserves[0].hex);
+    var pancakereserve1 = hexWeiToNumber(pancakeReserves[1].hex);
   }
 
   var bitdrivereserve0 = 0;
@@ -175,8 +176,8 @@ export async function getAllReserves(
       'getReservesbitdrive',
       0,
     );
-    var bitdrivereserve0 = parseInt(bitdriveReserves[0].hex);
-    var bitdrivereserve1 = parseInt(bitdriveReserves[1].hex);
+    var bitdrivereserve0 = hexWeiToNumber(bitdriveReserves[0].hex);
+    var bitdrivereserve1 = hexWeiToNumber(bitdriveReserves[1].hex);
   }
   if (fromAddr < toAddr) {
     var token0 = fromAddr;

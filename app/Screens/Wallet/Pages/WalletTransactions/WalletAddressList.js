@@ -13,6 +13,7 @@ import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useSelector, useDispatch} from 'react-redux';
 import AppHeader from '../../../../Global/Components/AppHeader';
+import AppTouchable from '../../../../Global/Components/AppTouchable';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 const WalletAddressList = props => {
@@ -58,12 +59,13 @@ const WalletAddressList = props => {
           data={filteredArray}
           renderItem={({item, index}) => (
             <View style={{flex: 1}}>
-              <TouchableOpacity
+              <AppTouchable
                 onPress={() => {
                   props.navigation.navigate('WalletSend', {
                     walletaddress: item.walletaddress,
                   });
-                }}>
+                }}
+                style={{borderRadius: 10, overflow: 'hidden', marginTop: 20}}>
                 <View
                   style={{
                     marginHorizontal: 15,
@@ -74,7 +76,6 @@ const WalletAddressList = props => {
                     paddingVertical: 5,
                     borderRadius: 10,
                     elevation: 1,
-                    marginTop: 20,
                   }}>
                   <View>
                     <Text
@@ -102,7 +103,7 @@ const WalletAddressList = props => {
                     )}
                   </View>
                 </View>
-              </TouchableOpacity>
+              </AppTouchable>
             </View>
           )}
         />

@@ -144,11 +144,11 @@ const AppMainHeader = props => {
         </View>
 
         <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotStart]}>
-          {isRtl ? renderRightActions() : renderBack()}
+          {!isRtl ? renderBack() : renderRightActions()}
         </View>
 
         <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotEnd]}>
-          {isRtl ? renderBack() : renderRightActions()}
+          {!isRtl ? renderRightActions() : renderBack()}
         </View>
       </View>
     </Surface>
@@ -174,6 +174,7 @@ const styles = theme =>
       borderRadius: 14,
       paddingHorizontal: 6,
       flexDirection: 'row',
+      direction: 'ltr',
       alignItems: 'center',
       justifyContent: 'space-between',
       position: 'relative',

@@ -106,9 +106,9 @@ const Onboarding2 = ({}) => {
         ]}
         style={style.background}>
         <View style={style.contentWrap}>
-          <View style={style.brandWrap}>
+          {/* <View style={style.brandWrap}>
             <LanguageSwitcher compact />
-          </View>
+          </View> */}
 
           <View style={style.heroCard}>
             <Animated.Image

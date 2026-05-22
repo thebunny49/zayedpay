@@ -1,9 +1,8 @@
-import React, {memo, useCallback, useState} from 'react';
+import React, {memo, useCallback} from 'react';
 import {
   View,
   Text,
   FlatList,
-  TouchableWithoutFeedback,
   RefreshControl,
   StyleSheet,
   TouchableOpacity,
@@ -13,7 +12,6 @@ import {Colors} from '../../../Global/Theme/Colors';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import {CurrencyImages} from '../../../assets/Images/CurrencyImages';
 import isEmpty from '../../../Global/Helper/isEmpty';
-//redux
 import {useDispatch, useSelector} from 'react-redux';
 import {
   addCurrencyDetails,
@@ -25,11 +23,21 @@ import {useDirection} from '../../../localization/DirectionProvider';
 import NumberSkeleton, {
   NumberSkeletonGroup,
 } from '../../../Global/Components/NumberSkeleton';
+import AppTouchable from '../../../Global/Components/AppTouchable';
+import {parseTokenFiatPrice} from '../../../Global/Helper/walletBalanceFetch';
+
+/** LTR row box — child order is set explicitly so RTL does not double-mirror. */
+const ROW_LTR = {flexDirection: 'row', direction: 'ltr'};
 
 const HomeCurrencyList = props => {
   const {t} = useTranslation();
-  const {rowDirection, textAlign, valueTextAlign, numericWritingDirection, isRtl} =
-    useDirection();
+  const {
+    textAlign,
+    writingDirection,
+    valueTextAlign,
+    numericWritingDirection,
+    isRtl,
+  } = useDirection();
   const {
     filterdData,
     onScroll,
@@ -41,7 +49,7 @@ const HomeCurrencyList = props => {
     loader,
     scrollEnabled = false,
   } = props;
-  //redux
+
   const dispatch = useDispatch();
   const setWalletDetailsinRedux = item => dispatch(addCurrencyDetails(item));
   const walletList = useSelector(state => state.walletReducer.walletList);
@@ -70,104 +78,123 @@ const HomeCurrencyList = props => {
     });
   };
 
-  const renderItem = ({item, index}, onClick) => {
-    let fiatVals =
-      !isEmpty(item?.fiatVal) || !isNaN(item?.fiatVal)
-        ? parseFloat(item?.fiatVal).toFixed(2)
-        : '0';
+  const renderItem = ({item}) => {
+    const unitPrice = parseTokenFiatPrice(item?.fiatVal);
+    const holdingFiat = item.balance * unitPrice;
+    const fiatAmount =
+      !isEmpty(holdingFiat) && !isNaN(holdingFiat)
+        ? holdingFiat.toFixed(2)
+        : '0.00';
+
+    const tokenBalance = !isEmpty(item?.balance)
+      ? item.currencySymbol == 'BTC' || item.currencySymbol == 'ETH'
+        ? item.balance?.toFixed(4)
+        : item.balance?.toFixed(2)
+      : '0.00';
+
+    const changeText = !isEmpty(item.change)
+      ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%`
+      : '~ 0%';
+
+    const iconCol = (
+      <View style={styles.assetIconWrap}>
+        {CurrencyImages(
+          item?.imgUrl || '',
+          item?.tokenType,
+          item?.currencySymbol,
+          item?.capId,
+        )}
+      </View>
+    );
+
+    const infoCol = (
+      <View style={styles.assetInfo}>
+        <Text
+          style={[styles.assetName, {color: theme.text, textAlign}]}
+          numberOfLines={1}>
+          {item.currencyName || item.currencySymbol}
+        </Text>
+        {loader ? (
+          <NumberSkeleton size="small" width={88} style={styles.assetSubSkeleton} />
+        ) : (
+          <Text
+            style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}
+            numberOfLines={1}>
+            {tokenBalance} {item.currencySymbol}
+          </Text>
+        )}
+      </View>
+    );
+
+    const amountCol = (
+      <View style={styles.assetRight}>
+        {loader ? (
+          <NumberSkeletonGroup>
+            <NumberSkeleton size="medium" width={78} />
+            <NumberSkeleton
+              size="small"
+              width={48}
+              style={styles.assetChangeSkeleton}
+            />
+          </NumberSkeletonGroup>
+        ) : (
+          <>
+            <Text
+              style={[
+                styles.assetAmount,
+                {
+                  color: theme.text,
+                  textAlign: valueTextAlign,
+                  writingDirection: numericWritingDirection,
+                },
+              ]}
+              numberOfLines={1}>
+              {defaultCurrency}
+              {fiatAmount}
+            </Text>
+            <Text
+              style={[
+                styles.assetChange,
+                {
+                  textAlign: valueTextAlign,
+                  writingDirection: numericWritingDirection,
+                  color:
+                    !isEmpty(item.change) && item.change > 0
+                      ? Colors.GREEN
+                      : Colors.RED,
+                },
+              ]}
+              numberOfLines={1}>
+              {changeText}
+            </Text>
+          </>
+        )}
+      </View>
+    );
+
     return (
-      <TouchableWithoutFeedback
+      <AppTouchable
         onPress={() => {
           setWalletDetailsinRedux(item);
           navigation.navigate('WalletHistory');
-        }}>
-        <View style={[styles.assetCard, {flexDirection: rowDirection}]}>
-          <View style={styles.assetIconWrap}>
-            {CurrencyImages(
-              item?.imgUrl || '',
-              item?.tokenType,
-              item?.currencySymbol,
-              item?.capId,
-            )}
-          </View>
-
-          <View style={styles.assetInfo}>
-            <Text style={[styles.assetName, {color: theme.text, textAlign}]}>
-              {item.currencyName?.length > 14
-                ? item.currencyName?.slice(0, 14) + '...'
-                : item.currencyName || item.currencySymbol}
-            </Text>
-            {loader ? (
-              <NumberSkeleton size="small" width={88} style={styles.assetSubSkeleton} />
-            ) : (
-              <Text style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}>
-                {!isEmpty(item?.balance)
-                  ? item.currencySymbol == 'BTC'
-                    ? item.balance?.toFixed(4)
-                    : item.currencySymbol == 'ETH'
-                    ? item.balance?.toFixed(4)
-                    : item.balance?.toFixed(2)
-                  : '0.00'}{' '}
-                {item.currencySymbol}
-              </Text>
-            )}
-          </View>
-
-          <View
-            style={[
-              styles.assetRight,
-              {alignItems: isRtl ? 'flex-start' : 'flex-end'},
-            ]}>
-            {loader ? (
-              <NumberSkeletonGroup>
-                <NumberSkeleton size="medium" width={78} />
-                <NumberSkeleton
-                  size="small"
-                  width={48}
-                  style={styles.assetChangeSkeleton}
-                />
-              </NumberSkeletonGroup>
-            ) : (
-              <>
-                <Text
-                  style={[
-                    styles.assetAmount,
-                    {
-                      color: theme.text,
-                      textAlign: valueTextAlign,
-                      writingDirection: numericWritingDirection,
-                    },
-                  ]}>
-                  {defaultCurrency}
-                  {!isEmpty(item.balance * parseFloat(item?.fiatVal))
-                    ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
-                    : !isNaN(item.balance * parseFloat(item?.fiatVal))
-                    ? (item.balance * parseFloat(item?.fiatVal)).toFixed(2)
-                    : '0.00'}
-                </Text>
-                <Text
-                  style={[
-                    styles.assetChange,
-                    {
-                      textAlign: valueTextAlign,
-                      writingDirection: numericWritingDirection,
-                    },
-                    {
-                      color:
-                        !isEmpty(item.change) && item.change > 0
-                          ? Colors.GREEN
-                          : Colors.RED,
-                    },
-                  ]}>
-                  {!isEmpty(item.change)
-                    ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%`
-                    : '~ 0%'}
-                </Text>
-              </>
-            )}
-          </View>
+        }}
+        style={{borderRadius: 14, overflow: 'hidden'}}>
+        <View style={[styles.assetCard, ROW_LTR]}>
+          {isRtl ? (
+            <>
+              {amountCol}
+              {infoCol}
+              {iconCol}
+            </>
+          ) : (
+            <>
+              {iconCol}
+              {infoCol}
+              {amountCol}
+            </>
+          )}
         </View>
-      </TouchableWithoutFeedback>
+      </AppTouchable>
     );
   };
 
@@ -189,12 +216,16 @@ const HomeCurrencyList = props => {
             marginTop: 10,
           }}>
           <Text
-            style={{fontFamily: Fonts.semiBold, color: theme.text, fontSize: 12}}>
+            style={{
+              fontFamily: Fonts.semiBold,
+              color: theme.text,
+              fontSize: 12,
+              textAlign,
+              writingDirection,
+            }}>
             {t('walletHome.importCustomToken')}
           </Text>
         </TouchableOpacity>
-
-        {/* <View style={{marginBottom: 100}}></View> */}
       </View>
     );
   };
@@ -202,11 +233,7 @@ const HomeCurrencyList = props => {
   return (
     <FlatList
       data={!isEmpty(filterdData) ? filterdData : ''}
-      renderItem={v =>
-        renderItem(v, () => {
-          deleteItem(v?.item, v?.index);
-        })
-      }
+      renderItem={renderItem}
       keyExtractor={keyExtractor}
       ListFooterComponent={renderFooter}
       scrollEnabled={scrollEnabled}
@@ -244,7 +271,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    flexDirection: 'row',
     alignItems: 'center',
   },
   assetIconWrap: {
@@ -254,14 +280,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginEnd: 10,
+    flexShrink: 0,
     overflow: 'hidden',
   },
-  assetInfo: {flex: 1, minWidth: 0},
+  assetInfo: {
+    flex: 1,
+    minWidth: 0,
+    marginHorizontal: 10,
+    justifyContent: 'center',
+  },
   assetName: {fontFamily: Fonts.Bold, fontSize: 16},
   assetSub: {marginTop: 2, fontFamily: Fonts.Medium, color: '#6B7280', fontSize: 13},
   assetSubSkeleton: {marginTop: 4},
-  assetRight: {flexShrink: 0, minWidth: 72},
+  assetRight: {
+    flexShrink: 0,
+    minWidth: 76,
+    maxWidth: 120,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   assetAmount: {fontFamily: Fonts.Bold, fontSize: 16},
   assetChange: {marginTop: 2, fontFamily: Fonts.semiBold, fontSize: 13},
   assetChangeSkeleton: {marginTop: 6},

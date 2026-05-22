@@ -175,7 +175,7 @@ const EnterPasscode = props => {
           <Text style={[style.title, {textAlign}]}>
             {t('security.enterPasscode.title')}
           </Text>
-          <Text style={[style.subtitle, {textAlign}]}>
+          <Text style={style.subtitle}>
             {t('security.enterPasscode.subtitle')}
           </Text>
         </View>
@@ -253,7 +253,9 @@ const styles = theme =>
       color: Colors.GREY,
       textAlign: 'center',
       lineHeight: 23,
-      maxWidth: 300,
+      width: '100%',
+      maxWidth: 320,
+      alignSelf: 'center',
     },
     passcodeSection: {
       flex: 1,

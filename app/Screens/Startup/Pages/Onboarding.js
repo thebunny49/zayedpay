@@ -206,13 +206,13 @@ const Onboarding = ({}) => {
                   fontColor={Colors?.WHITE}
                   fontFamily={Fonts.semiBold}
                   height={55}
-                  marginStartText={28}
-                  righticon={true}
+                  // marginStartText={28}
+                  // righticon={true}
                   icontype={AppIcons.EvilIcons}
-                  icon={'chevron-right'}
-                  iconcolor={Colors?.WHITE}
-                  isize={35}
-                  rightposition={8}
+                  // icon={'chevron-right'}
+                  // iconcolor={Colors?.WHITE}
+                  // isize={35}
+                  // rightposition={8}
                   value={'Get Started'}
                   onPress={() => {
                     navigation.navigate('Onboarding2');

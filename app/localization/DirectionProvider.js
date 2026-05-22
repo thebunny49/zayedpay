@@ -33,7 +33,8 @@ export const DirectionProvider = ({children}) => {
     const rowDirection = isLayoutSynced ? 'row' : isRtl ? 'row-reverse' : 'row';
     const textAlign = isRtl ? 'right' : 'left';
     const writingDirection = isRtl ? 'rtl' : 'ltr';
-    const valueTextAlign = isRtl ? 'left' : 'right';
+    // Fiat amounts sit on the trailing edge of the row (screen-right in LTR, inward in RTL).
+    const valueTextAlign = 'right';
 
     return {
       isRtl,

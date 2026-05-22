@@ -47,7 +47,28 @@
     "blankScreenSelectFirst": "اختر حساباً مع تفعيل ETH أو BNB للاتصال.",
     "blankScreenAddWallet": "إضافة محفظة",
     "blankScreenScanQr": "مسح الرمز للاتصال",
-    "blankScreenNoEvm": "لا يوجد مفتاح EVM"
+    "blankScreenNoEvm": "لا يوجد مفتاح EVM",
+    "connectHub": {
+      "heroHint": "اربط حسابك للتطبيقات اللامركزية. مفاتيحك تبقى على هذا الجهاز.",
+      "connectCta": "ربط المحفظة",
+      "modalTitle": "ربط المحفظة",
+      "modalSubtitle": "اختر حساباً داخل التطبيق، أو امسح رمز WalletConnect من التطبيق اللامركزي.",
+      "yourWallets": "محافظك",
+      "scanWalletConnect": "مسح رمز WalletConnect",
+      "back": "رجوع",
+      "proceedToApprove": "متابعة والموافقة",
+      "confirmTitle": "استخدام هذا الحساب؟",
+      "confirmCta": "موافقة وربط",
+      "successTitle": "تم الربط بنجاح",
+      "successBody": "هذه المحفظة مربوطة الآن لهذه الجلسة.",
+      "disconnect": "قطع الاتصال",
+      "addressLabel": "عنوان المحفظة",
+      "totalLabel": "الإجمالي التقريبي",
+      "assetsTitle": "التحقق من الرصيد",
+      "balanceLoading": "جاري تحميل الرصيد…",
+      "noAssets": "لا توجد عملات مفعّلة للعرض.",
+      "copyToast": "تم نسخ العنوان"
+    }
   },
   "security": {
     "title": "الأمان",
@@ -63,6 +84,14 @@
       "tryAgainIn": "حاول مرة أخرى خلال {{seconds}} ثانية",
       "mismatch": "رمز المرور غير متطابق!",
       "confirmFingerprint": "تأكيد البصمة"
+    },
+    "enterPasscodePhrase": {
+      "headerTitle": "عبارة الاسترداد",
+      "title": "أدخل رمز المرور",
+      "subtitle": "تحقق من هويتك لعرض عبارة الاسترداد.",
+      "progress": "أدخل 6 أرقام ({{count}}/6)",
+      "helper": "احتفظ بعبارة الاسترداد سرية. لا تشاركها مع أحد.",
+      "mismatch": "رمز المرور غير متطابق!"
     }
   },
   "fiat": {

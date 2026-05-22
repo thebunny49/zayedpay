@@ -33,6 +33,7 @@ import {
   persistWallet,
   persistWalletIndex,
   persistDefaultFiat,
+  persistSelectedCurrencyList,
 } from './persist';
 import {
   DappWebReducer,
@@ -48,7 +49,10 @@ const appReducer = combineReducers({
   walletNameEditReducer: walletNameEditReducer,
   seedDataReducer: seedDataReducer,
   importWalletReducer: importWalletReducer,
-  selectedCurrencyListReducer: selectedCurrencyListReducer,
+  selectedCurrencyListReducer: persistReducer(
+    persistSelectedCurrencyList,
+    selectedCurrencyListReducer,
+  ),
   tokenListReducer: tokenListReducer,
   tokenListsReducer: tokenListsReducer,
   walletSendDataReducer: walletSendDataReducer,

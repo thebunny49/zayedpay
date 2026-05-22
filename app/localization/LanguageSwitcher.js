@@ -1,12 +1,12 @@
 import React from 'react';
-import {View, Text, TouchableOpacity, StyleSheet, InteractionManager} from 'react-native';
+import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {Colors} from '../Global/Theme/Colors';
 import {Fonts} from '../assets/Fonts/Fonts';
 import {setAppLanguage} from './i18n';
 import {useDirection} from './DirectionProvider';
 import {AppRow} from './primitives';
-import {restartAppForLayoutChange} from './restartAppForLayout';
+import {restartAppLayout, restartAppForLayoutChange} from './restartAppForLayout';
 
 const LanguageSwitcher = ({containerStyle, compact = false}) => {
   const {i18n, t} = useTranslation();
@@ -19,10 +19,10 @@ const LanguageSwitcher = ({containerStyle, compact = false}) => {
     }
     const {rtlChanged} = await setAppLanguage(language);
     if (rtlChanged) {
-      // Strings update first; restart after UI settles (no blocking modal).
-      InteractionManager.runAfterInteractions(() => {
+      // Restart immediately so we never show new language + old layout (or vice versa).
+      if (!restartAppLayout()) {
         restartAppForLayoutChange(t);
-      });
+      }
     }
   };
 
@@ -35,7 +35,7 @@ const LanguageSwitcher = ({containerStyle, compact = false}) => {
         containerStyle,
       ]}>
       {/* <Text style={[styles.label, compact && styles.compactLabel]}>{t('common.language')}</Text> */}
-      <AppRow style={styles.selectorWrap}>
+      <AppRow style={[styles.selectorWrap, {direction: 'ltr'}]}>
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.optionButton, currentLanguage === 'en' && styles.optionButtonActive]}
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   compactWrapper: {
-    alignItems: 'flex-start',
+    width: '100%',
   },
   label: {
     fontFamily: Fonts.Medium,

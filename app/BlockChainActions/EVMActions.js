@@ -33,7 +33,8 @@ export async function validateEvmAddress(address) {
 }
 
 export async function getEvmRpcURls(params) {
-  const {tokenType, evmType, currencyName} = params;
+  const {tokenType, evmType, currencyName, customNetworks: customNetworksOverride} =
+    params;
   console.log(tokenType, 'tokenType++++++++++getEvmRpcURls');
   let rpcUrl;
   let curApiUrl;
@@ -87,7 +88,8 @@ export async function getEvmRpcURls(params) {
     explorerURL = WalletConstants.ETH_EXPLORER;
   }
   try {
-    const customNetworks = await getCustomNetworks();
+    const customNetworks =
+      customNetworksOverride ?? (await getCustomNetworks());
     // Prefer an exact match on both fields when possible (avoids wrong RPC from loose OR).
     let customConfig = customNetworks?.find(
       item =>

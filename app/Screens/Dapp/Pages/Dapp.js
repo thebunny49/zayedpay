@@ -30,6 +30,7 @@ import {
 } from '../../../Redux/Actions/dappWebAction';
 import {Images} from '../../../assets/Images/Images';
 import AppMainHeader from '../../../Global/Components/AppMainHeader';
+import AppTouchable from '../../../Global/Components/AppTouchable';
 import {DappListApi, DappcategoryApi} from '../../../api/Actions';
 import {useFocusEffect} from '@react-navigation/native';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
@@ -38,8 +39,6 @@ import Toast from 'react-native-simple-toast';
 import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {Searchbar} from 'react-native-paper';
-import AppLoader from '../../../Global/Components/AppLoader';
-import DappSkeletonLoader from '../Components/DappSkeleton';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
@@ -103,13 +102,13 @@ const Dapp = props => {
     index: 0,
     label: 'All',
   });
-  const [isLoading, setLoading] = useState(false);
-  // const [web3JsContent, setWeb3JsContent] = useState('');
-  // const [ethersJsContent, setEtherJsContent] = useState('');
+  const [listLoading, setListLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [redirecturl, setUrl] = useState('');
   const [web3JsContent, setWeb3JsContent] = useState('');
   const [ethersJsContent, setEtherJsContent] = useState('');
+  const scriptsReadyRef = useRef(false);
+  const categoriesLoadedRef = useRef(false);
 
   const filteredList = Dapplist?.filter((item, index) => {
     if (item?.categoryName == tabIndex?.label) {
@@ -118,18 +117,53 @@ const Dapp = props => {
   });
 
   useEffect(() => {
-    loadWeb3Script();
+    loadWeb3ScriptInBackground();
   }, []);
-  useFocusEffect(
-    React.useCallback(() => {
-      DappListCall();
-    }, [curencyID]),
-  );
 
   useFocusEffect(
     React.useCallback(() => {
-      DappcategoryCall();
-    }, []),
+      let cancelled = false;
+
+      const loadDappData = async () => {
+        setListLoading(true);
+        try {
+          const listParams = {categoryId: curencyID};
+          const [categoryRes, listRes] = await Promise.all([
+            categoriesLoadedRef.current
+              ? Promise.resolve(null)
+              : DappcategoryApi(),
+            DappListApi(listParams),
+          ]);
+
+          if (cancelled) {
+            return;
+          }
+
+          if (categoryRes?.status && Array.isArray(categoryRes.data)) {
+            categoriesLoadedRef.current = true;
+            setCategries(categoryRes.data);
+            if (curencyID === 'All') {
+              selectAllTab(categoryRes.data);
+            }
+          }
+
+          if (listRes?.status) {
+            setDappList([listRes.data]);
+          }
+        } catch (e) {
+          console.log(e, 'err on loadDappData');
+        } finally {
+          if (!cancelled) {
+            setListLoading(false);
+          }
+        }
+      };
+
+      loadDappData();
+      return () => {
+        cancelled = true;
+      };
+    }, [curencyID]),
   );
 
   const selectAllTab = categories => {
@@ -144,48 +178,17 @@ const Dapp = props => {
     );
   };
 
-  const DappListCall = async () => {
-    try {
-      let params = {
-        categoryId: curencyID,
-      };
-
-      const {status, data} = await DappListApi(params);
-      if (status) {
-        let arr = [data];
-        setDappList(arr);
-      }
-    } catch (e) {
-      console.log(e, 'err on DappListCall');
+  async function loadWeb3ScriptInBackground() {
+    if (scriptsReadyRef.current) {
+      return;
     }
-  };
-
-  const DappcategoryCall = async () => {
     try {
-      const {status, data} = await DappcategoryApi();
-
-      if (status) {
-        setCategries(data);
-        selectAllTab(data);
-      }
-    } catch (e) {
-      console.log(e, 'err on DappcategoryCall');
-    }
-  };
-
-  async function loadWeb3Script() {
-    try {
-      setLoading(true);
-      if (isEmpty(web3JsContent) || isEmpty(ethersJsContent)) {
-        const loaded = await loadDappScripts();
-        setWeb3JsContent(loaded.web3JsContent);
-        setEtherJsContent(loaded.ethersJsContent);
-      }
+      const loaded = await loadDappScripts();
+      setWeb3JsContent(loaded.web3JsContent);
+      setEtherJsContent(loaded.ethersJsContent);
+      scriptsReadyRef.current = true;
     } catch (error) {
       console.error('Error reading DApp scripts: ', error);
-      Toast.show('Failed to load DApp browser scripts');
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -249,7 +252,7 @@ const Dapp = props => {
   const renderTabs = ({item, index}) => {
     const isActive = tabIndex?.index == index;
     return (
-      <TouchableOpacity
+      <AppTouchable
         onPress={() => {
           setTabIndex({
             index: index,
@@ -259,7 +262,7 @@ const Dapp = props => {
             item?._id === ALL_CATEGORY_ID ? 'All' : item?._id,
           );
         }}
-        style={{marginHorizontal: 6}}>
+        style={{marginHorizontal: 6, borderRadius: 20, overflow: 'hidden'}}>
         {isActive ? (
           <LinearGradient
             colors={['#0133A0', '#0459BA', '#0774CC']}
@@ -273,15 +276,15 @@ const Dapp = props => {
             <Text style={style.tabText}>{translateCategoryName(item.categoryName, t)}</Text>
           </View>
         )}
-      </TouchableOpacity>
+      </AppTouchable>
     );
   };
 
   const renderItem = ({item, index}) => {
     return (
-      <TouchableOpacity
+      <AppTouchable
         onPress={() => openDappInBrowser(item)}
-        style={[style.dappCard, {flexDirection: rowDirection}]}>
+        style={[style.dappCard, {flexDirection: rowDirection, overflow: 'hidden'}]}>
         <View style={style.dappIconWrap}>
           {formSvgUrl(WalletConstants.apiURl, item?.appimage)}
         </View>
@@ -295,7 +298,7 @@ const Dapp = props => {
             {translateDappDescription(item.title, item.description, t)}
           </Text>
         </View>
-      </TouchableOpacity>
+      </AppTouchable>
     );
   };
 
@@ -369,49 +372,53 @@ const Dapp = props => {
               onSubmitEditing={redirecttoBrowser}
             />
           </View>
-          {/* <ActivityIndicator color={theme.text} size="small" /> */}
-          {isLoading ? (
-            <View
-              style={{
-                marginHorizontal: 10,
-                height: 600,
-              }}>
-              <DappSkeletonLoader />
+          <View
+            style={{
+              marginTop: 10,
+              paddingVertical: 5,
+              backgroundColor: '#EAF6FF',
+              borderRadius: 18,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginHorizontal: 12,
+            }}>
+            <FlatList
+              data={category}
+              keyExtractor={(item, index) =>
+                String(item?._id || item?.id || index)
+              }
+              horizontal={true}
+              renderItem={renderTabs}
+              showsHorizontalScrollIndicator={false}
+            />
+          </View>
+
+          {listLoading ? (
+            <View style={{marginHorizontal: 10, minHeight: 200, paddingTop: 24}}>
+              <ActivityIndicator size="large" color={Colors.PRIMARY} />
             </View>
           ) : (
-            <>
-              <View
-                style={{
-                  marginTop: 10,
-                  paddingVertical: 5,
-                  backgroundColor: '#EAF6FF',
-                  borderRadius: 18,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginHorizontal: 12,
-                }}>
-                <FlatList
-                  data={category}
-                  keyExtractor={(item, index) =>
-                    String(item?._id || item?.id || index)
-                  }
-                  horizontal={true}
-                  renderItem={renderTabs}
-                  showsHorizontalScrollIndicator={false}
-                />
-              </View>
-
-              <View>
-                <FlatList
-                  data={Dapplist}
-                  renderItem={renderItemWithCategory}
-                  keyExtractor={(item, index) => index.toString()}
-                  ListFooterComponent={renderFooter}
-                  showsVerticalScrollIndicator={false}
-                  scrollEnabled={false}
-                />
-              </View>
-            </>
+            <View>
+              <FlatList
+                data={Dapplist}
+                renderItem={renderItemWithCategory}
+                keyExtractor={(item, index) => index.toString()}
+                ListFooterComponent={renderFooter}
+                showsVerticalScrollIndicator={false}
+                scrollEnabled={false}
+                ListEmptyComponent={
+                  <Text
+                    style={{
+                      textAlign: 'center',
+                      marginTop: 24,
+                      fontFamily: Fonts.Medium,
+                      color: Colors.GREY,
+                    }}>
+                    {t('dapps.emptyList', {defaultValue: 'No DApps found'})}
+                  </Text>
+                }
+              />
+            </View>
           )}
         </KeyboardAwareScrollView>
       </View>

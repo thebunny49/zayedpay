@@ -47,7 +47,28 @@
     "blankScreenSelectFirst": "Select an account with ETH or BNB enabled to connect.",
     "blankScreenAddWallet": "Add wallet",
     "blankScreenScanQr": "Scan QR to connect",
-    "blankScreenNoEvm": "No EVM key"
+    "blankScreenNoEvm": "No EVM key",
+    "connectHub": {
+      "heroHint": "Link your account for dApps. Your keys stay on this device.",
+      "connectCta": "Connect wallet",
+      "modalTitle": "Connect wallet",
+      "modalSubtitle": "Pick an account in this app, or scan a WalletConnect QR from a dApp.",
+      "yourWallets": "Your wallets",
+      "scanWalletConnect": "Scan WalletConnect QR",
+      "back": "Back",
+      "proceedToApprove": "Review & connect",
+      "confirmTitle": "Use this account?",
+      "confirmCta": "Approve & connect",
+      "successTitle": "Connected successfully",
+      "successBody": "This wallet is now linked for your session.",
+      "disconnect": "Disconnect",
+      "addressLabel": "Wallet address",
+      "totalLabel": "Estimated total",
+      "assetsTitle": "Balance check",
+      "balanceLoading": "Loading balance…",
+      "noAssets": "No enabled tokens to display.",
+      "copyToast": "Address copied"
+    }
   },
   "security": {
     "title": "Security",
@@ -63,6 +84,14 @@
       "tryAgainIn": "Try again in {{seconds}} seconds",
       "mismatch": "Passcode does not match!",
       "confirmFingerprint": "Confirm fingerprint"
+    },
+    "enterPasscodePhrase": {
+      "headerTitle": "Recovery phrase",
+      "title": "Enter passcode",
+      "subtitle": "Verify your identity to view your recovery phrase.",
+      "progress": "Enter 6 digits ({{count}}/6)",
+      "helper": "Keep your recovery phrase private. Never share it with anyone.",
+      "mismatch": "Passcode does not match!"
     }
   },
   "fiat": {

@@ -21,6 +21,7 @@ import {Fonts} from '../../../assets/Fonts/Fonts';
 import {Colors} from '../../../Global/Theme/Colors';
 import {Images} from '../../../assets/Images/Images';
 import AppHeader from '../../../Global/Components/AppHeader';
+import AppTouchable from '../../../Global/Components/AppTouchable';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
 import {useDispatch} from 'react-redux';
 import {SvgUri} from 'react-native-svg';
@@ -59,7 +60,7 @@ const ShowCatagory = props => {
           marginTop: 5,
           borderRadius: 15,
         }}>
-        <TouchableOpacity
+        <AppTouchable
           onPress={() => {
             dispatch(
               dappWeb({
@@ -68,7 +69,8 @@ const ShowCatagory = props => {
               }),
             );
             props.navigation.navigate('Web3Browser');
-          }}>
+          }}
+          style={{borderRadius: 15, overflow: 'hidden'}}>
           <View style={{marginHorizontal: 15}}>
             <View
               style={{
@@ -100,7 +102,7 @@ const ShowCatagory = props => {
             </View>
             <View style={{marginTop: 10}} />
           </View>
-        </TouchableOpacity>
+        </AppTouchable>
       </View>
     );
   };

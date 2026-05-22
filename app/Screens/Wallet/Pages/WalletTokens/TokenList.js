@@ -83,37 +83,58 @@ const TokenList = props => {
   selectedWalletIndexRef.current = selectedWalletIndex;
 
   const [tokenList, setTokenList] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const tokenListRef = useRef([]);
 
   const [addCustomTokenOptionVisible, setAddCustomTokenOptionVisible] =
     useState(false);
 
-  //for search bar
   const onChangeSearch = useCallback(query => {
     setSearchQuery(query);
   }, []);
 
-  //for search function
   const [searchQuery, setSearchQuery] = useState('');
-  const [state, setState] = useState({
-    data: [],
-    loading: false,
-  });
-  const {data} = state;
 
   const filterdData = useMemo(() => {
     if (!searchQuery) {
       return tokenList;
     }
     const textData = searchQuery.toUpperCase();
-    return data.filter(item => {
-      const itemData = item.currencyName.toUpperCase();
+    return tokenList.filter(item => {
+      const itemData = (item.currencyName || '').toUpperCase();
       const itemData2 = (item?.currencySymbol || '').toUpperCase();
       return itemData.includes(textData) || itemData2.includes(textData);
     });
-  }, [searchQuery, data, tokenList]);
+  }, [searchQuery, tokenList]);
 
-  // After Redux wallet updates (e.g. toggle), sync enabled flags into local list without refetching API.
+  const buildMergedTokenList = useCallback(currencyRows => {
+    const idx = selectedWalletIndexRef.current;
+    const slice = walletListRef.current[idx] || [];
+    const defaultList = enrichTokenListIconMeta(
+      addValuestoArrofObj(currencyRows, slice),
+    );
+    const customArr = enrichTokenListIconMeta(
+      slice?.filter(item => item.isCustomToken),
+    );
+    return [...defaultList, ...customArr];
+  }, []);
+
+  const resolveAddCustomVisible = useCallback(async () => {
+    const {data: networkRows} = await getCustomTokenNetworks();
+    const slice = walletListRef.current[selectedWalletIndexRef.current];
+    return (
+      slice?.some(item1 =>
+        networkRows?.some(item2 => item1?.currencyName === item2?.currencyName),
+      ) ?? false
+    );
+  }, []);
+
+  useEffect(() => {
+    tokenListRef.current = tokenList;
+  }, [tokenList]);
+
+  // Sync toggle state from Redux without refetching the catalog API.
   useEffect(() => {
     const slice = walletList[selectedWalletIndex];
     if (!slice?.length) {
@@ -122,43 +143,38 @@ const TokenList = props => {
     setTokenList(prev =>
       prev.length ? mergeEnabledFromWallet(prev, slice) : prev,
     );
-    setState(s => ({
-      ...s,
-      data: s.data.length ? mergeEnabledFromWallet(s.data, slice) : s.data,
-    }));
   }, [walletList, selectedWalletIndex]);
 
-  //check network list for display Add Custom Token Btn
-  const network_list_func = useCallback(async () => {
-    const {data: networkRows} = await getCustomTokenNetworks();
-    const slice = walletListRef.current[selectedWalletIndexRef.current];
-    const isNetworkExist = slice?.some(item1 =>
-      networkRows?.some(item2 => item1?.currencyName === item2?.currencyName),
-    );
-    if (isNetworkExist) {
-      setAddCustomTokenOptionVisible(true);
-    } else {
-      setAddCustomTokenOptionVisible(false);
-    }
-  }, []);
+  const loadScreenData = useCallback(async ({isPullRefresh = false} = {}) => {
+    const showFullLoader =
+      !isPullRefresh && tokenListRef.current.length === 0;
 
-  const token_list_func = useCallback(async () => {
-    setRefreshing(true);
-    const {data: currencyRows, status} = await getTokenListApi();
-    setRefreshing(false);
-    if (status) {
-      const idx = selectedWalletIndexRef.current;
-      const slice = walletListRef.current[idx] || [];
-      let defaultList = enrichTokenListIconMeta(
-        addValuestoArrofObj(currencyRows, slice),
-      );
-      let customArr = enrichTokenListIconMeta(
-        slice?.filter(item => item.isCustomToken),
-      );
-      setTokenList([...defaultList, ...customArr]);
-      setState({data: [...defaultList, ...customArr], loading: false});
+    if (isPullRefresh) {
+      setRefreshing(true);
+    } else if (showFullLoader) {
+      setIsLoading(true);
     }
-  }, []);
+
+    try {
+      const [tokenRes, showAddCustom] = await Promise.all([
+        getTokenListApi({forceRefresh: isPullRefresh}),
+        resolveAddCustomVisible(),
+      ]);
+
+      setAddCustomTokenOptionVisible(showAddCustom);
+
+      if (tokenRes?.status && Array.isArray(tokenRes.data)) {
+        const merged = buildMergedTokenList(tokenRes.data);
+        tokenListRef.current = merged;
+        setTokenList(merged);
+      }
+    } catch (e) {
+      console.log(e, 'err on loadScreenData');
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [buildMergedTokenList, resolveAddCustomVisible]);
 
   const enableassets = useCallback(
     async item => {
@@ -196,8 +212,8 @@ const TokenList = props => {
         enabledStatus: true,
         isCustomToken: item?.isCustomToken,
         decimal: item?.decimal,
-        balance: item?.balance,
-        accurateBal: item?.accurateBal,
+        balance: 0,
+        accurateBal: 0,
         fiatVal: item?.fiatVal,
         change: item?.change,
         imgUrl: item?.imgUrl,
@@ -316,13 +332,9 @@ const TokenList = props => {
 
   useFocusEffect(
     React.useCallback(() => {
-      token_list_func();
-      network_list_func();
-      return () => {
-        setTokenList([]);
-        setState({data: [], loading: false});
-      };
-    }, [token_list_func, network_list_func]),
+      loadScreenData();
+      return () => {};
+    }, [loadScreenData]),
   );
 
   useFocusEffect(
@@ -338,7 +350,6 @@ const TokenList = props => {
 
   const toggleFunction = useCallback(
     async (tokenItem, value) => {
-      global.homeListLoader = true;
       if (value === true) {
         await enableassets(tokenItem);
       } else {
@@ -365,10 +376,10 @@ const TokenList = props => {
   );
 
   const listEmpty = useCallback(() => {
-    if (refreshing) {
+    if (isLoading) {
       return (
         <View style={style.loaderWrap}>
-          <ActivityIndicator color={theme.text} size="large" />
+          <ActivityIndicator color={Colors.PRIMARY} size="large" />
         </View>
       );
     }
@@ -377,11 +388,11 @@ const TokenList = props => {
         <Text style={style.emptyTitle}>No Assets Found !</Text>
       </View>
     );
-  }, [refreshing, style, theme.text]);
+  }, [isLoading, style]);
 
   const renderItem = useCallback(
     ({item}) => (
-      <TouchableOpacity activeOpacity={0.95} style={style.tokenCard}>
+      <View style={style.tokenCard}>
         <View style={style.leftCol}>
           <View style={style.tokenIconOuter}>
             {CurrencyImages(
@@ -423,7 +434,7 @@ const TokenList = props => {
             </View>
           </View>
         </View>
-      </TouchableOpacity>
+      </View>
     ),
     [style, theme, toggleFunction],
   );
@@ -457,9 +468,7 @@ const TokenList = props => {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => {
-                token_list_func();
-              }}
+              onRefresh={() => loadScreenData({isPullRefresh: true})}
               progressBackgroundColor={Colors.PRIMARY}
               colors={[Colors.BLACK]}
             />
