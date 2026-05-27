@@ -511,7 +511,7 @@ const HomeHeader = props => {
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => {
-            props.navigation.navigate('Staking');
+            props.navigation.navigate('TokenStakingHome');
           }}>
           <View style={styles.actionIconWrap}>
             <Icon type={AppIcons.Feather} name={'trending-up'} size={20} color={'#16A34A'} />

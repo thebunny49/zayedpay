@@ -67,6 +67,11 @@ import Onboarding2 from '../Screens/Startup/Pages/Onborading2';
 import SwapHome from '../Screens/SwapScreens/SwapHome';
 import Staking from '../Screens/Staking/Staking';
 import StakingOverview from '../Screens/Staking/StakingOverview';
+import {
+  TokenStakingHome,
+  TokenStake,
+  TokenStakePositions,
+} from '../Modules/TokenStaking';
 
 const RootStack = createNativeStackNavigator();
 
@@ -161,6 +166,9 @@ const StackNavigator = () => {
       {stackScreen('SwapHome', SwapHome)}
       {stackScreen('Staking', Staking)}
       {stackScreen('StakingOverview', StakingOverview)}
+      {stackScreen('TokenStakingHome', TokenStakingHome)}
+      {stackScreen('TokenStake', TokenStake)}
+      {stackScreen('TokenStakePositions', TokenStakePositions)}
     </RootStack.Navigator>
   );
 };

@@ -34,7 +34,8 @@ if (mode) {
   //rpc urls
   // Hardcoded testnets for transaction testing
   ETH_RPC = 'https://ethereum-sepolia.publicnode.com';
-  BNB_RPC = 'https://bsc-testnet.publicnode.com/';
+  BNB_RPC = 'https://bsc-dataseed.binance.org/';
+
   TRX_RPC = 'https://api.trongrid.io';
   UPRO_RPC = 'https://mainnet-rpc.ultraproscan.io';
   MATIC_RPC = 'https://polygon-rpc.com';
@@ -42,7 +43,7 @@ if (mode) {
 
   // explorer urls
   ETH_EXPLORER = 'https://sepolia.etherscan.io/tx/';
-  BSC_EXPLORER = 'https://testnet.bscscan.com/tx/';
+  BSC_EXPLORER = 'https://bscscan.com/tx/';
   TRX_EXPLORER = 'https://tronscan.org/#/transaction/';
   MATIC_EXPLORER = 'https://polygonscan.com/tx/';
   AVAX_EXPLORER = 'https://snowtrace.io/tx/';
@@ -54,7 +55,7 @@ if (mode) {
   ETHERSCAN_API_TOKEN =
     'https://api-sepolia.etherscan.io/api?module=account&action=tokentx&contractaddress=';
   BSCSCAN_API =
-    'https://api-testnet.bscscan.com/api?module=account&action=txlist&address=';
+    'https://api.bscscan.com/api?module=account&action=txlist&address=';
   BSCSCAN_API_TOKEN =
     'https://api-testnet.bscscan.com/api?module=account&action=tokentx&contractaddress=';
   TRXSCAN_API = 'https://api.trongrid.io/v1/accounts/';
