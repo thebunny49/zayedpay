@@ -9,6 +9,14 @@ import {
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
 import {enrichTokenIconMeta} from '../../config/Wallet/tokenIconMeta';
 import {getCustomNetworks} from '../../BlockChainActions/NetworkStore';
+import {getEvmRpcURls} from '../../BlockChainActions/EVMActions';
+import {
+  getNetworkLookupName,
+  getRpcGroupKey,
+  isCustomNetworkNative,
+  isDefaultMainnetNative,
+  isTestnetToken,
+} from '../../config/Wallet/networkResolver';
 
 const FIAT_CACHE_TTL_MS = 120000;
 
@@ -72,6 +80,9 @@ async function applyLiveMarketPricesFromCoingecko(list, fiatSymbol) {
     const prices = res?.data || {};
 
     return (list || []).map(item => {
+      if (isTestnetToken(item)) {
+        return {...item, fiatVal: 0, change: 0};
+      }
       const cgId = getCoingeckoIdForSymbol(item?.currencySymbol);
       if (!cgId || !prices[cgId]) {
         return item;
@@ -229,6 +240,21 @@ export function isWalletListCacheValid(cachedList, fingerprint) {
   return cachedIds === fingerprint;
 }
 
+/**
+ * Instant list for Send/Receive: Redux cache when valid, else enabled wallet tokens.
+ */
+export function resolveTokenListSnapshot(walletDetails, walletIndex, cachedList) {
+  const fingerprint = getWalletTokensFingerprint(walletDetails, walletIndex);
+  const tokens = getEnabledWalletTokens(walletDetails, walletIndex);
+  const hasCache = isWalletListCacheValid(cachedList, fingerprint);
+  return {
+    fingerprint,
+    tokens,
+    initialList: hasCache ? cachedList : tokens,
+    forcePriceRefresh: !hasCache,
+  };
+}
+
 export function getEnabledWalletTokens(walletDetails, walletIndex) {
   const list = [];
   const walletRow = walletDetails?.[walletIndex];
@@ -258,27 +284,9 @@ function hasTokenContract(item) {
   return normalizeContractAddress(item?.contractAddress) !== '';
 }
 
-/** Only true native coins (empty contract + known symbol/type) — not every empty-contract row. */
+/** Built-in mainnet native coins only (ETH, BNB, BTC, TRX). */
 function isNativeCoinToken(item) {
-  if (hasTokenContract(item)) {
-    return false;
-  }
-  const sym = String(item?.currencySymbol || '')
-    .trim()
-    .toUpperCase();
-  if (sym === 'ETH') {
-    return item?.tokenType === 'ERC20' || item?.evmType === 'ETH';
-  }
-  if (sym === 'BNB') {
-    return item?.tokenType === 'BEP20' || item?.evmType === 'BNB';
-  }
-  if (sym === 'BTC') {
-    return item?.tokenType === 'BTC' || item?.evmType === 'BTC';
-  }
-  if (sym === 'TRX') {
-    return item?.tokenType === 'TRC20';
-  }
-  return false;
+  return isDefaultMainnetNative(item);
 }
 
 function isBep20ContractToken(item) {
@@ -312,16 +320,64 @@ function isTrc20ContractToken(item) {
 function isUnconfiguredToken(item) {
   return (
     !isNativeCoinToken(item) &&
+    !isCustomNetworkNative(item) &&
     !isErc20ContractToken(item) &&
     !isBep20ContractToken(item) &&
     !isTrc20ContractToken(item)
   );
 }
 
+async function resolveRpcUrlForToken(item, customNetworks) {
+  const lookup = getNetworkLookupName(item);
+  const {rpcUrl} = await getEvmRpcURls({
+    tokenType: item?.tokenType,
+    evmType: item?.evmType,
+    currencyName: lookup,
+    networkName: lookup,
+    customNetworks,
+  });
+  return rpcUrl;
+}
+
+/** Multicall per RPC so custom testnet tokens use the user-provided endpoint. */
+async function fetchContractBalancesGrouped(tokens, customNetworks) {
+  if (!tokens?.length) {
+    return [];
+  }
+  const groups = new Map();
+  tokens.forEach(token => {
+    const key = getRpcGroupKey(token, customNetworks);
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key).push(token);
+  });
+
+  const merged = [];
+  await Promise.all(
+    [...groups.values()].map(async groupTokens => {
+      const rpcUrl = await resolveRpcUrlForToken(groupTokens[0], customNetworks);
+      if (!rpcUrl) {
+        groupTokens.forEach(t => merged.push(zeroBalanceFields(t)));
+        return;
+      }
+      try {
+        const {result} = await getBalanceMultiCall(groupTokens, rpcUrl);
+        merged.push(...(result || []));
+      } catch (e) {
+        console.log('fetchContractBalancesGrouped', e);
+        groupTokens.forEach(t => merged.push(zeroBalanceFields(t)));
+      }
+    }),
+  );
+  return merged;
+}
+
 function filterTokenGroups(currencyList) {
   const list = currencyList || [];
   return {
     filteredNetworks: list.filter(isNativeCoinToken),
+    filteredCustomNatives: list.filter(isCustomNetworkNative),
     filteredTokensErc20: list.filter(isErc20ContractToken),
     filteredTokensBep20: list.filter(isBep20ContractToken),
     filteredTrc20: list.filter(isTrc20ContractToken),
@@ -346,6 +402,7 @@ export async function fetchOnChainBalances(data) {
   const currencyList = cloneTokenList(data);
   const {
     filteredNetworks,
+    filteredCustomNatives,
     filteredTokensErc20,
     filteredTokensBep20,
     filteredTrc20,
@@ -355,22 +412,17 @@ export async function fetchOnChainBalances(data) {
   const customNetworks = await getCustomNetworks();
   const balanceOptions = {customNetworks};
 
-  const [ethMulti, bnbMulti] = await Promise.all([
-    filteredTokensErc20.length > 0
-      ? getBalanceMultiCall(filteredTokensErc20, WalletConstants.ETH_RPC)
-      : Promise.resolve({result: []}),
-    filteredTokensBep20.length > 0
-      ? getBalanceMultiCall(filteredTokensBep20, WalletConstants.BNB_RPC)
-      : Promise.resolve({result: []}),
+  const [erc20Result, bep20Result] = await Promise.all([
+    fetchContractBalancesGrouped(filteredTokensErc20, customNetworks),
+    fetchContractBalancesGrouped(filteredTokensBep20, customNetworks),
   ]);
-  const erc20Result = ethMulti?.result || [];
-  const bep20Result = bnbMulti?.result || [];
 
+  const nativeRows = [...filteredNetworks, ...filteredCustomNatives];
   await Promise.all(
-    filteredNetworks.map(async (item, index) => {
+    nativeRows.map(async (item, index) => {
       const {balance, accurateBal} = await getBalance(item, balanceOptions);
-      filteredNetworks[index].balance = parseFloat(balance);
-      filteredNetworks[index].accurateBal = accurateBal;
+      nativeRows[index].balance = parseFloat(balance);
+      nativeRows[index].accurateBal = accurateBal;
     }),
   );
 
@@ -388,7 +440,7 @@ export async function fetchOnChainBalances(data) {
 
   const fetchedById = new Map();
   [
-    ...filteredNetworks,
+    ...nativeRows,
     ...erc20Result,
     ...bep20Result,
     ...filteredTrc20,
@@ -408,10 +460,18 @@ export async function fetchFiatPrices(data, fiatSymbol, {forceRefresh = false} =
     return list;
   }
 
+  const customNetworks = await getCustomNetworks();
+  const zeroTestnetFiat = rows =>
+    (rows || []).map(item =>
+      isTestnetToken(item, customNetworks)
+        ? {...item, fiatVal: 0, change: 0}
+        : item,
+    );
+
   const partDta = buildWalletPriceRequestArr(list);
 
   if (!forceRefresh && applyFiatCacheToData(list, fiatSymbol, partDta)) {
-    return list;
+    return zeroTestnetFiat(list);
   }
 
   try {
@@ -427,12 +487,12 @@ export async function fetchFiatPrices(data, fiatSymbol, {forceRefresh = false} =
     let priced = applyFiatPricesFromApiResponse(list, currencyListRes);
     priced = mergeCoingeckoFiatPrices(priced, cgPriced);
     storeFiatCache(fiatSymbol, partDta, priced);
-    return priced;
+    return zeroTestnetFiat(priced);
   } catch (err) {
     console.log(err, 'err on fetchFiatPrices');
   }
 
-  return list;
+  return zeroTestnetFiat(list);
 }
 
 export function updateResultOrder(finalResult, data) {

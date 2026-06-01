@@ -66,6 +66,20 @@ import {Images} from '../../assets/Images/Images';
 import LinearGradient from 'react-native-linear-gradient';
 // import Fxtokenlist from '../../Global/localDb/FxTokenList.json';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
+import {
+  getActiveBnbSwapNetwork,
+  setActiveBnbSwapNetwork,
+  isBnbSwapNetworkKey,
+} from '../../config/Swap/bnbSwapConfig';
+import {
+  walletRowMatchesBnbSwapNetwork,
+  resolveBnbSwapWalletAddress,
+} from '../../config/Swap/swapWalletNetworks';
+import {
+  buildBnbSwapTokenList,
+  findWalletRowForSwapToken,
+} from '../../config/Swap/buildBnbSwapTokenList';
+import {getCustomNetworks} from '../../BlockChainActions/NetworkStore';
 import {transferCrypto} from '../../BlockChainActions/Wallet';
 import {SaveCommissionApi, SwapTokenListApi} from '../../api/Actions';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
@@ -121,6 +135,18 @@ const Swap = props => {
     setPercentDecimailRetrict
   } = props;
   const {t} = useTranslation();
+  const bnbSwap = () => getActiveBnbSwapNetwork();
+
+  useEffect(() => {
+    if (!isBnbSwapNetworkKey(networkName)) {
+      return;
+    }
+    setActiveBnbSwapNetwork(networkName);
+    setalltokenList([]);
+    setTokenList([]);
+    setfromValue(initialData);
+    settoValue(initialData);
+  }, [networkName]);
   const selectedWallet = useSelector(
     state => state.selectedCurrencyListReducer.selectedList,
   );
@@ -130,6 +156,10 @@ const Swap = props => {
     state => state.walletDetailReducer.currencyList,
   );
   const tokenLists = useSelector(state => state.tokenListsReducer.tokenLists);
+  const walletList = useSelector(state => state.walletReducer.walletList);
+  const selectedWalletIndex = useSelector(
+    state => state.walletIndexReducer.index,
+  );
 
   const refRBSheet = useRef();
   const refRBSheet2 = useRef();
@@ -189,6 +219,19 @@ const Swap = props => {
   const inputEl2 = useRef(null);
   const inputEl01 = useRef(null);
   const inputEl02 = useRef(null);
+  const swapWalletAddressRef = useRef('');
+
+  const getSwapWallet = () => {
+    if (swapWalletAddressRef.current) {
+      return swapWalletAddressRef.current;
+    }
+    const slice = walletList[selectedWalletIndex] || [];
+    return (
+      resolveBnbSwapWalletAddress(walletArr, slice) ||
+      walletArr[0]?.walletaddress ||
+      ''
+    );
+  };
 
   /********************** */
   const [isPair, setisPair] = useState(true);
@@ -210,7 +253,13 @@ const Swap = props => {
         inputEl02?.current?.clear();
         // Once the Screen gets blur Remove Event Listener
       };
-    }, [selectedWallet]),
+    }, [
+      selectedWallet,
+      networkName,
+      walletList,
+      selectedWalletIndex,
+      tokenLists,
+    ]),
   );
 
   /********************** */
@@ -222,9 +271,7 @@ const Swap = props => {
       var allList = alltokenList;
       const params = {
         address:
-          walletArr && walletArr[0] && walletArr[0].walletaddress
-            ? walletArr[0].walletaddress
-            : '',
+          getSwapWallet() || '',
       };
       if (allList && allList.length == 0) {
         var allList = tokenLists;
@@ -243,8 +290,8 @@ const Swap = props => {
       let inputToken = allList[index2];
       let outputToken = allList[index3];
       if (inputToken && inputToken.address) {
-        Object.assign(inputToken, {chainId: WalletConstants.BnbNetwork});
-        Object.assign(outputToken, {chainId: WalletConstants.BnbNetwork});
+        Object.assign(inputToken, {chainId: bnbSwap().chainId});
+        Object.assign(outputToken, {chainId: bnbSwap().chainId});
         var inputCurrency = await listToTokenMapValue(inputToken);
         var outputCurrency = await listToTokenMapValue(outputToken);
         var getPairs = await getAllowedPairs(
@@ -264,17 +311,28 @@ const Swap = props => {
 
   /********************** */
 
-  //get walletaddress from redux-------------->
-  const walletDetails = () => {
-    var arr = [];
-    selectedWallet.filter((item, index) => {
-      if (item.currencySymbol == 'BNB') {
-        arr.push(item);
-      }
-    });
-    setBNBBal(arr[0]?.balance);
-    setWalletArr(arr);
-    setInitial(arr);
+  // Wallet row for active BNB network (mainnet or testnet chain).
+  const walletDetails = async () => {
+    if (isBnbSwapNetworkKey(networkName)) {
+      setActiveBnbSwapNetwork(networkName);
+    }
+    const customNetworks = await getCustomNetworks();
+    const slice = walletList[selectedWalletIndex] || [];
+    const arr = slice.filter(item =>
+      walletRowMatchesBnbSwapNetwork(item, networkName, customNetworks),
+    );
+    const native = arr.find(
+      item => !item?.contractAddress || item.contractAddress === '',
+    );
+    const ordered = native
+      ? [native, ...arr.filter(row => row !== native)]
+      : arr;
+    const active = ordered.length ? ordered : arr;
+    const swapAddress = resolveBnbSwapWalletAddress(active, slice);
+    swapWalletAddressRef.current = swapAddress;
+    setBNBBal(active[0]?.balance);
+    setWalletArr(active);
+    setInitial(active, swapAddress);
   };
 
   const filterValue = async event => {
@@ -296,7 +354,7 @@ const Swap = props => {
                 name: tokenName,
                 symbol: symbol,
                 address: value,
-                chainId: WalletConstants.BnbNetwork,
+                chainId: bnbSwap().chainId,
                 decimals: decimals,
                 logoURI: WalletConstants.defaultLogo,
                 newtoken: 'yes',
@@ -336,7 +394,7 @@ const Swap = props => {
     if (item.newtoken != undefined) {
       var newObj = item;
       Object.assign(newObj, {
-        useraddress: walletArr[0].walletaddress,
+        useraddress: getSwapWallet(),
         tokenType: 'BEP20',
       });
     }
@@ -346,27 +404,64 @@ const Swap = props => {
   };
 
   /* FxTokenListing */
-  async function setInitial(loginAddr) {
-    // setLoader(true);
+  async function fetchTokenBalanceForSwap(item) {
+    if (!item) {
+      return {balance: 0, balanceOf: 0};
+    }
+    const slice = walletList[selectedWalletIndex] || [];
+    const wbnb = bnbSwap().wbnb;
+    let row = findWalletRowForSwapToken(item, slice, wbnb);
+    if (!row && selectedWallet?.length) {
+      row = findWalletRowForSwapToken(item, selectedWallet, wbnb);
+    }
+    const cached = parseFloat(row?.balance ?? row?.accurateBal ?? 0);
+    const tokenDecimals = row?.decimal ?? row?.decimals ?? item.decimals;
+
+    const wallet = getSwapWallet();
+    if (!wallet) {
+      if (cached > 0) {
+        return {balance: cached, balanceOf: row?.accurateBal ?? cached};
+      }
+      return {balance: 0, balanceOf: 0};
+    }
+
+    let {balance, balanceOf} = await getUserBalance(
+      item.address,
+      item.symbol,
+      tokenDecimals,
+      wallet,
+    );
+    const onChain = parseFloat(balance);
+    if ((!Number.isFinite(onChain) || onChain <= 0) && cached > 0) {
+      balance = cached;
+      balanceOf = row?.accurateBal ?? cached;
+    }
+    return {balance, balanceOf};
+  }
+
+  async function setInitial(loginAddr, swapAddress) {
     setinsufficienterror(false);
     setinsufficientliqerror(false);
-    var getToken = alltokenList;
-    var allToken = getToken;
-    if (allToken && allToken.length == 0) {
-      var params = {
-        address:
-          loginAddr && loginAddr[0] && loginAddr[0].walletaddress
-            ? loginAddr[0].walletaddress
-            : '',
-      };
 
-      allToken = [];
-      tokenLists.map((item, index) => {
-        if (item.tokenType == 'BEP20') {
-          allToken.push(item);
-        }
-      });
+    if (swapAddress) {
+      swapWalletAddressRef.current = swapAddress;
     }
+    const customNetworks = await getCustomNetworks();
+    const walletRows = loginAddr || [];
+    const fullWalletSlice = walletList[selectedWalletIndex] || [];
+    const enabledOnChain = fullWalletSlice.filter(
+      row =>
+        row?.enabledStatus !== false &&
+        walletRowMatchesBnbSwapNetwork(row, networkName, customNetworks),
+    );
+
+    const allToken = buildBnbSwapTokenList({
+      tokenLists: tokenLists || [],
+      walletRows: enabledOnChain.length ? enabledOnChain : walletRows,
+      activeChainId: bnbSwap().chainId,
+      nativeWbnb: bnbSwap().wbnb,
+      customNetworks,
+    });
 
     if (allToken && allToken.length > 0) {
       const routes = navigation.getState()?.routes;
@@ -396,30 +491,24 @@ const Swap = props => {
         decimals: allToken[index].decimals,
       };
 
+      const toIndex =
+        allToken.length > 1 ? (index === 0 ? 1 : index === 1 ? 0 : 1) : 0;
       var toData = {
-        name: allToken[1].name,
-        symbol: allToken[1].symbol,
-        address: allToken[1].address,
-        logoURI: allToken[1].logoURI,
-        decimals: allToken[1].decimals,
+        name: allToken[toIndex].name,
+        symbol: allToken[toIndex].symbol,
+        address: allToken[toIndex].address,
+        logoURI: allToken[toIndex].logoURI,
+        decimals: allToken[toIndex].decimals,
       };
 
       setTokenList(allToken);
       setalltokenList(allToken);
       setfromValue({...fromValue, ...fromData});
       settoValue({...toValue, ...toData});
-      if (
-        loginAddr &&
-        loginAddr[0] &&
-        loginAddr[0].walletaddress &&
-        loginAddr[0].walletaddress != ''
-      ) {
-        var {fromBalanceOf, fromBalance, toBalanceOf, toBalance} =
-          await swapBalances(fromData, toData, loginAddr[0].walletaddress);
-
-        setfrombalance({balance: fromBalance, balanceOf: fromBalanceOf});
-        settobalance({balance: toBalance, balanceOf: toBalanceOf});
-      }
+      const fromBal = await fetchTokenBalanceForSwap(fromData);
+      const toBal = await fetchTokenBalanceForSwap(toData);
+      setfrombalance({balance: fromBal.balance, balanceOf: fromBal.balanceOf});
+      settobalance({balance: toBal.balance, balanceOf: toBal.balanceOf});
       setTimeout(
         function () {
           setLoader(false);
@@ -450,11 +539,11 @@ const Swap = props => {
   }
 
   async function getuserbnb() {
-    if (walletArr && walletArr[0] && walletArr[0].walletaddress) {
-      var {balance} = await getBnbBalance(walletArr[0].walletaddress);
+    const wallet = getSwapWallet();
+    if (wallet) {
+      var {balance} = await getBnbBalance(wallet);
       setBNBBal(balance);
     }
-    //setshowChart(true);
   }
 
   //swap interchange
@@ -617,8 +706,8 @@ const Swap = props => {
       let inputToken = alltokenList[index];
       let outputToken = alltokenList[index1];
 
-      Object.assign(inputToken, {chainId: WalletConstants.BnbNetwork});
-      Object.assign(outputToken, {chainId: WalletConstants.BnbNetwork});
+      Object.assign(inputToken, {chainId: bnbSwap().chainId});
+      Object.assign(outputToken, {chainId: bnbSwap().chainId});
 
       var inputCurrency = await listToTokenMapValue(inputToken);
       var outputCurrency = await listToTokenMapValue(outputToken);
@@ -845,8 +934,8 @@ const Swap = props => {
       let inputToken = alltokenList[index];
       let outputToken = alltokenList[index1];
 
-      Object.assign(inputToken, {chainId: WalletConstants.BnbNetwork});
-      Object.assign(outputToken, {chainId: WalletConstants.BnbNetwork});
+      Object.assign(inputToken, {chainId: bnbSwap().chainId});
+      Object.assign(outputToken, {chainId: bnbSwap().chainId});
 
       var inputCurrency = await listToTokenMapValue(inputToken);
       var outputCurrency = await listToTokenMapValue(outputToken);
@@ -1045,11 +1134,11 @@ const Swap = props => {
   //check allowance for token for next process-------->
   async function allowance(contractAddr) {
     try {
-      const provider = ethers.getDefaultProvider(WalletConstants.BNB_RPC);
+      const provider = ethers.getDefaultProvider(bnbSwap().rpc);
       var abi = BEP20;
-      var owner = walletArr.length != 0 && walletArr[0].walletaddress;
+      var owner = getSwapWallet();
       var contract = new ethers.Contract(contractAddr, abi, provider);
-      var result = await contract.allowance(owner, WalletConstants.BNBRouter);
+      var result = await contract.allowance(owner, bnbSwap().router);
       var parseResult = JSON.parse(result);
       var decimals = await contract.decimals();
       var bal = parseResult;
@@ -1067,12 +1156,7 @@ const Swap = props => {
 
   async function approveToken() {
     setLoader(true);
-    var {balance} = await getUserBalance(
-      fromValue.address,
-      fromValue.symbol,
-      fromValue.decimals,
-      walletArr[0].walletaddress,
-    );
+    var {balance} = await fetchTokenBalanceForSwap(fromValue);
 
     try {
       var amt = parseFloat(fromValue.amount) / 1e18;
@@ -1080,7 +1164,7 @@ const Swap = props => {
         setapprovebtn(true);
         var {status, msg} = await approveSwap(
           fromValue.address,
-          WalletConstants.BNBRouter,
+          bnbSwap().router,
         );
         console.log('resultresultresult', status, msg);
 
@@ -1107,10 +1191,10 @@ const Swap = props => {
 
   async function approveSwap(contractAddr, router) {
     try {
-      const provider = ethers.getDefaultProvider(WalletConstants.BNB_RPC);
+      const provider = ethers.getDefaultProvider(bnbSwap().rpc);
       var abi = BEP20;
       let privateKey = walletArr.length != 0 && walletArr[0].privKey;
-      let myWalletAddress = walletArr.length != 0 && walletArr[0].walletaddress;
+      let myWalletAddress = getSwapWallet();
       let checkedPrivateKeyVal = privateKey.substring(0, 2);
       let privateKeyVal;
       if (checkedPrivateKeyVal == '0x') {
@@ -1239,28 +1323,13 @@ const Swap = props => {
     settokenChange(false);
   }
   async function setFromDetails(item) {
-    if (walletArr && walletArr[0] && walletArr[0].walletaddress) {
-      var {balance, balanceOf} = await getUserBalance(
-        item.address,
-        item.symbol,
-        item.decimals,
-        walletArr[0].walletaddress,
-      );
-      // console.log(balance, balanceOf, '######################');
-      setfrombalance({balance: balance, balanceOf: balanceOf});
-    }
+    const {balance, balanceOf} = await fetchTokenBalanceForSwap(item);
+    setfrombalance({balance, balanceOf});
   }
 
   async function setToDetails(item) {
-    if (walletArr && walletArr[0] && walletArr[0].walletaddress) {
-      var {balance, balanceOf} = await getUserBalance(
-        item.address,
-        item.symbol,
-        item.decimals,
-        walletArr[0].walletaddress,
-      );
-      settobalance({balance: balance, balanceOf: balanceOf});
-    }
+    const {balance, balanceOf} = await fetchTokenBalanceForSwap(item);
+    settobalance({balance, balanceOf});
   }
 
   //submit swap in modalpopup
@@ -1387,7 +1456,7 @@ const Swap = props => {
         hash: hash,
         amount: amount?.toString(),
         commissionfee: fee?.toString(),
-        chainId: networkName == 'BNB' && 56,
+        chainId: bnbSwap().chainId,
         message: message,
       };
 
@@ -1408,9 +1477,10 @@ const Swap = props => {
     setfromValue({...fromValue, ...{amount: '', showamount: ''}});
     settoValue({...toValue, ...{amount: '', showamount: ''}});
 
-    if (walletArr && walletArr[0] && walletArr[0].walletaddress) {
+    const wallet = getSwapWallet();
+    if (wallet) {
       var {fromBalanceOf, fromBalance, toBalanceOf, toBalance} =
-        await swapBalances(fromValue, toValue, walletArr[0].walletaddress);
+        await swapBalances(fromValue, toValue, wallet);
       setfrombalance({balance: fromBalance, balanceOf: fromBalanceOf});
       settobalance({balance: toBalance, balanceOf: toBalanceOf});
     }

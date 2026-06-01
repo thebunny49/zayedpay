@@ -28,9 +28,16 @@ import FactoryABI from '../../../ABI/FactoryABI.json';
 
 import Web3 from 'web3';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
+import {getActiveBnbSwapNetwork} from '../../../config/Swap/bnbSwapConfig';
 import {hexWeiToNumber} from '../../../Global/Helper/bigIntSafe';
 
-const provider = ethers.getDefaultProvider(WalletConstants.BNB_RPC);
+function getBnbSwap() {
+  return getActiveBnbSwapNetwork();
+}
+
+function getBnbProvider() {
+  return ethers.getDefaultProvider(getBnbSwap().rpc);
+}
 
 export const ZERO_PERCENT = new Percent('0');
 export const ONE_HUNDRED_PERCENT = new Percent('1');
@@ -148,7 +155,7 @@ const getContract = (
   signer?: ethers.Signer | ethers.providers.Provider,
 ) => {
   const signerOrProvider =
-    signer ?? new ethers.providers.JsonRpcProvider(WalletConstants.BNB_RPC);
+    signer ?? new ethers.providers.JsonRpcProvider(getBnbSwap().rpc);
   return new ethers.Contract(address, abi, signerOrProvider);
 };
 
@@ -323,7 +330,7 @@ export async function getAllCommonPairsList(
   currencyB?: Currency,
   bestPath?: any,
 ): Promise<Pair[]> {
-  const chainId = WalletConstants.BnbNetwork;
+  const chainId = getBnbSwap().chainId;
   const [tokenA, tokenB] = chainId
     ? [wrappedCurrency(currencyA, chainId), wrappedCurrency(currencyB, chainId)]
     : [undefined, undefined];
@@ -411,9 +418,9 @@ export async function getAllCommonPairsList(
 export async function getPairs(
   currencies: [Currency | undefined, Currency | undefined][],
 ): Promise<[PairState, Pair | null][]> {
-  const chainId = WalletConstants.BnbNetwork;
+  const chainId = getBnbSwap().chainId;
 
-  var web3 = new Web3(WalletConstants.BNB_RPC);
+  var web3 = new Web3(getBnbSwap().rpc);
 
   const multicall = new Multicall({
     web3Instance: web3,
@@ -744,7 +751,7 @@ export async function getBestTokens(list: any) {
       list[t].symbol == 'USDC'
     ) {
       var routeToken = new Token(
-        WalletConstants.BnbNetwork,
+        getBnbSwap().chainId,
         list[t].address,
         list[t].decimals,
         list[t].symbol,
@@ -759,7 +766,7 @@ export async function getBestTokens(list: any) {
 
 export async function getallPairs1(tokens) {
   try {
-    var web3 = new Web3(WalletConstants.BNB_RPC);
+    var web3 = new Web3(getBnbSwap().rpc);
 
     const multicall = new Multicall({
       web3Instance: web3,
@@ -776,7 +783,7 @@ export async function getallPairs1(tokens) {
       ) {
         getPairList.push({
           reference: 'pairs-' + t,
-          contractAddress: WalletConstants.BNBFactory,
+          contractAddress: getBnbSwap().factory,
           abi: IUniswapV2FactoryABI,
           calls: [
             {
@@ -807,7 +814,7 @@ export async function getallPairs1(tokens) {
 
 export async function getallPairs() {
   try {
-    var web3 = new Web3(WalletConstants.BNB_RPC);
+    var web3 = new Web3(getBnbSwap().rpc);
 
     const multicall = new Multicall({
       web3Instance: web3,
@@ -816,7 +823,7 @@ export async function getallPairs() {
     var allPairsLength = [
       {
         reference: 'allPairsLength',
-        contractAddress: WalletConstants.BNBFactory,
+        contractAddress: getBnbSwap().factory,
         abi: IUniswapV2FactoryABI,
         calls: [
           {
@@ -838,7 +845,7 @@ export async function getallPairs() {
     for (var p = 0; p < length; p++) {
       pairPos.push({
         reference: 'pair-' + p,
-        contractAddress: WalletConstants.BNBFactory,
+        contractAddress: getBnbSwap().factory,
         abi: FactoryABI,
         calls: [
           {

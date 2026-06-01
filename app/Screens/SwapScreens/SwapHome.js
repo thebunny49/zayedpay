@@ -1,35 +1,39 @@
-import React, {useContext, useEffect, useState} from 'react';
+import React, {useContext, useEffect, useState, useCallback} from 'react';
 import {
   View,
   Text,
   SafeAreaView,
   Image,
   TouchableOpacity,
-  StatusBar,
 } from 'react-native';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import {Images} from '../../assets/Images/Images';
 import themeContext from '../../Global/Theme/themeContext';
 import {Colors} from '../../Global/Theme/Colors';
-import {useDispatch, useSelector} from 'react-redux';
+import {useSelector} from 'react-redux';
 import SelectDropdown from 'react-native-select-dropdown';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {useFocusEffect} from '@react-navigation/native';
 import SwapEth from './SwapEth';
 import Swap from './Swap';
 import isEmpty from '../../Global/Helper/isEmpty';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
-import {SwapTokenListApi, getAdminFeeApi} from '../../api/Actions';
-import {TokenList} from '../../Redux/Actions/tokenListAction';
+import {getAdminFeeApi} from '../../api/Actions';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../localization/DirectionProvider';
+import {
+  setActiveBnbSwapNetwork,
+  isBnbSwapNetworkKey,
+  BNB_SWAP_NETWORK_KEYS,
+} from '../../config/Swap/bnbSwapConfig';
+import {
+  getAvailableSwapNetworks,
+  getSwapNetworkChainId,
+} from '../../config/Swap/swapWalletNetworks';
 
 const SwapHome = props => {
   const {t} = useTranslation();
   const {rowDirection, textAlign, isRtl} = useDirection();
-  //theme config
   const theme = useContext(themeContext);
-  const navigation = useNavigation();
-  const dispatch = useDispatch();
   const [networkName, setNetworkName] = useState('');
   const [networkLists, setnetworkLists] = useState([]);
   const [walletDetails, setWalletDetails] = useState([]);
@@ -45,7 +49,22 @@ const SwapHome = props => {
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
-  const TokensLists = useSelector(state => state.tokenListsReducer.tokenLists);
+
+  const getNetworkLabel = useCallback(
+    key => {
+      if (key === 'ETH') {
+        return t('swapScreen.networkEth');
+      }
+      if (key === BNB_SWAP_NETWORK_KEYS.TESTNET) {
+        return t('swapScreen.networkBnbTestnet');
+      }
+      if (key === BNB_SWAP_NETWORK_KEYS.MAINNET) {
+        return t('swapScreen.networkBnbMainnet');
+      }
+      return key;
+    },
+    [t],
+  );
 
   useFocusEffect(
     React.useCallback(() => {
@@ -53,7 +72,6 @@ const SwapHome = props => {
         getWalletData();
       }
       return () => {
-        // Once the Screen gets blur Remove Event Listener
         clearState();
       };
     }, [selectedWalletIndex, walletList]),
@@ -63,49 +81,61 @@ const SwapHome = props => {
     if (!networkName) {
       return;
     }
+    if (isBnbSwapNetworkKey(networkName)) {
+      setActiveBnbSwapNetwork(networkName);
+    }
     getAdminFee();
   }, [networkName]);
 
-  //getting selected wallet details
   const getWalletData = () => {
-    //after select a wallet
     setWalletDetails(walletList[selectedWalletIndex]);
   };
+
   useEffect(() => {
-    var ethIndex = walletDetails.findIndex(
-      val => val && val.currencySymbol === 'ETH',
-    );
-    var bnbIndex = walletDetails.findIndex(
-      val => val && val.currencySymbol === 'BNB',
-    );
-
-    var network = [];
-    if (ethIndex !== -1) {
-      network.push('ETH');
-    }
-    if (bnbIndex !== -1) {
-      network.push('BNB');
-    }
-
-    setnetworkLists(prev => {
-      if (
-        prev.length === network.length &&
-        prev.every((item, index) => item === network[index])
-      ) {
-        return prev;
-      }
-      return network;
-    });
-
-    if (!network.length) {
+    if (!walletDetails?.length) {
+      setnetworkLists([]);
       setNetworkName('');
       return;
     }
 
-    if (!networkName || !network.includes(networkName)) {
-      setNetworkName(network[0]);
-    }
-  }, [walletDetails, networkName]);
+    let cancelled = false;
+    (async () => {
+      const {networks} = await getAvailableSwapNetworks(walletDetails);
+      if (cancelled) {
+        return;
+      }
+
+      setnetworkLists(prev => {
+        if (
+          prev.length === networks.length &&
+          prev.every((item, index) => item === networks[index])
+        ) {
+          return prev;
+        }
+        return networks;
+      });
+
+      if (!networks.length) {
+        setNetworkName('');
+        return;
+      }
+
+      setNetworkName(prev => {
+        if (prev && networks.includes(prev)) {
+          return prev;
+        }
+        const next = networks[0];
+        if (isBnbSwapNetworkKey(next)) {
+          setActiveBnbSwapNetwork(next);
+        }
+        return next;
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [walletDetails]);
 
   const clearState = () => {
     setNetworkName('');
@@ -120,15 +150,12 @@ const SwapHome = props => {
     }
   };
 
-  const getAdminFee = async data => {
+  const getAdminFee = async () => {
     try {
-      var chainId;
-      if (networkName == 'BNB') {
-        chainId = 56;
-      } else if (networkName == 'ETH') {
-        chainId = 1;
+      const chainId = getSwapNetworkChainId(networkName);
+      if (!chainId) {
+        return;
       }
-      // console.log(chainId, 'chainId+++');
       const {data, status} = await getAdminFeeApi(chainId);
       if (status) {
         if (!isEmpty(data)) {
@@ -144,18 +171,14 @@ const SwapHome = props => {
     }
   };
 
+  const networkSubtitle = getNetworkLabel(networkName);
+
   return (
     <SafeAreaView
       style={{
         flex: 1,
         backgroundColor: theme.background,
       }}>
-      {/* <StatusBar
-        translucent
-        barStyle={theme?.theme == 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.background}
-      />
-      <View style={{marginTop: 10}} /> */}
       <AppMainHeader name={t('swapScreen.title')} leftImage={'backMain'} />
       <View
         style={{
@@ -189,7 +212,7 @@ const SwapHome = props => {
               marginTop: 2,
               textAlign,
             }}>
-            {networkName == 'BNB' ? 'BNB Smart Chain' : 'Ethereum'}
+            {networkSubtitle}
           </Text>
         </View>
         <View
@@ -201,7 +224,7 @@ const SwapHome = props => {
           }}>
           <SelectDropdown
             data={networkLists}
-            defaultButtonText={networkName}
+            defaultButtonText={getNetworkLabel(networkName) || networkName}
             dropdownIconPosition={isRtl ? 'right' : 'left'}
             renderDropdownIcon={() => {
               return (
@@ -249,7 +272,7 @@ const SwapHome = props => {
                       fontFamily: Fonts.Bold,
                       fontSize: 12,
                     }}>
-                    {item}
+                    {getNetworkLabel(item)}
                   </Text>
                 </View>
               );
@@ -260,14 +283,17 @@ const SwapHome = props => {
             }}
             onSelect={(selectedItem, index) => {
               setNetworkName(selectedItem);
+              if (isBnbSwapNetworkKey(selectedItem)) {
+                setActiveBnbSwapNetwork(selectedItem);
+              }
               toggleModal3('Close');
               setPercentDecimailRetrict(false);
             }}
             buttonTextAfterSelection={(selectedItem, index) => {
-              return selectedItem;
+              return getNetworkLabel(selectedItem);
             }}
             rowTextForSelection={(item, index) => {
-              return item;
+              return getNetworkLabel(item);
             }}
           />
 
@@ -302,7 +328,7 @@ const SwapHome = props => {
           setPercentDecimailRetrict={setPercentDecimailRetrict}
         />
       ) : (
-        networkName == 'BNB' && (
+        isBnbSwapNetworkKey(networkName) && (
           <Swap
             isModalVisible3={isModalVisible3}
             setModalVisible3={setModalVisible3}

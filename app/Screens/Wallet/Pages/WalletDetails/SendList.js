@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useState} from 'react';
+import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {
   View,
   Text,
@@ -16,12 +16,14 @@ import {addCurrencyDetails} from '../../../../Redux/Actions/walletDetailsAction'
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
 import {
   fetchWalletBalances,
-  getEnabledWalletTokens,
+  getWalletTokensFingerprint,
   parseTokenFiatPrice,
+  resolveTokenListSnapshot,
 } from '../../../../Global/Helper/walletBalanceFetch';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
+import AppLoader from '../../../../Global/Components/AppLoader';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
@@ -150,7 +152,6 @@ const SendList = props => {
     state => state.defaultCurrencyReducer.defaultCurrency,
   );
 
-  const [balValStatus, setBalValStatus] = useState(false);
   const [defaultCurrency, setDefaultCurrency] = useState('');
   //for search bar
   const onChangeSearch = query => setSearchQuery(query);
@@ -158,8 +159,8 @@ const SendList = props => {
   const [searchQuery, setSearchQuery] = useState('');
   const [state, setState] = useState({
     data: [],
-    loading: false,
-  }); // only one data source
+    loading: true,
+  });
   const {data, loading} = state;
 
   const filterdData = searchQuery // based on text, filter data and use filtered data
@@ -180,67 +181,66 @@ const SendList = props => {
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
+  const cachedCurrencyList = useSelector(
+    state => state.selectedCurrencyListReducer.selectedList,
+  );
+
+  const enabledTokensFingerprint = useMemo(
+    () => getWalletTokensFingerprint(walletDetails, selectedWalletIndex),
+    [walletDetails, selectedWalletIndex],
+  );
 
   useFocusEffect(
     React.useCallback(() => {
       let cancelled = false;
+      const fiatSymbol = defaultCurrencyRedux?.symbol;
 
-      const loadList = async () => {
-        setState(prev => ({...prev, loading: true}));
-        const fiatSymbol = defaultCurrencyRedux?.symbol;
-        let tokens = getEnabledWalletTokens(walletDetails, selectedWalletIndex);
+      if (!isEmpty(defaultCurrencyRedux)) {
+        setDefaultCurrency(defaultCurrencyRedux?.Code);
+      }
 
-        if (isEmpty(tokens) || isEmpty(fiatSymbol)) {
-          if (!cancelled) {
-            setState({data: [], loading: false});
-            setBalValStatus(false);
-          }
-          return;
-        }
+      const {tokens, initialList, forcePriceRefresh} = resolveTokenListSnapshot(
+        walletDetails,
+        selectedWalletIndex,
+        cachedCurrencyList,
+      );
 
+      if (isEmpty(tokens) || isEmpty(fiatSymbol)) {
+        setState({data: [], loading: false});
+        return () => {
+          cancelled = true;
+        };
+      }
+
+      const hasCachedTokens = initialList.length > 0;
+      setState({
+        data: initialList,
+        loading: !hasCachedTokens,
+      });
+
+      (async () => {
         try {
           const list = await fetchWalletBalances(tokens, fiatSymbol, {
-            forcePriceRefresh: true,
+            forcePriceRefresh,
           });
           if (cancelled) {
             return;
           }
           dispatch(selectedCurrencyList(list));
           setState({data: list, loading: false});
-
-          let sum = 0;
-          for (let i = 0; i < list.length; i++) {
-            sum += parseFloat(list[i]?.balance) || 0;
-          }
-
-          if (sum > 0) {
-            if (!isEmpty(defaultCurrencyRedux)) {
-              getDefaultCurrency();
-            }
-            setBalValStatus(true);
-          } else {
-            setBalValStatus(false);
-          }
         } catch (e) {
           console.log(e, 'SendList fetch balances');
           if (!cancelled) {
-            setState({data: [], loading: false});
-            setBalValStatus(false);
+            setState(prev => ({...prev, loading: false}));
           }
         }
-      };
+      })();
 
-      loadList();
       return () => {
         cancelled = true;
       };
-    }, [walletDetails, selectedWalletIndex, defaultCurrencyRedux, dispatch]),
+    }, [enabledTokensFingerprint, selectedWalletIndex, defaultCurrencyRedux, dispatch]),
   );
-
-  //get DefaultCurrency from db
-  const getDefaultCurrency = () => {
-    setDefaultCurrency(defaultCurrencyRedux?.Code);
-  };
 
   const keyExtractor = useCallback((item, index) => index.toString(), []);
 
@@ -341,6 +341,7 @@ const SendList = props => {
   };
   return (
     <>
+      <AppLoader loading={loading} />
       <SafeAreaView
         style={{
           flex: 0,
@@ -366,24 +367,22 @@ const SendList = props => {
           </View>
 
           <View style={style.listWrapper}>
-            {filterdData.length != 0 && balValStatus != false ? (
+            {filterdData.length > 0 ? (
               <FlatList
                 data={filterdData}
                 showsVerticalScrollIndicator={false}
                 renderItem={_renderItem}
                 keyExtractor={keyExtractor}
-                initialNumToRender={10}
-                maxToRenderPerBatch={5}
-                updateCellsBatchingPeriod={30}
-                removeClippedSubviews={false}
+                initialNumToRender={12}
+                maxToRenderPerBatch={10}
+                windowSize={7}
+                removeClippedSubviews={true}
               />
-            ) : (
+            ) : !loading ? (
               <View>
-                <Text style={style.emptyText}>
-                  No Assets Found !
-                </Text>
+                <Text style={style.emptyText}>No Assets Found !</Text>
               </View>
-            )}
+            ) : null}
           </View>
         </KeyboardAwareScrollView>
       </SafeAreaView>

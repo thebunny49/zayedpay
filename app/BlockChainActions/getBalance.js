@@ -99,12 +99,15 @@ export async function getFormatMulticall(results, name, pos) {
 }
 
 const getBalance = async (currencyDetails, options = {}) => {
+  const networkName =
+    currencyDetails?.networkName || currencyDetails?.networkCurrencyName;
   let currencyName = currencyDetails?.currencyName;
   let tokenType = currencyDetails?.tokenType;
   let evmType = currencyDetails?.evmType;
   let privateKey = currencyDetails?.privKey;
   let params = {
-    currencyName: currencyName,
+    currencyName: networkName || currencyName,
+    networkName: networkName || currencyName,
     tokenType: tokenType,
     evmType: evmType,
     customNetworks: options.customNetworks,

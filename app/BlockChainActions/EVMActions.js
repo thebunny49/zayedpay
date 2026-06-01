@@ -8,8 +8,28 @@ import {getBalance} from './getBalance';
 import {getTransactionTrxType} from './TronActions';
 import {convert} from '../Global/Helper/convert';
 import {getCustomNetworks} from './NetworkStore';
+import {
+  findCustomNetworkForToken,
+  isCustomNetworkEvmType,
+  resolveChainIdForToken,
+  getNetworkLookupName,
+} from '../config/Wallet/networkResolver';
 
 export const EVMTYPES = ['ERC20', 'BEP20'];
+
+export function resolveChainId(params, customNetworks = []) {
+  return resolveChainIdForToken(
+    {
+      tokenType: params?.tokenType,
+      evmType: params?.evmType,
+      currencyName: getNetworkLookupName(params),
+      networkName: params?.networkName,
+      chainId: params?.chainId,
+      isTestnet: params?.isTestnet,
+    },
+    customNetworks,
+  );
+}
 
 export async function getEvmBasedDetails(params) {
   const {phrase, privateKey} = params;
@@ -33,18 +53,62 @@ export async function validateEvmAddress(address) {
 }
 
 export async function getEvmRpcURls(params) {
-  const {tokenType, evmType, currencyName, customNetworks: customNetworksOverride} =
-    params;
-  console.log(tokenType, 'tokenType++++++++++getEvmRpcURls');
+  const {
+    tokenType,
+    evmType,
+    currencyName,
+    networkName,
+    customNetworks: customNetworksOverride,
+  } = params;
+
+  const lookupName = networkName || currencyName;
+  const customNetworks =
+    customNetworksOverride ?? (await getCustomNetworks());
+
+  const customConfig = findCustomNetworkForToken(
+    {
+      evmType,
+      currencyName: lookupName,
+      networkName: lookupName,
+      tokenType,
+    },
+    customNetworks,
+  );
+
+  if (customConfig?.rpcUrl) {
+    return {
+      rpcUrl: customConfig.rpcUrl,
+      curApiUrl: customConfig.curApiUrl || '',
+      tokenApiUrl: customConfig.tokenApiUrl || '',
+      explorerURL: customConfig.explorerURL || '',
+      chainId: resolveChainIdForToken(
+        {evmType: customConfig.evmType, chainId: customConfig.chainId},
+        customNetworks,
+      ),
+      isTestnet: customConfig.isTestnet === true,
+    };
+  }
+
+  if (isCustomNetworkEvmType(evmType)) {
+    return {
+      rpcUrl: '',
+      curApiUrl: '',
+      tokenApiUrl: '',
+      explorerURL: '',
+      chainId: resolveChainIdForToken({evmType, tokenType}, customNetworks),
+      isTestnet: true,
+    };
+  }
+
   let rpcUrl;
   let curApiUrl;
   let tokenApiUrl;
   let explorerURL;
+  let chainId;
 
   const evmKey = (evmType || '').toString().toUpperCase();
-  const nameKey = (currencyName || '').toString().toLowerCase();
+  const nameKey = (lookupName || '').toString().toLowerCase();
 
-  // Many chains use tokenType "ERC20" in the app; pick RPC by chain identity first.
   const isPolygonLike =
     evmKey === 'MATIC' ||
     evmKey === 'POLYGON' ||
@@ -65,66 +129,38 @@ export async function getEvmRpcURls(params) {
     (tokenType === 'ERC20' && !isPolygonLike && !isAvaxLike && !isBscLike);
 
   if (isBscLike) {
-    console.log('called beb20   +++++++++++123');
     rpcUrl = WalletConstants.BNB_RPC;
     curApiUrl = WalletConstants.BSCSCAN_API;
     tokenApiUrl = WalletConstants.BSCSCAN_API_TOKEN;
     explorerURL = WalletConstants.BSC_EXPLORER;
+    chainId = WalletConstants.BnbNetwork;
   } else if (isPolygonLike) {
     rpcUrl = WalletConstants.MATIC_RPC;
     curApiUrl = WalletConstants.MATIC_API;
     tokenApiUrl = WalletConstants.MATIC_API_TOKEN;
     explorerURL = WalletConstants.MATIC_EXPLORER;
+    chainId = 137;
   } else if (isAvaxLike) {
     rpcUrl = WalletConstants.AVAX_RPC;
     curApiUrl = WalletConstants.AVAX_API;
     tokenApiUrl = WalletConstants.AVAX_API_TOKEN;
     explorerURL = WalletConstants.AVAX_EXPLORER;
+    chainId = 43114;
   } else if (tokenType === 'ERC20' || isEthLike) {
-    console.log('called erc20');
     rpcUrl = WalletConstants.ETH_RPC;
     curApiUrl = WalletConstants.ETHERSCAN_API;
     tokenApiUrl = WalletConstants.ETHERSCAN_API_TOKEN;
     explorerURL = WalletConstants.ETH_EXPLORER;
+    chainId = WalletConstants.ETHNetwork;
   }
-  try {
-    const customNetworks =
-      customNetworksOverride ?? (await getCustomNetworks());
-    // Prefer an exact match on both fields when possible (avoids wrong RPC from loose OR).
-    let customConfig = customNetworks?.find(
-      item =>
-        !isEmpty(evmType) &&
-        !isEmpty(currencyName) &&
-        item?.evmType === evmType &&
-        item?.currencyName === currencyName,
-    );
-    if (!customConfig) {
-      customConfig = customNetworks?.find(
-        item =>
-          (!isEmpty(evmType) && item?.evmType === evmType) ||
-          (!isEmpty(currencyName) && item?.currencyName === currencyName),
-      );
-    }
-    if (customConfig?.rpcUrl) {
-      rpcUrl = customConfig?.rpcUrl;
-    }
-    if (customConfig?.curApiUrl) {
-      curApiUrl = customConfig?.curApiUrl;
-    }
-    if (customConfig?.tokenApiUrl) {
-      tokenApiUrl = customConfig?.tokenApiUrl;
-    }
-    if (customConfig?.explorerURL) {
-      explorerURL = customConfig?.explorerURL;
-    }
-  } catch (e) {
-    console.log('e getEvmRpcURls custom config', e);
-  }
+
   return {
-    rpcUrl: rpcUrl,
-    curApiUrl: curApiUrl,
-    tokenApiUrl: tokenApiUrl,
-    explorerURL: explorerURL,
+    rpcUrl: rpcUrl || '',
+    curApiUrl: curApiUrl || '',
+    tokenApiUrl: tokenApiUrl || '',
+    explorerURL: explorerURL || '',
+    chainId: chainId ?? resolveChainIdForToken({tokenType, evmType}, customNetworks),
+    isTestnet: false,
   };
 }
 
@@ -136,7 +172,7 @@ export async function getMaxGasFee(params) {
   const wallet = new ethers.Wallet(params?.privKey, provider);
 
   try {
-    amount = parseFloat(params?.amount).toFixed(18);
+    const amount = parseFloat(params?.amount).toFixed(18);
 
     let balanceBN = Number(ethers.parseEther(amount))?.toString();
 
@@ -194,7 +230,13 @@ export async function transferEvmCrypto(params, currencyDetails) {
 
   try {
     let tokenContract;
-    const {rpcUrl, explorerURL} = await getEvmRpcURls(params);
+    const networkName = getNetworkLookupName(currencyDetails || params);
+    const {rpcUrl, explorerURL} = await getEvmRpcURls({
+      ...currencyDetails,
+      ...params,
+      currencyName: networkName,
+      networkName,
+    });
     const provider = new ethers.JsonRpcProvider(rpcUrl);
 
     const wallet = new ethers.Wallet(privKey, provider);
@@ -500,50 +542,397 @@ function getTxsApiKeys(isEvmType) {
     case 'BNB':
       return WalletConstants.bscscankey || '';
     default:
-      return '';
+      // Etherscan V2 supports multiple chains via chainid.
+      return WalletConstants.etherscankey || WalletConstants.bscscankey || '';
   }
+}
+
+function buildEtherscanV2Url({
+  action,
+  chainId,
+  address,
+  contractAddress,
+  apiKey,
+}) {
+  if (isEmpty(chainId) || isEmpty(address)) {
+    return '';
+  }
+  const query = [
+    `chainid=${encodeURIComponent(chainId)}`,
+    'module=account',
+    `action=${action}`,
+    `address=${encodeURIComponent(address)}`,
+    'sort=desc',
+  ];
+  if (!isEmpty(contractAddress)) {
+    query.push(`contractaddress=${encodeURIComponent(contractAddress)}`);
+  }
+  if (!isEmpty(apiKey)) {
+    query.push(`apikey=${encodeURIComponent(apiKey)}`);
+  }
+  return `${WalletConstants.ETHERSCAN_V2_API}?${query.join('&')}`;
+}
+
+function normalizeExplorerTxPayload(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (Array.isArray(payload?.result)) {
+    return payload.result;
+  }
+  if (Array.isArray(payload?.data?.transactions)) {
+    return payload.data.transactions;
+  }
+  if (Array.isArray(payload?.transactions)) {
+    return payload.transactions;
+  }
+  if (Array.isArray(payload?.txs)) {
+    return payload.txs;
+  }
+  return [];
+}
+
+async function fetchExplorerRowsWithFallback({
+  chainId,
+  address,
+  contractAddress,
+  evmType,
+  curApiUrl,
+  tokenApiUrl,
+  actionOverride,
+}) {
+  const parsedChainId = parseInt(chainId, 10);
+  const canUseV2 = Number.isFinite(parsedChainId) && parsedChainId > 0;
+  const action = actionOverride || (isEmpty(contractAddress) ? 'txlist' : 'tokentx');
+  const apiCandidates = [
+    WalletConstants.etherscankey || '',
+    getTxsApiKeys(evmType),
+    '',
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
+
+  if (canUseV2) {
+    for (let i = 0; i < apiCandidates.length; i++) {
+      const key = apiCandidates[i];
+      const url = buildEtherscanV2Url({
+        action,
+        chainId: parsedChainId,
+        address,
+        contractAddress,
+        apiKey: key,
+      });
+      if (isEmpty(url)) {
+        continue;
+      }
+      try {
+        const res = await axios.get(url);
+        const rows = normalizeExplorerTxPayload(res?.data);
+        if (Array.isArray(rows) && rows.length > 0) {
+          return rows;
+        }
+      } catch (e) {}
+    }
+  }
+
+  // Last fallback for custom networks or legacy explorer URLs.
+  const legacyBase = isEmpty(contractAddress)
+    ? curApiUrl + `${address}`
+    : tokenApiUrl + `${contractAddress}&address=${address}`;
+  if (!isEmpty(legacyBase)) {
+    const legacyCandidates = [legacyBase];
+    // Some legacy explorer endpoints still need query api key.
+    apiCandidates.forEach(key => {
+      if (!isEmpty(key)) {
+        legacyCandidates.push(`${legacyBase}&apikey=${encodeURIComponent(key)}`);
+      }
+    });
+    for (let i = 0; i < legacyCandidates.length; i++) {
+      try {
+        const res = await axios.get(legacyCandidates[i]);
+        const rows = normalizeExplorerTxPayload(res?.data);
+        if (Array.isArray(rows)) {
+          return rows;
+        }
+      } catch (e) {}
+    }
+  }
+
+  return [];
+}
+
+function mergeTxRows(primary = [], secondary = []) {
+  const merged = [...(primary || []), ...(secondary || [])];
+  const seen = new Set();
+  return merged.filter(item => {
+    const key = [
+      item?.hash || item?.transactionHash || '',
+      item?.timeStamp || item?.timestamp || '',
+      item?.contractAddress || '',
+      item?.value || '',
+    ].join('|');
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
+function parseDecimal(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeLower(value) {
+  return String(value || '').toLowerCase();
+}
+
+function toTimestampSeconds(input) {
+  const raw = String(input || '').trim();
+  if (!raw) {
+    return 0;
+  }
+  // ISO timestamps from BSCTrace metadata.
+  if (raw.includes('T')) {
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms) && ms > 0) {
+      return Math.floor(ms / 1000);
+    }
+  }
+  const asNumber = Number(raw);
+  if (Number.isFinite(asNumber) && asNumber > 0) {
+    return raw.length > 10 ? Math.floor(asNumber / 1000) : Math.floor(asNumber);
+  }
+  return 0;
+}
+
+function decodeTransferValue(transfer) {
+  const rawValue =
+    transfer?.value ??
+    transfer?.rawContract?.value ??
+    transfer?.rawContract?.rawValue ??
+    0;
+  const decimals = parseDecimal(
+    transfer?.rawContract?.decimal ??
+      transfer?.rawContract?.decimals ??
+      transfer?.tokenDecimal,
+    18,
+  );
+
+  try {
+    const rawText = String(rawValue || '0');
+    if (rawText.startsWith('0x')) {
+      const units = ethers.formatUnits(rawText, decimals);
+      return parseFloat(units);
+    }
+    const num = Number(rawText);
+    if (!Number.isFinite(num)) {
+      return 0;
+    }
+    return decimals > 0 ? num / 10 ** decimals : num;
+  } catch (e) {
+    return parseDecimal(rawValue, 0);
+  }
+}
+
+function normalizeBscTraceTransfers(rows = [], address, explorerURL, contractAddress) {
+  const owner = safeLower(address);
+  const filterContract = safeLower(contractAddress);
+  const output = [];
+
+  rows.forEach(item => {
+    const hash = item?.hash || item?.transactionHash || item?.txHash || '';
+    if (isEmpty(hash)) {
+      return;
+    }
+    const from = safeLower(item?.from || item?.fromAddress || item?.src || '');
+    const to = safeLower(item?.to || item?.toAddress || item?.dst || '');
+    const tokenContract = safeLower(
+      item?.rawContract?.address || item?.contractAddress || item?.tokenAddress || '',
+    );
+
+    if (!isEmpty(filterContract) && tokenContract !== filterContract) {
+      return;
+    }
+
+    let procesType = 'Other Transactions';
+    if (from === owner) {
+      procesType = 'Send';
+    } else if (to === owner) {
+      procesType = 'Receive';
+    }
+
+    output.push({
+      ...item,
+      hash,
+      from,
+      to,
+      contractAddress: tokenContract,
+      tokenSymbol:
+        item?.tokenSymbol ||
+        item?.asset ||
+        item?.symbol ||
+        item?.rawContract?.symbol ||
+        '',
+      value: decodeTransferValue(item),
+      timeStamp: toTimestampSeconds(
+        item?.metadata?.blockTimestamp ||
+          item?.blockTimeStamp ||
+          item?.timestamp ||
+          item?.timeStamp,
+      ),
+      explorerURL,
+      procesType,
+    });
+  });
+
+  return output;
+}
+
+async function fetchBscTraceHistory({
+  address,
+  contractAddress,
+  explorerURL,
+  apiKey,
+}) {
+  if (isEmpty(apiKey) || isEmpty(address)) {
+    return [];
+  }
+  const endpoint = `${WalletConstants.BSCTRACE_RPC}/${apiKey}`;
+  const categories = ['external', 'internal', '20', '721', '1155'];
+
+  const buildPayload = (fromAddress, toAddress, pageToken = '') => {
+    const query = {
+      category: categories,
+      withMetadata: true,
+      excludeZeroValue: false,
+      pageSize: 50,
+      pageToken,
+      order: 'desc',
+    };
+    if (!isEmpty(fromAddress)) {
+      query.fromAddress = fromAddress;
+    }
+    if (!isEmpty(toAddress)) {
+      query.toAddress = toAddress;
+    }
+    return {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'nr_getAssetTransfers',
+      params: [query],
+    };
+  };
+
+  const fetchDirectionPages = async (fromAddress, toAddress) => {
+    const rows = [];
+    let pageToken = '';
+    const maxPages = 4;
+    for (let page = 0; page < maxPages; page++) {
+      try {
+        const res = await axios.post(
+          endpoint,
+          buildPayload(fromAddress, toAddress, pageToken),
+        );
+        const result = res?.data?.result || {};
+        const chunk = Array.isArray(result?.transfers)
+          ? result.transfers
+          : Array.isArray(result?.items)
+          ? result.items
+          : [];
+        if (chunk.length === 0) {
+          break;
+        }
+        rows.push(...chunk);
+        const next = result?.pageKey || result?.pageToken || '';
+        if (isEmpty(next) || next === pageToken) {
+          break;
+        }
+        pageToken = next;
+      } catch (e) {
+        break;
+      }
+    }
+    return rows;
+  };
+
+  const [fromRows, toRows] = await Promise.all([
+    fetchDirectionPages(address, undefined),
+    fetchDirectionPages(undefined, address),
+  ]);
+  const rawRows = [...fromRows, ...toRows];
+
+  const normalized = normalizeBscTraceTransfers(
+    rawRows,
+    address,
+    explorerURL || WalletConstants.BSC_EXPLORER,
+    contractAddress,
+  );
+  return mergeTxRows(normalized, []);
 }
 export async function getWalletTransactions(params) {
   const {address, tokenType, contractAddress, currencyName, evmType, decimal} =
     params;
+  const networkName =
+    params?.networkName || params?.networkCurrencyName || currencyName;
+  const rpcParams = {
+    ...params,
+    currencyName: networkName,
+    networkName,
+  };
   const isEvm = EVMTYPES.includes(tokenType);
   //evm based history
   if (isEvm) {
     try {
-      const {curApiUrl, tokenApiUrl} = await getEvmRpcURls(params);
-      let url;
-      const apiKey = getTxsApiKeys(evmType);
-      const apiKeyQuery = !isEmpty(apiKey) ? `&apikey=${apiKey}` : '';
-      if (evmType == 'ETH' || evmType == 'BNB') {
-        if (isEmpty(contractAddress)) {
-          url = curApiUrl + `${address}${apiKeyQuery}`;
-        } else {
-          url = tokenApiUrl + `${contractAddress}&address=${address}${apiKeyQuery}`;
+      const {curApiUrl, tokenApiUrl, chainId, isTestnet} = await getEvmRpcURls(
+        rpcParams,
+      );
+      let data = await fetchExplorerRowsWithFallback({
+        chainId: isTestnet ? null : chainId,
+        address,
+        contractAddress,
+        evmType,
+        curApiUrl,
+        tokenApiUrl,
+      });
+      // Trust-wallet style activity feed: native coin row should also show token transfers.
+      if (isEmpty(contractAddress)) {
+        const tokenTransfers = await fetchExplorerRowsWithFallback({
+          chainId: isTestnet ? null : chainId,
+          address,
+          contractAddress: '',
+          evmType,
+          curApiUrl,
+          tokenApiUrl,
+          actionOverride: 'tokentx',
+        });
+        data = mergeTxRows(data, tokenTransfers);
+      }
+      // BNB chain fallback when Etherscan/BscScan access is blocked on free plans.
+      if (data.length === 0 && String(evmType || '').toUpperCase() === 'BNB') {
+        const bscTraceApiKey =
+          WalletConstants.noderealKey ||
+          WalletConstants.bscscankey ||
+          WalletConstants.etherscankey ||
+          '';
+        const bscTraceRows = await fetchBscTraceHistory({
+          address,
+          contractAddress,
+          explorerURL: WalletConstants.BSC_EXPLORER,
+          apiKey: bscTraceApiKey,
+        });
+        if (Array.isArray(bscTraceRows) && bscTraceRows.length > 0) {
+          return {
+            result: bscTraceRows,
+            status: true,
+          };
         }
-      } else {
-        url = isEmpty(contractAddress)
-          ? curApiUrl + `${address}`
-          : tokenApiUrl + `${contractAddress}&address=${address}`;
-      }
-      let res = await axios.get(url);
-      let data = res?.data?.result;
-      if (!Array.isArray(data) && !isEmpty(apiKeyQuery)) {
-        // Some testnet explorer endpoints fail on invalid/missing API keys.
-        const fallbackUrl = isEmpty(contractAddress)
-          ? curApiUrl + `${address}`
-          : tokenApiUrl + `${contractAddress}&address=${address}`;
-        res = await axios.get(fallbackUrl);
-        data = res?.data?.result;
-      }
-      if (!Array.isArray(data)) {
-        data = [];
       }
 
       const {result, status} = await getTransactionType(
         data,
         tokenType,
         address,
-        currencyName,
+        networkName,
         evmType,
         decimal,
         contractAddress,
@@ -603,13 +992,13 @@ export const getTransactionType = async (
   decimal,
   contractAddress,
 ) => {
-  let params = {
+  let rpcLookup = {
     tokenType: tokenType,
     currencyName: currencyName,
+    networkName: currencyName,
     evmType: evmType,
   };
-  console.log(params, 'params+++++++ trasaction type');
-  const {rpcUrl, explorerURL} = await getEvmRpcURls(params);
+  const {rpcUrl, explorerURL} = await getEvmRpcURls(rpcLookup);
   console.log(explorerURL, 'explorerURL+++');
 
   try {
@@ -622,11 +1011,29 @@ export const getTransactionType = async (
       );
       data[i].explorerURL = explorerURL;
 
-      data[i].value = !isEmpty(contractAddress)
-        ? data[i].value / 10 ** decimal
-        : data[i] && data[i].value && parseFloat(data[i].value) > 0
-        ? ethers.formatEther(data[i].value)
-        : 0;
+      const rowContract = String(data[i]?.contractAddress || '').trim();
+      const rowTokenDecimals = parseInt(
+        data[i]?.tokenDecimal ?? data[i]?.decimals ?? 18,
+        10,
+      );
+      const isTokenTxRow =
+        !isEmpty(rowContract) || !isEmpty(data[i]?.tokenSymbol);
+
+      if (!isEmpty(contractAddress)) {
+        data[i].value = data[i].value / 10 ** decimal;
+      } else if (isTokenTxRow) {
+        const dec = Number.isFinite(rowTokenDecimals) ? rowTokenDecimals : 18;
+        const raw = data[i]?.value;
+        if (raw != null && String(raw).startsWith('0x')) {
+          data[i].value = parseFloat(ethers.formatUnits(raw, dec));
+        } else {
+          data[i].value = Number(raw) / 10 ** dec;
+        }
+      } else if (data[i] && data[i].value && parseFloat(data[i].value) > 0) {
+        data[i].value = ethers.formatEther(data[i].value);
+      } else {
+        data[i].value = 0;
+      }
 
       if (data[i]?.from?.toLowerCase() === address?.toLowerCase()) {
         data[i].procesType = 'Send';

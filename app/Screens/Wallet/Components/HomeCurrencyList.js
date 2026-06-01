@@ -25,6 +25,7 @@ import NumberSkeleton, {
 } from '../../../Global/Components/NumberSkeleton';
 import AppTouchable from '../../../Global/Components/AppTouchable';
 import {parseTokenFiatPrice} from '../../../Global/Helper/walletBalanceFetch';
+import {isTestnetToken} from '../../../config/Wallet/networkResolver';
 
 /** LTR row box — child order is set explicitly so RTL does not double-mirror. */
 const ROW_LTR = {flexDirection: 'row', direction: 'ltr'};
@@ -107,13 +108,22 @@ const HomeCurrencyList = props => {
       </View>
     );
 
+    const showTestnetBadge = isTestnetToken(item);
+
     const infoCol = (
       <View style={styles.assetInfo}>
-        <Text
-          style={[styles.assetName, {color: theme.text, textAlign}]}
-          numberOfLines={1}>
-          {item.currencyName || item.currencySymbol}
-        </Text>
+        <View style={[styles.assetTitleRow, ROW_LTR]}>
+          <Text
+            style={[styles.assetName, {color: theme.text, textAlign}]}
+            numberOfLines={1}>
+            {item.currencyName || item.currencySymbol}
+          </Text>
+          {showTestnetBadge ? (
+            <View style={styles.testnetBadge}>
+              <Text style={styles.testnetBadgeText}>{t('walletHome.testnetBadge')}</Text>
+            </View>
+          ) : null}
+        </View>
         {loader ? (
           <NumberSkeleton size="small" width={88} style={styles.assetSubSkeleton} />
         ) : (
@@ -121,6 +131,7 @@ const HomeCurrencyList = props => {
             style={[styles.assetSub, {textAlign, writingDirection: 'ltr'}]}
             numberOfLines={1}>
             {tokenBalance} {item.currencySymbol}
+            {showTestnetBadge ? ` · ${t('walletHome.testnetFiatHint')}` : ''}
           </Text>
         )}
       </View>
@@ -149,8 +160,7 @@ const HomeCurrencyList = props => {
                 },
               ]}
               numberOfLines={1}>
-              {defaultCurrency}
-              {fiatAmount}
+              {showTestnetBadge ? '—' : `${defaultCurrency}${fiatAmount}`}
             </Text>
             <Text
               style={[
@@ -289,7 +299,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
     justifyContent: 'center',
   },
-  assetName: {fontFamily: Fonts.Bold, fontSize: 16},
+  assetTitleRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6},
+  assetName: {fontFamily: Fonts.Bold, fontSize: 16, flexShrink: 1},
+  testnetBadge: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  testnetBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 10,
+    color: '#92400E',
+  },
   assetSub: {marginTop: 2, fontFamily: Fonts.Medium, color: '#6B7280', fontSize: 13},
   assetSubSkeleton: {marginTop: 4},
   assetRight: {

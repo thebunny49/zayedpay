@@ -150,6 +150,8 @@
     "enableAssets": "تفعيل الأصول",
     "exchange": "التبادل",
     "importCustomToken": "+ استيراد عملة مخصصة",
+    "testnetBadge": "شبكة تجريبية",
+    "testnetFiatHint": "بدون سعر بالدولار",
     "dappDefaultTitle": "تطبيق",
     "fallbackDapps": {
       "pancakeSwap1": {
@@ -254,6 +256,9 @@
   "swapScreen": {
     "title": "مبادلة زايد باي",
     "network": "الشبكة",
+    "networkEth": "إيثريوم",
+    "networkBnbMainnet": "سلسلة BNB الذكية",
+    "networkBnbTestnet": "شبكة BNB التجريبية",
     "pay": "ادفع",
     "receive": "استلم",
     "balance": "الرصيد :",
@@ -300,6 +305,8 @@
     "change24h": "التغير خلال 24 ساعة",
     "portfolioValue": "قيمة المحفظة",
     "activityTitle": "نشاط {{name}}",
+    "allActivity": "كل النشاط",
+    "activityScreenTitle": "نشاط المحفظة",
     "nativeToken": "عملة أصلية",
     "noTransactions": "لا توجد معاملات",
     "screenTitle": "{{name}} {{symbol}} ({{tokenType}})"

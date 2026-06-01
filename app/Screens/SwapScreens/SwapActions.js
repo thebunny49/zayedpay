@@ -9,18 +9,21 @@ import {convert} from '../../Global/Helper/convert';
 import {hexWeiToNumber} from '../../Global/Helper/bigIntSafe';
 import JSBI from 'jsbi';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
+import {getActiveBnbSwapNetwork} from '../../config/Swap/bnbSwapConfig';
 
 var liqutityfee = parseFloat(WalletConstants.liqutityfee);
 var zeroAddr = '0x0000000000000000000000000000000000000000';
 
-const provider = ethers.getDefaultProvider(WalletConstants.BNB_RPC);
+function getBnbProvider() {
+  return ethers.getDefaultProvider(getActiveBnbSwapNetwork().rpc);
+}
 
 ////////////////gettokendetails
 export async function getTokenDetail(address) {
   try {
     var BEP20ABI = BEP20;
     const multicall = new Multicall({
-      ethersProvider: provider,
+      ethersProvider: getBnbProvider(),
     });
 
     const contractCallContext = [
@@ -139,7 +142,7 @@ export async function getAllReserves(
   }
 
   const multicall = new Multicall({
-    ethersProvider: provider,
+    ethersProvider: getBnbProvider(),
   });
 
   const results1: ContractCallResults = await multicall.call(addLPBalances);
@@ -295,12 +298,12 @@ export async function getLPDetails(fromData, toData) {
 async function getAllPairs1(from, to) {
   try {
     const multicall = new Multicall({
-      ethersProvider: provider,
+      ethersProvider: getBnbProvider(),
     });
     const contractCallContext = [
       {
         reference: 'getPairSite',
-        contractAddress: WalletConstants.BNBFactory,
+        contractAddress: getActiveBnbSwapNetwork().factory,
         abi: FactoryABI,
         calls: [
           {
@@ -347,7 +350,7 @@ async function getAllReserves1(dfxLP, fromAddr, toAddr) {
 
     if (addLPBalances && addLPBalances.length > 0) {
       const multicall = new Multicall({
-        ethersProvider: provider,
+        ethersProvider: getBnbProvider(),
       });
 
       const results1: ContractCallResults = await multicall.call(addLPBalances);
@@ -489,7 +492,7 @@ export async function AmountInOutReserve(
   var fromOriginal = 0;
   var priceImapact = PriceImpact > 0 ? PriceImpact : 0;
   if (LPAddress != zeroAddr && PriceImpact > 0) {
-    router = WalletConstants.BNBRouter;
+    router = getActiveBnbSwapNetwork().router;
     isSwap = true;
     isPair = 'dfx';
     fromAmt = fromAmt;

@@ -22,6 +22,7 @@ import {
   ShowWalletPrivateKey,
   TokenList,
   WalletHistory,
+  WalletActivity,
   WalletHistoryWebView,
   WalletReceive,
   WalletSend,
@@ -128,6 +129,7 @@ const StackNavigator = () => {
       {stackScreen('SendList', SendList)}
       {stackScreen('WalletReceive', WalletReceive)}
       {stackScreen('WalletHistory', WalletHistory)}
+      {stackScreen('WalletActivity', WalletActivity)}
       {stackScreen('WalletAddressList', WalletAddressList)}
 
       {stackScreen('WalletHistoryWebView', WalletHistoryWebView)}

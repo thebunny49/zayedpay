@@ -31,6 +31,7 @@ import {getMaxGasFee} from '../../../../BlockChainActions/EVMActions';
 import {BigNumber} from '@ethersproject/bignumber';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {parseTokenFiatPrice} from '../../../../Global/Helper/walletBalanceFetch';
+import {resolveChainIdForToken} from '../../../../config/Wallet/networkResolver';
 
 const INPUT_BG = '#F3F5F9';
 
@@ -160,11 +161,7 @@ const WalletSend = props => {
   );
 
   const getAdminFee = async () => {
-    var chainId;
-    if (walletDetailsFromRedux?.tokenType == 'BEP20') chainId = 56;
-    else if (walletDetailsFromRedux?.tokenType == 'ERC20') chainId = 1;
-    else if (walletDetailsFromRedux?.tokenType == 'BTC') chainId = 2;
-    else if (walletDetailsFromRedux?.tokenType == 'TRC20') chainId = 79;
+    const chainId = resolveChainIdForToken(walletDetailsFromRedux || {});
     const {data, status} = await getAdminFeeApi(chainId);
     console.log(data, 'data for getAdminFee');
     setAdminFeeDetails({

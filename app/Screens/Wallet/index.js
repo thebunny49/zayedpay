@@ -66,6 +66,9 @@ const WalletHistory = React.lazy(() =>
 const WalletHistoryWebView = React.lazy(() =>
   import('./Pages/WalletTransactions/WalletHistoryWebView'),
 );
+const WalletActivity = React.lazy(() =>
+  import('./Pages/WalletTransactions/WalletActivity'),
+);
 const WalletAddressList = React.lazy(() =>
   import('./Pages/WalletTransactions/WalletAddressList'),
 );
@@ -114,6 +117,7 @@ export {
   ShowWalletPhrase,
   WalletHistory,
   WalletHistoryWebView,
+  WalletActivity,
   CreateWallet,
   CreateWallet2,
   WalletHome,

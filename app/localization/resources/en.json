@@ -150,6 +150,8 @@
     "enableAssets": "Enable Assets",
     "exchange": "Exchange",
     "importCustomToken": "+ Import Custom Token",
+    "testnetBadge": "Testnet",
+    "testnetFiatHint": "no USD price",
     "dappDefaultTitle": "Dapp",
     "fallbackDapps": {
       "pancakeSwap1": {
@@ -250,6 +252,9 @@
   "swapScreen": {
     "title": "Zayedpay Swap",
     "network": "Network",
+    "networkEth": "Ethereum",
+    "networkBnbMainnet": "BNB Smart Chain",
+    "networkBnbTestnet": "BNB Testnet",
     "pay": "Pay",
     "receive": "Receive",
     "balance": "Balance :",
@@ -296,6 +301,8 @@
     "change24h": "24h change",
     "portfolioValue": "Portfolio value",
     "activityTitle": "{{name}} activity",
+    "allActivity": "History",
+    "activityScreenTitle": "Wallet Activity",
     "nativeToken": "Native token",
     "noTransactions": "You have no transactions",
     "screenTitle": "{{name}} {{symbol}} ({{tokenType}})"

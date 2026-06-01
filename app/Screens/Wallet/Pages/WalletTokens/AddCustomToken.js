@@ -36,6 +36,7 @@ import {updateInnerArray} from '../../../../Global/Helper/HelperJSFunc';
 import {getMarkCapId} from '../../../../FiatActions/CoinmarketCap';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {saveCustomNetwork} from '../../../../BlockChainActions/NetworkStore';
+import {buildCustomNetworkEvmType} from '../../../../config/Wallet/networkResolver';
 
 const AddCustomToken = props => {
   //theme config
@@ -59,12 +60,16 @@ const AddCustomToken = props => {
   const [customNetworkSymbol, setCustomNetworkSymbol] = useState('');
   const [customNetworkRpc, setCustomNetworkRpc] = useState('');
   const [customNetworkExplorer, setCustomNetworkExplorer] = useState('');
+  const [customNetworkChainId, setCustomNetworkChainId] = useState('');
+  const [customNetworkCurApi, setCustomNetworkCurApi] = useState('');
+  const [customNetworkTokenApi, setCustomNetworkTokenApi] = useState('');
   const [customNetworkType, setCustomNetworkType] = useState('ERC20');
 
   // Refs: debounced fetch must use latest network (avoid stale tokenType/evmType after switching chain).
   const tokenTypeRef = useRef(tokenType);
   const netWorkNameRef = useRef(netWorkName);
   const evmTypeRef = useRef(evmType);
+  const selectedNetworkRef = useRef(null);
   const fetchDebounceRef = useRef(null);
   tokenTypeRef.current = tokenType;
   netWorkNameRef.current = netWorkName;
@@ -202,6 +207,12 @@ const AddCustomToken = props => {
       return item.tokenType == tokenType;
     });
 
+    const selectedNet = selectedNetworkRef.current || {};
+    const isNativeOnNetwork = isEmpty(contractAddress);
+    const networkLabel = netWorkName || selectedNet?.currencyName || '';
+    const isTestnet =
+      selectedNet?.isTestnet === true || selectedNet?.isCustomNetwork === true;
+
     let params = {
       _id: uuid.v4(),
       walletName: walletArr[0]?.walletName,
@@ -214,9 +225,13 @@ const AddCustomToken = props => {
         ? filterParams[0]?.publicKey
         : '',
       currencySymbol: tokenSymbol,
-      currencyName: tokenName,
+      currencyName: isNativeOnNetwork ? networkLabel : tokenName,
+      networkName: networkLabel,
+      networkCurrencyName: networkLabel,
       tokenType: tokenType,
       evmType: !isEmpty(evmType) ? evmType : '',
+      chainId: selectedNet?.chainId,
+      isTestnet,
       contractAddress: contractAddress,
       enabledStatus: true,
       isCustomToken: true,
@@ -302,6 +317,11 @@ const AddCustomToken = props => {
         ? matchingObjects[0]?.evmType
         : walletData[0]?.evmType,
     );
+    const matchedNetwork = networkList?.find(
+      n => n?.currencyName === matchingObjects[0]?.currencyName,
+    );
+    selectedNetworkRef.current =
+      matchedNetwork || matchingObjects[0] || walletData[0] || null;
   };
 
   const setSelectedNetwork = async () => {
@@ -332,6 +352,7 @@ const AddCustomToken = props => {
       });
 
       if (!isEmpty(arr[0])) {
+        selectedNetworkRef.current = arr[0];
         setTokenType(arr[0]?.tokenType);
         setNetWorkName(arr[0]?.currencyName);
         setImgUrl(arr[0]?.imgUrl);
@@ -345,6 +366,9 @@ const AddCustomToken = props => {
     setCustomNetworkSymbol('');
     setCustomNetworkRpc('');
     setCustomNetworkExplorer('');
+    setCustomNetworkChainId('');
+    setCustomNetworkCurApi('');
+    setCustomNetworkTokenApi('');
     setCustomNetworkType('ERC20');
   };
 
@@ -353,31 +377,50 @@ const AddCustomToken = props => {
     const symbol = customNetworkSymbol?.trim()?.toUpperCase();
     const rpcUrl = customNetworkRpc?.trim();
     const explorerURL = customNetworkExplorer?.trim();
-    if (isEmpty(name) || isEmpty(symbol) || isEmpty(rpcUrl)) {
-      Toast.show('Please fill network name, symbol and RPC URL');
+    const chainId = parseInt(customNetworkChainId?.trim(), 10);
+    const curApiUrl = customNetworkCurApi?.trim();
+    const tokenApiUrl = customNetworkTokenApi?.trim();
+
+    if (
+      isEmpty(name) ||
+      isEmpty(symbol) ||
+      isEmpty(rpcUrl) ||
+      !Number.isFinite(chainId) ||
+      chainId <= 0
+    ) {
+      Toast.show(
+        'Please fill network name, symbol, chain ID, and RPC URL',
+      );
       return;
     }
-    const {status, msg} = await saveCustomNetwork({
+
+    const evmType = buildCustomNetworkEvmType(chainId);
+    const {status, msg, network} = await saveCustomNetwork({
       currencyName: name,
       currencySymbol: symbol,
       tokenType: customNetworkType,
-      evmType: symbol,
+      evmType,
+      chainId,
       imgUrl: '',
-      rpcUrl: rpcUrl,
-      explorerURL: explorerURL,
+      rpcUrl,
+      explorerURL,
+      curApiUrl,
+      tokenApiUrl,
+      isTestnet: true,
     });
     if (!status) {
       Toast.show(msg || 'Unable to add custom network');
       return;
     }
+    selectedNetworkRef.current = network;
     await setSelectedNetwork();
     setTokenType(customNetworkType);
     setNetWorkName(name);
     setImgUrl('');
-    setEvmType(symbol);
+    setEvmType(evmType);
     setShowNetworkModal(false);
     resetCustomNetworkForm();
-    Toast.show('Custom network added');
+    Toast.show('Testnet added. Import tokens on this network next.');
   };
   return (
     <SafeAreaView
@@ -636,7 +679,7 @@ const AddCustomToken = props => {
               }}>
               Select Network
             </Text>
-            {/* <TouchableOpacity
+            <TouchableOpacity
               onPress={() => {
                 refRBSheet.current.close();
                 setShowNetworkModal(true);
@@ -649,7 +692,7 @@ const AddCustomToken = props => {
                 }}>
                 + Add Custom Network
               </Text>
-            </TouchableOpacity> */}
+            </TouchableOpacity>
           </View>
           <View style={{marginTop: 10, marginHorizontal: 20}}>
             <Search onChangeText={onChangeSearch} value={searchQuery} />
@@ -667,6 +710,7 @@ const AddCustomToken = props => {
                         fetchDebounceRef.current = null;
                       }
                       clearState();
+                      selectedNetworkRef.current = item;
                       setTokenType(item.tokenType);
                       setNetWorkName(item.currencyName);
                       setImgUrl(item.imgUrl);
@@ -755,7 +799,17 @@ const AddCustomToken = props => {
                 fontSize: 16,
                 marginBottom: 8,
               }}>
-              Add Custom Network
+              Add testnet / custom network
+            </Text>
+            <Text
+              style={{
+                fontFamily: Fonts.Medium,
+                color: Colors.GREY,
+                fontSize: 12,
+                marginBottom: 10,
+              }}>
+              Mainnet coins use built-in settings. Enter RPC, chain ID, and
+              explorer details for testnets (e.g. Sepolia).
             </Text>
 
             <AppInput
@@ -797,9 +851,46 @@ const AddCustomToken = props => {
             <AppInput
               backgroundColor={theme.cardBackground}
               placeholderTextColor={Colors.GREY}
-              placeholder={'Explorer URL (optional)'}
+              placeholder={'Chain ID (e.g. 11155111 for Sepolia)'}
+              value={customNetworkChainId}
+              onChangeText={setCustomNetworkChainId}
+              keyboardType="numeric"
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'Explorer tx URL (optional)'}
               value={customNetworkExplorer}
               onChangeText={setCustomNetworkExplorer}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'History API — native txs (optional)'}
+              value={customNetworkCurApi}
+              onChangeText={setCustomNetworkCurApi}
+              borderColor={'transparent'}
+              borderRadius={10}
+              height={50}
+              width={'100%'}
+              alignSelf={'center'}
+            />
+            <AppInput
+              backgroundColor={theme.cardBackground}
+              placeholderTextColor={Colors.GREY}
+              placeholder={'History API — token txs (optional)'}
+              value={customNetworkTokenApi}
+              onChangeText={setCustomNetworkTokenApi}
               borderColor={'transparent'}
               borderRadius={10}
               height={50}

@@ -219,13 +219,21 @@ const WalletHistory = props => {
       setTransactionList([]);
       return;
     }
+    const networkName =
+      walletDetailsFromRedux?.networkName ||
+      walletDetailsFromRedux?.networkCurrencyName ||
+      walletDetailsFromRedux?.currencyName;
     let params = {
       address: walletDetailsFromRedux.walletaddress,
       tokenType: walletDetailsFromRedux?.tokenType,
       contractAddress: walletDetailsFromRedux?.contractAddress,
-      currencyName: walletDetailsFromRedux?.currencyName,
+      currencyName: networkName,
+      networkName,
+      networkCurrencyName: networkName,
       evmType: walletDetailsFromRedux?.evmType,
       decimal: walletDetailsFromRedux?.decimal,
+      chainId: walletDetailsFromRedux?.chainId,
+      isTestnet: walletDetailsFromRedux?.isTestnet,
     };
     console.log(params, 'params++++');
     loader(true);
@@ -320,15 +328,16 @@ const WalletHistory = props => {
     return (
       <TouchableWithoutFeedback
         onPress={() => {
+          const txExplorer = item?.explorerURL || '';
+          const txHash = item?.hash || '';
+          const defaultTxUrl = !isEmpty(txExplorer) ? txExplorer + txHash : '';
           props.navigation.navigate('WalletHistoryWebView', {
             url:
-              walletDetailsFromRedux?.tokenType == 'ERC20'
-                ? ethUrl + item?.hash
-                : walletDetailsFromRedux?.tokenType == 'BEP20'
-                ? bnbUrl + item?.hash
-                : walletDetailsFromRedux?.tokenType == 'BTC'
-                ? item.explorerURL + item.hash
-                : item.explorerURL + item.hash,
+              walletDetailsFromRedux?.tokenType == 'ERC20' && !isEmpty(ethUrl)
+                ? ethUrl + txHash
+                : walletDetailsFromRedux?.tokenType == 'BEP20' && !isEmpty(bnbUrl)
+                ? bnbUrl + txHash
+                : defaultTxUrl,
           });
         }}>
         <View
@@ -596,13 +605,28 @@ const WalletHistory = props => {
             })}
           </Text>
         </View>
-        <Text
-          style={[
-            styles.txCount,
-            {color: theme.text, writingDirection: 'ltr'},
-          ]}>
-          {transactionList?.length || 0}
-        </Text>
+        <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
+          <Text
+            style={[
+              styles.txCount,
+              {color: theme.text, writingDirection: 'ltr'},
+            ]}>
+            {transactionList?.length || 0}
+          </Text>
+          <TouchableOpacity
+            onPress={() => props.navigation.navigate('WalletActivity')}
+            style={[
+              styles.allActivityBtn,
+              {
+                marginStart: 10,
+                borderColor: theme.theme == 'dark' ? '#2D3440' : '#D7DEE8',
+              },
+            ]}>
+            <Text style={[styles.allActivityBtnText, {color: theme.text}]}>
+              {t('walletHistory.allActivity')}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </>
   );
@@ -801,6 +825,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 8,
     paddingVertical: 3,
+  },
+  allActivityBtn: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  allActivityBtnText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
   },
   txCard: {
     borderRadius: 12,

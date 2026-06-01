@@ -1,68 +1,129 @@
 import Web3 from 'web3';
 import RouterABI from '../../ABI/RouterABI.json';
 import BEP20ABI from '../../ABI/BEP20.json';
+import {ethers} from '../../BlockChainActions/QuickCryptoEthers';
 import {WalletConstants} from '../../config/Wallet/WalletConstants';
+import {getActiveBnbSwapNetwork} from '../../config/Swap/bnbSwapConfig';
 import {transferCrypto} from '../../BlockChainActions/Wallet';
 import {convert} from '../../Global/Helper/convert';
 import {SaveCommissionApi} from '../../api/Actions';
 import {log} from 'mathjs';
 import {fromWei, hexWeiToNumber, multiplyWeiValues, weiToIntegerString} from '../../Global/Helper/bigIntSafe';
 
-var web3 = new Web3(WalletConstants.BNB_RPC);
+let cachedBnbRpc = null;
+let cachedWeb3 = null;
+let cachedEthersProvider = null;
+
+function getWeb3() {
+  const rpc = getActiveBnbSwapNetwork().rpc;
+  if (cachedBnbRpc !== rpc) {
+    cachedBnbRpc = rpc;
+    cachedWeb3 = new Web3(rpc);
+    cachedEthersProvider = null;
+  }
+  return cachedWeb3;
+}
+
+function getEthersProvider() {
+  const rpc = getActiveBnbSwapNetwork().rpc;
+  if (cachedBnbRpc !== rpc) {
+    cachedBnbRpc = rpc;
+    cachedWeb3 = new Web3(rpc);
+    cachedEthersProvider = null;
+  }
+  if (!cachedEthersProvider) {
+    cachedEthersProvider = new ethers.JsonRpcProvider(rpc);
+  }
+  return cachedEthersProvider;
+}
+
+function getBnbRouter() {
+  return getActiveBnbSwapNetwork().router;
+}
+
+/** Native gas coin (tBNB/BNB), not WBNB ERC20 balance. */
+function isNativeBnbForSwap(symbol, tokenAddress) {
+  const sym = String(symbol || '').toUpperCase();
+  if (sym === 'WBNB') {
+    return false;
+  }
+  if (sym === 'BNB' || sym === 'TBNB') {
+    return true;
+  }
+  const wbnb = String(getActiveBnbSwapNetwork().wbnb || '').toLowerCase();
+  const addr = String(tokenAddress || '').toLowerCase();
+  return wbnb && addr === wbnb && (sym === 'BNB' || sym === 'TBNB' || !sym);
+}
 
 export async function swapBalances(fromData, toData, wallet) {
+  if (!wallet) {
+    return {
+      fromBalanceOf: 0,
+      fromBalance: 0,
+      toBalanceOf: 0,
+      toBalance: 0,
+    };
+  }
   try {
-    if (
-      fromData &&
-      fromData.symbol != 'BNB' &&
-      toData &&
-      toData.symbol != 'BNB'
-    ) {
-      var fromContract = new web3.eth.Contract(BEP20ABI, fromData.address);
-      var fromBal = await fromContract.methods.balanceOf(wallet).call();
+    const fromNative = fromData && isNativeBnbForSwap(fromData.symbol, fromData.address);
+    const toNative = toData && isNativeBnbForSwap(toData.symbol, toData.address);
 
-      var toContract = new web3.eth.Contract(BEP20ABI, toData.address);
-      var toBal = await toContract.methods.balanceOf(wallet).call();
-
+    if (fromData && !fromNative && toData && !toNative) {
+      const fromResult = await getUserBalance(
+        fromData.address,
+        fromData.symbol,
+        fromData.decimals,
+        wallet,
+      );
+      const toResult = await getUserBalance(
+        toData.address,
+        toData.symbol,
+        toData.decimals,
+        wallet,
+      );
       return {
-        fromBalanceOf: weiToIntegerString(fromBal),
-        fromBalance: fromWei(fromBal, fromData.decimals),
-        toBalanceOf: weiToIntegerString(toBal),
-        toBalance: fromWei(toBal, toData.decimals),
+        fromBalanceOf: fromResult.balanceOf,
+        fromBalance: fromResult.balance,
+        toBalanceOf: toResult.balanceOf,
+        toBalance: toResult.balance,
       };
-    } else if (
-      fromData &&
-      fromData.symbol == 'BNB' &&
-      toData &&
-      toData.symbol != ''
-    ) {
-      let fromBal = await web3.eth.getBalance(wallet);
-
-      var toContract = new web3.eth.Contract(BEP20ABI, toData.address);
-      var toBal = await toContract.methods.balanceOf(wallet).call();
-
+    } else if (fromData && fromNative && toData && toData.symbol != '') {
+      const fromResult = await getUserBalance(
+        fromData.address,
+        fromData.symbol,
+        fromData.decimals,
+        wallet,
+      );
+      const toResult = await getUserBalance(
+        toData.address,
+        toData.symbol,
+        toData.decimals,
+        wallet,
+      );
       return {
-        fromBalanceOf: weiToIntegerString(fromBal),
-        fromBalance: fromWei(fromBal, 18),
-        toBalanceOf: weiToIntegerString(toBal),
-        toBalance: fromWei(toBal, toData.decimals),
+        fromBalanceOf: fromResult.balanceOf,
+        fromBalance: fromResult.balance,
+        toBalanceOf: toResult.balanceOf,
+        toBalance: toResult.balance,
       };
-    } else if (
-      toData &&
-      toData.symbol == 'BNB' &&
-      fromData &&
-      fromData.symbol != ''
-    ) {
-      var fromContract = new web3.eth.Contract(BEP20ABI, fromData.address);
-      var fromBal = await fromContract.methods.balanceOf(wallet).call();
-
-      let toBal = await web3.eth.getBalance(wallet);
-
+    } else if (toData && toNative && fromData && fromData.symbol != '') {
+      const fromResult = await getUserBalance(
+        fromData.address,
+        fromData.symbol,
+        fromData.decimals,
+        wallet,
+      );
+      const toResult = await getUserBalance(
+        toData.address,
+        toData.symbol,
+        toData.decimals,
+        wallet,
+      );
       return {
-        fromBalanceOf: weiToIntegerString(fromBal),
-        fromBalance: fromWei(fromBal, fromData.decimals),
-        toBalanceOf: weiToIntegerString(toBal),
-        toBalance: fromWei(toBal, 18),
+        fromBalanceOf: fromResult.balanceOf,
+        fromBalance: fromResult.balance,
+        toBalanceOf: toResult.balanceOf,
+        toBalance: toResult.balance,
       };
     }
   } catch (err) {
@@ -81,23 +142,40 @@ export async function getUserBalance(
   decimals,
   wallet,
 ) {
+  if (!wallet) {
+    return {balance: 0, balanceOf: 0};
+  }
   try {
-    if (passedSymbol == 'BNB') {
-      let Bal = await web3.eth.getBalance(wallet);
+    const provider = getEthersProvider();
+    if (isNativeBnbForSwap(passedSymbol, passedAddress)) {
+      const Bal = await provider.getBalance(wallet);
+      const human = parseFloat(ethers.formatEther(Bal));
       return {
-        balance: fromWei(Bal, 18),
-        balanceOf: weiToIntegerString(Bal),
-      };
-    } else {
-      var Contract = new web3.eth.Contract(BEP20ABI, passedAddress);
-      const rawBal = await Contract.methods.balanceOf(wallet).call();
-      const balVal = fromWei(rawBal, decimals);
-      return {
-        balance: balVal.toString(),
-        balanceOf: weiToIntegerString(rawBal),
+        balance: Number.isFinite(human) ? human : 0,
+        balanceOf: Bal.toString(),
       };
     }
+    const contractAddr = String(passedAddress || '').trim();
+    if (!contractAddr) {
+      return {balance: 0, balanceOf: 0};
+    }
+    const contract = new ethers.Contract(contractAddr, BEP20ABI, provider);
+    const rawBal = await contract.balanceOf(wallet);
+    let dec = parseInt(decimals, 10);
+    if (!Number.isFinite(dec) || dec < 0) {
+      try {
+        dec = Number(await contract.decimals());
+      } catch (e) {
+        dec = 18;
+      }
+    }
+    const human = parseFloat(ethers.formatUnits(rawBal, dec));
+    return {
+      balance: Number.isFinite(human) ? human : 0,
+      balanceOf: rawBal.toString(),
+    };
   } catch (err) {
+    console.log('getUserBalance', passedSymbol, err?.message || err);
     return {
       balance: 0,
       balanceOf: 0,
@@ -115,8 +193,8 @@ export async function swapping(
   console.log(
     swapdata,
     'swapdata+++++',
-    WalletConstants.BNBRouter,
-    ' WalletConstants.BNBRouter++',
+    getBnbRouter(),
+    ' getBnbRouter()++',
   );
   try {
     var address = walletArr.length != 0 && walletArr[0].walletaddress;
@@ -125,16 +203,16 @@ export async function swapping(
     let result1 = privateKey.substring(0, 2);
     var account;
     if (result1 == '0x') {
-      account = web3.eth.accounts.privateKeyToAccount(privateKey);
+      account = getWeb3().eth.accounts.privateKeyToAccount(privateKey);
     } else {
-      account = web3.eth.accounts.privateKeyToAccount('0x' + privateKey);
+      account = getWeb3().eth.accounts.privateKeyToAccount('0x' + privateKey);
     }
-    web3.eth.accounts.wallet.add(account);
+    getWeb3().eth.accounts.wallet.add(account);
 
-    var BNBBal = fromWei(await web3.eth.getBalance(address), 18);
+    var BNBBal = fromWei(await getWeb3().eth.getBalance(address), 18);
 
     var result = {};
-    var Contract = new web3.eth.Contract(RouterABI, WalletConstants.BNBRouter);
+    var Contract = new getWeb3().eth.Contract(RouterABI, getBnbRouter());
     var minutes = 100;
     var deadlineval = parseInt(Date.now() / 1000) + minutes * 60;
     if (swapdata.fromsymbol === 'BNB' || swapdata.tosymbol === 'BNB') {
@@ -389,7 +467,7 @@ export async function swapping(
 
 export async function gasCalculation() {
   try {
-    let gasPrice = await web3.eth.getGasPrice();
+    let gasPrice = await getWeb3().eth.getGasPrice();
     // console.log(gasPrice, 'gasPricegasPricegasPrice');
     let gasLimit = 50000;
     return multiplyWeiValues(gasPrice, gasLimit);
@@ -414,16 +492,16 @@ export async function getEstimateGasSwap(
     let result1 = privateKey.substring(0, 2);
     var account;
     if (result1 == '0x') {
-      account = web3.eth.accounts.privateKeyToAccount(privateKey);
+      account = getWeb3().eth.accounts.privateKeyToAccount(privateKey);
     } else {
-      account = web3.eth.accounts.privateKeyToAccount('0x' + privateKey);
+      account = getWeb3().eth.accounts.privateKeyToAccount('0x' + privateKey);
     }
-    web3.eth.accounts.wallet.add(account);
+    getWeb3().eth.accounts.wallet.add(account);
 
-    var BNBBal = fromWei(await web3.eth.getBalance(address), 18);
+    var BNBBal = fromWei(await getWeb3().eth.getBalance(address), 18);
 
     var result = {};
-    var Contract = new web3.eth.Contract(RouterABI, WalletConstants.BNBRouter);
+    var Contract = new getWeb3().eth.Contract(RouterABI, getBnbRouter());
     var minutes = 100;
     var gasFee = 0;
     var deadlineval = parseInt(Date.now() / 1000) + minutes * 60;
@@ -540,7 +618,7 @@ export async function getEstimateGasSwap(
 
 export async function getBnbBalance(wallet) {
   try {
-    let Bal = await web3.eth.getBalance(wallet);
+    let Bal = await getWeb3().eth.getBalance(wallet);
     return {
       balance: fromWei(Bal, 18),
       balanceOf: weiToIntegerString(Bal),

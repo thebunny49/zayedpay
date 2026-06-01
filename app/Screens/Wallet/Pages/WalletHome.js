@@ -671,6 +671,7 @@ const WalletHome = props => {
                 alignItems: 'center',
                 marginTop: 10,
               }}>
+            
               {tabIndex?.index == 0 && SelectBTN === 0 && isRtl && (
                 <TouchableOpacity
                   onPress={() => {
@@ -725,15 +726,81 @@ const WalletHome = props => {
                     justifyContent: 'center',
                     marginEnd: 4,
                   }}>
-                  <Image
-                    source={
-                      theme.theme != 'dark' ? Images.Filter_Home : Images.FiterDark
-                    }
-                    style={{width: 50, height: 50}}
-                    resizeMode="contain"
+                    <View
+                    style={{
+                      width: 50,
+                      height: 50,
+                      borderRadius: 25,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor:
+                        theme.theme == 'dark' ? '#1F2937' : '#EFF3F8',
+                    }}>
+                  <Icon
+                    type={AppIcons.Feather}
+                    name={'filter'}
+                    size={20}
+                    color={theme.theme == 'dark' ? Colors.WHITE : Colors.PRIMARY}
                   />
+                  </View>
+                 
                 </TouchableOpacity>
               )}
+              {tabIndex?.index == 0 && SelectBTN === 0 && !isRtl && (
+                <TouchableOpacity
+                   onPress={() => {
+                    props.navigation.navigate('WalletActivity');
+                  }}
+                  style={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginEnd: 4,
+                  }}>
+                   <View
+                    style={{
+                      width: 50,
+                      height: 50,
+                      borderRadius: 25,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor:
+                        theme.theme == 'dark' ? '#1F2937' : '#EFF3F8',
+                    }}>
+                    <Icon
+                      type={AppIcons.Feather}
+                      name={'clock'}
+                      size={20}
+                      color={theme.theme == 'dark' ? Colors.WHITE : Colors.PRIMARY}
+                    />
+                  </View>
+                </TouchableOpacity>
+              )}
+              {/* {tabIndex?.index == 0 && SelectBTN === 0 && (
+                <TouchableOpacity
+                  onPress={() => {
+                    props.navigation.navigate('WalletActivity');
+                  }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: theme.theme === 'dark' ? '#3A4250' : '#D7DEE8',
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    height: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginStart: 10,
+                    backgroundColor: theme.PrimaryCardColor,
+                  }}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.semiBold,
+                      fontSize: 12,
+                      color: theme.text,
+                    }}>
+                    {t('walletHistory.allActivity')}
+                  </Text>
+                </TouchableOpacity>
+              )} */}
             </View>
           </KeyboardAwareScrollView>
         </View>
