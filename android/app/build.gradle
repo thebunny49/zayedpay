@@ -78,13 +78,13 @@ android {
     // Should prevent clashes with other libraries that use OpenSSL
         pickFirst '**/libcrypto.so'
     }
-    namespace "com.app.fxwallet"
+    namespace "com.app.zayedpay"
     defaultConfig {
-        applicationId "com.app.fxwallet"
+        applicationId "com.app.zayedpay"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 6
-        versionName "1.0.5"
+        versionCode 7
+        versionName "1.0.6"
         missingDimensionStrategy 'react-native-camera', 'general'
         resConfigs "en", "US"
     }

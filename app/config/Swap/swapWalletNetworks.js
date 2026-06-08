@@ -5,6 +5,7 @@ import {
 } from '../Wallet/networkResolver';
 import {BNB_SWAP_NETWORK_KEYS} from './bnbSwapConfig';
 import {WalletConstants} from '../Wallet/WalletConstants';
+import {isRangoSupportedForNetwork, POLYGON_SWAP_NETWORK_KEY} from './rangoConfig';
 
 const BSC_TESTNET_CHAIN_ID = WalletConstants.BnbTestnetNetwork;
 
@@ -62,6 +63,14 @@ export async function getAvailableSwapNetworks(walletDetails) {
     ),
   );
 
+  const hasPolygon = rows.some(item => {
+    if (item?.currencySymbol !== 'MATIC' || item?.enabledStatus === false) {
+      return false;
+    }
+    const chainId = resolveChainIdForToken(item, customNetworks);
+    return chainId === WalletConstants.MATICNetwork && !isTestnetToken(item, customNetworks);
+  });
+
   if (hasEth) {
     networks.push('ETH');
   }
@@ -71,8 +80,22 @@ export async function getAvailableSwapNetworks(walletDetails) {
   if (hasBnbTest) {
     networks.push(BNB_SWAP_NETWORK_KEYS.TESTNET);
   }
+  if (hasPolygon) {
+    networks.push(POLYGON_SWAP_NETWORK_KEY);
+  }
 
   return {networks, customNetworks};
+}
+
+/** Networks supported by Rango (ETH + BNB mainnet only). */
+export async function getRangoSwapNetworks(walletDetails) {
+  const {networks, customNetworks} = await getAvailableSwapNetworks(
+    walletDetails,
+  );
+  return {
+    networks: networks.filter(n => isRangoSupportedForNetwork(n)),
+    customNetworks,
+  };
 }
 
 /** EVM address used for on-chain reads (same key on all EVM rows). */
@@ -104,6 +127,9 @@ export function getSwapNetworkChainId(networkName) {
   }
   if (networkName === 'ETH') {
     return WalletConstants.ETHNetwork;
+  }
+  if (networkName === POLYGON_SWAP_NETWORK_KEY) {
+    return WalletConstants.MATICNetwork;
   }
   return null;
 }

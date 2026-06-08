@@ -33,6 +33,26 @@ const formatDate = ts => {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 
+const getPositionSortRank = (pos, nowMs) => {
+  const ended = nowMs >= pos.stakingEndTime * 1000;
+  if (ended && !pos.withdrawn) {
+    return 0;
+  }
+  if (!pos.withdrawn) {
+    return 1;
+  }
+  return 2;
+};
+
+const sortPositionsForDisplay = (list, nowMs) =>
+  [...list].sort((a, b) => {
+    const rankDiff = getPositionSortRank(a, nowMs) - getPositionSortRank(b, nowMs);
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+    return b.startDate - a.startDate;
+  });
+
 const formatTimeRemaining = (endSec, nowMs, withdrawn) => {
   if (withdrawn) {
     return '—';
@@ -59,6 +79,11 @@ const TokenPositionsScreen = ({route, navigation}) => {
   const [loading, setLoading] = useState(false);
   const [positions, setPositions] = useState([]);
   const [tick, setTick] = useState(Date.now());
+
+  const sortedPositions = useMemo(
+    () => sortPositionsForDisplay(positions, tick),
+    [positions, tick],
+  );
 
   const planLabel = planType => {
     const p = tokenConfig?.plans?.find(x => x.planType === planType);
@@ -93,7 +118,7 @@ const TokenPositionsScreen = ({route, navigation}) => {
   useFocusEffect(
     useCallback(() => {
       loadPositions();
-      const id = setInterval(() => setTick(Date.now()), 60000);
+      const id = setInterval(() => setTick(Date.now()), 30000);
       return () => clearInterval(id);
     }, [loadPositions]),
   );
@@ -167,7 +192,7 @@ const TokenPositionsScreen = ({route, navigation}) => {
           </View>
         ) : null}
 
-        {positions.map(pos => {
+        {sortedPositions.map(pos => {
           const amount = formatStakeUnits(
             pos.stakedAmount,
             tokenConfig.decimals,
@@ -242,17 +267,31 @@ const TokenPositionsScreen = ({route, navigation}) => {
                 ) : null}
               </View>
 
-              {canClaim ? (
-                <TouchableOpacity
-                  style={[s.claimBtn, {flexDirection: rowDirection}]}
-                  onPress={() => onWithdraw(pos.index)}
-                  disabled={loading}>
-                  <Icon type={AppIcons.Feather} name="download" size={16} color="#FFF" />
-                  <Text style={[s.submitBtnText, {marginStart: 8}]}>
-                    {t('tokenStaking.claim')}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+              <TouchableOpacity
+                style={[
+                  s.claimBtn,
+                  {flexDirection: rowDirection},
+                  !canClaim && s.claimBtnDisabled,
+                ]}
+                onPress={() => onWithdraw(pos.index)}
+                disabled={!canClaim || loading}>
+                <Icon
+                  type={AppIcons.Feather}
+                  name="download"
+                  size={16}
+                  color={canClaim ? '#FFF' : '#94A3B8'}
+                />
+                <Text
+                  style={[
+                    s.submitBtnText,
+                    {marginStart: 8},
+                    !canClaim && {color: '#94A3B8'},
+                  ]}>
+                  {pos.withdrawn
+                    ? t('tokenStaking.claimed')
+                    : t('tokenStaking.claimReward')}
+                </Text>
+              </TouchableOpacity>
             </View>
           );
         })}

@@ -541,6 +541,9 @@ function getTxsApiKeys(isEvmType) {
       return WalletConstants.etherscankey || '';
     case 'BNB':
       return WalletConstants.bscscankey || '';
+    case 'MATIC':
+    case 'POLYGON':
+      return WalletConstants.etherscankey || WalletConstants.bscscankey || '';
     default:
       // Etherscan V2 supports multiple chains via chainid.
       return WalletConstants.etherscankey || WalletConstants.bscscankey || '';

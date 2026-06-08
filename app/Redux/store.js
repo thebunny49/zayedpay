@@ -34,7 +34,9 @@ import {
   persistWalletIndex,
   persistDefaultFiat,
   persistSelectedCurrencyList,
+  persistTokenSearchHistory,
 } from './persist';
+import tokenSearchHistoryReducer from './Reducers/tokenSearchHistoryReducer';
 import {
   DappWebReducer,
   BNBContentReducer,
@@ -84,6 +86,10 @@ const appReducer = combineReducers({
     passcodeWrongAttemptReducer,
   ),
   successTransactionReducer: successTransactionReducer,
+  tokenSearchHistoryReducer: persistReducer(
+    persistTokenSearchHistory,
+    tokenSearchHistoryReducer,
+  ),
 });
 
 const initialState = appReducer({}, {});

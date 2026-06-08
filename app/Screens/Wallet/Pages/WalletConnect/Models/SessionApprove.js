@@ -37,7 +37,11 @@ const SessionApprove = props => {
   }, [messages]);
 
   const filteredWallet = selectedWalletList?.filter(item => {
-    return item?.currencySymbol === 'ETH' || item?.currencySymbol === 'BNB';
+    return (
+      item?.currencySymbol === 'ETH' ||
+      item?.currencySymbol === 'BNB' ||
+      item?.currencySymbol === 'MATIC'
+    );
   });
 
   const formatChainLabel = chain => {

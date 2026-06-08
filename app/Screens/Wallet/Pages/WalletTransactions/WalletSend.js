@@ -346,7 +346,8 @@ const WalletSend = props => {
   async function maxAmount(amt) {
     if (
       walletDetailsFromRedux?.currencySymbol == 'BNB' ||
-      walletDetailsFromRedux?.currencySymbol == 'ETH'
+      walletDetailsFromRedux?.currencySymbol == 'ETH' ||
+      walletDetailsFromRedux?.currencySymbol == 'MATIC'
     ) {
       let sendAmt = parseFloat(amt);
       let fee_amount = (parseFloat(adminFeeDetails?.feePer) / 100) * sendAmt;

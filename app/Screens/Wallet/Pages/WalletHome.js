@@ -496,7 +496,11 @@ const WalletHome = props => {
 
   const filteredWallet = walletDetails[selectedWalletIndex]?.filter(
     (item, index) => {
-      if (item?.currencySymbol === 'ETH' || item?.currencySymbol === 'BNB') {
+      if (
+        item?.currencySymbol === 'ETH' ||
+        item?.currencySymbol === 'BNB' ||
+        item?.currencySymbol === 'MATIC'
+      ) {
         return item;
       }
     },

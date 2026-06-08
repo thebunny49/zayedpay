@@ -59,8 +59,10 @@ import {
   isAllowedDappNavigationUrl,
   shouldBlockDappNavigation,
 } from '../../../config/Wallet/dappRpcConfig';
+import {isEvmMainnetWalletRow} from '../../../config/Wallet/evmMainnetChains';
+import {coinMarketCapIconUrl} from '../../../assets/Images/CurrencyImages';
 import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
-import {buildFxWalletProviderScript} from '../../../Global/Helper/buildDappProviderScript';
+import {buildZayedPayProviderScript} from '../../../Global/Helper/buildDappProviderScript';
 
 const FONT_BOLD = Fonts?.Bold || 'NHGTPro-Bold';
 
@@ -243,28 +245,23 @@ const Web3Browser = props => {
 
   useEffect(() => {
     const walletList = Array.isArray(selectedWallet) ? selectedWallet : [];
-    const evmTokens = walletList.filter(
-      item =>
-        item?.currencySymbol === 'ETH' || item?.currencySymbol === 'BNB',
-    );
+    const evmTokens = walletList.filter(isEvmMainnetWalletRow);
     const firstEvm = evmTokens[0];
-    setImageLabel(firstEvm?.currencySymbol || 'ETH');
-    global.type = firstEvm?.currencySymbol === 'BNB' ? 'BSC' : 'ETH';
+    const firstSym = firstEvm?.currencySymbol || 'ETH';
+    setImageLabel(firstSym);
+    global.type =
+      firstSym === 'BNB' ? 'BSC' : firstSym === 'MATIC' ? 'POLYGON' : 'ETH';
     global.mode = 'Live';
 
     const network = [];
-    const ethWallet = walletDetails?.find(
-      val => val && val.currencySymbol === 'ETH',
-    );
-    const bnbWallet = walletDetails?.find(
-      val => val && val.currencySymbol === 'BNB',
-    );
-    if (ethWallet) {
-      network.push(ethWallet);
-    }
-    if (bnbWallet) {
-      network.push(bnbWallet);
-    }
+    ['ETH', 'BNB', 'MATIC'].forEach(sym => {
+      const row = walletDetails?.find(
+        val => val && val.currencySymbol === sym && val.enabledStatus !== false,
+      );
+      if (row) {
+        network.push(row);
+      }
+    });
 
     setState({data: network, loading: false});
   }, [walletDetails, selectedWallet]);
@@ -327,6 +324,17 @@ const Web3Browser = props => {
           source={Images.bscLogo}
         />
       );
+    } else if (imageName == 'MATIC') {
+      return (
+        <Image
+          style={{
+            width: 35,
+            height: 35,
+            marginHorizontal: Platform.OS == 'ios' ? 8 : 0,
+          }}
+          source={{uri: coinMarketCapIconUrl(3890)}}
+        />
+      );
     } else if (imageName == 'TRX') {
       return (
         <Image
@@ -366,6 +374,16 @@ const Web3Browser = props => {
           source={Images.bscLogo}
         />
       );
+    } else if (item.currencySymbol.toLowerCase() == 'MATIC'.toLowerCase()) {
+      return (
+        <Image
+          style={{
+            width: 35,
+            height: 35,
+          }}
+          source={{uri: coinMarketCapIconUrl(3890)}}
+        />
+      );
     } else if (item.currencySymbol.toLowerCase() == 'TRX'.toLowerCase()) {
       return (
         <Image
@@ -385,6 +403,7 @@ const Web3Browser = props => {
   const lastGoodUrlRef = useRef('');
   const ethRpc = DAPP_RPC_URLS.ETH;
   const bscRpc = DAPP_RPC_URLS.BNB;
+  const maticRpc = DAPP_RPC_URLS.MATIC;
   const Web3 = useMemo(() => {
     try {
       const web3Module = require('web3');
@@ -394,7 +413,12 @@ const Web3Browser = props => {
       return null;
     }
   }, []);
-  const rpcUrl = global.type == 'BSC' ? bscRpc : ethRpc;
+  const rpcUrl =
+    global.type == 'BSC'
+      ? bscRpc
+      : global.type == 'POLYGON'
+      ? maticRpc
+      : ethRpc;
   const web3 = useMemo(() => (Web3 ? new Web3(rpcUrl) : null), [Web3, rpcUrl]);
 
   //for open approve modal
@@ -408,13 +432,7 @@ const Web3Browser = props => {
     const fromRedux = walletDetailsRedux?.[selectedWalletIndex];
     const fromReduxList = Array.isArray(fromRedux) ? fromRedux : [];
     const list = fromState.length > 0 ? fromState : fromReduxList;
-    return list.filter(
-      w =>
-        w?.currencySymbol === 'ETH' ||
-        w?.currencySymbol === 'BNB' ||
-        w?.evmType === 'ETH' ||
-        w?.evmType === 'BNB',
-    );
+    return list.filter(isEvmMainnetWalletRow);
   };
 
   const getWalletAddress = wallet => {
@@ -431,16 +449,15 @@ const Web3Browser = props => {
     netId === 56 ? '0x38' : netId === 1 ? '0x1' : `0x${Number(netId).toString(16)}`;
 
   const isBscDapp = ImageLabel === 'BNB' || global.type === 'BSC';
+  const isPolygonDapp = ImageLabel === 'MATIC' || global.type === 'POLYGON';
 
   const getActiveNetworkWallet = () => {
-    const symbol = isBscDapp ? 'BNB' : 'ETH';
+    const symbol = isBscDapp ? 'BNB' : isPolygonDapp ? 'MATIC' : 'ETH';
     const evmList = getEvmWalletList();
     const fromNetworkState = Array.isArray(state?.data) ? state.data : [];
     let pool = evmList.length > 0 ? evmList : fromNetworkState;
     if (pool.length === 0 && Array.isArray(walletDetailsRedux?.[selectedWalletIndex])) {
-      pool = walletDetailsRedux[selectedWalletIndex].filter(
-        w => w?.currencySymbol === 'ETH' || w?.currencySymbol === 'BNB',
-      );
+      pool = walletDetailsRedux[selectedWalletIndex].filter(isEvmMainnetWalletRow);
     }
 
     return (
@@ -453,7 +470,8 @@ const Web3Browser = props => {
 
   const activeWallet = getActiveNetworkWallet();
   const address = getWalletAddress(activeWallet);
-  const networkId = isBscDapp ? 56 : 1;
+  const networkId = isBscDapp ? 56 : isPolygonDapp ? 137 : 1;
+  const activeRpc = isBscDapp ? bscRpc : isPolygonDapp ? maticRpc : ethRpc;
   const privateKey = activeWallet?.privKey || '';
 
   const dapp = {
@@ -463,11 +481,11 @@ const Web3Browser = props => {
 
   const getJsCode = (walletAddress, networkId, rpc) => {
     const chainIdHex = toChainIdHex(networkId);
-    const providerScript = buildFxWalletProviderScript({
+    const providerScript = buildZayedPayProviderScript({
       address: walletAddress,
       chainIdHex,
       networkId,
-      walletName: 'Zayedpay Wallet',
+      walletName: 'ZayedPay Wallet',
     });
 
     return `
@@ -475,10 +493,10 @@ const Web3Browser = props => {
       ${ethersJsContent}
       ${web3JsContent}
       (function() {
-        if (window.__fxwalletBridgeReady) {
+        if (window.__zayedpayBridgeReady) {
           return;
         }
-        window.__fxwalletBridgeReady = true;
+        window.__zayedpayBridgeReady = true;
 
         var web33 = null;
         var resolver = {};
@@ -511,9 +529,9 @@ const Web3Browser = props => {
           });
         }
 
-        window.__fxCommunicateWithRN = postToRn;
-        var queued = window.__fxRnQueue || [];
-        window.__fxRnQueue = [];
+        window.__zayedpayCommunicateWithRN = postToRn;
+        var queued = window.__zayedpayRnQueue || [];
+        window.__zayedpayRnQueue = [];
         queued.forEach(function(item) {
           postToRn(item.payload).then(item.resolve).catch(item.reject);
         });
@@ -540,10 +558,10 @@ const Web3Browser = props => {
         }
 
         function initNotification() {
-          if (window.__fxwalletNotificationInitialized) {
+          if (window.__zayedpayNotificationInitialized) {
             return;
           }
-          window.__fxwalletNotificationInitialized = true;
+          window.__zayedpayNotificationInitialized = true;
           setInterval(function() {
             if (!window.Notification) {
               window.Notification = class {
@@ -561,7 +579,7 @@ const Web3Browser = props => {
         function initSigningWeb3() {
           var endpoint = '${rpc}';
           web33 = new Web3(new Web3.providers.HttpProvider(endpoint));
-          window.__fxweb3 = web33;
+          window.__zayedpayWeb3 = web33;
         }
 
         initNotification();
@@ -571,14 +589,8 @@ const Web3Browser = props => {
     `;
   };
 
-  const injectJavaScript = () => {
-    const jsCode = getJsCode(address, networkId, ethRpc);
-    return jsCode;
-  };
-
-  const injectJavaScriptBNB = () => {
-    const jsCode = getJsCode(address, 56, bscRpc);
-    return jsCode;
+  const injectJavaScriptForNetwork = () => {
+    return getJsCode(address, networkId, activeRpc);
   };
 
   const onMessage = async event => {
@@ -610,6 +622,14 @@ const Web3Browser = props => {
         global.type = 'ETH';
         global.mode = 'Live';
         setImageLabel('ETH');
+        closeModel();
+        setApproveModalVisible(false);
+        postMessageToWebView({id, result: null});
+        setTimeout(() => webview.current?.reload(), 300);
+      } else if (chainId == '0x89') {
+        global.type = 'POLYGON';
+        global.mode = 'Live';
+        setImageLabel('MATIC');
         closeModel();
         setApproveModalVisible(false);
         postMessageToWebView({id, result: null});
@@ -740,7 +760,7 @@ const Web3Browser = props => {
     if (!webview?.current || isEmpty(walletAddress)) {
       return;
     }
-    const chainHex = toChainIdHex(isBscDapp ? 56 : 1);
+    const chainHex = toChainIdHex(networkId);
     const safeAddr = JSON.stringify(walletAddress);
     const safeChain = JSON.stringify(chainHex);
     webview.current.injectJavaScript(`
@@ -768,7 +788,7 @@ const Web3Browser = props => {
   };
 
   const getWebViewInjectScript = () =>
-    isBscDapp ? injectJavaScriptBNB() : injectJavaScript();
+    injectJavaScriptForNetwork();
 
   const promptInAppConnect = () => {
     const walletAddress = getWalletAddress(getActiveNetworkWallet());

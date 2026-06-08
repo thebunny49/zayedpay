@@ -35,6 +35,10 @@ const persistSelectedCurrencyList = {
   key: 'selectedCurrencyList',
   storage: EncryptedStorage,
 };
+const persistTokenSearchHistory = {
+  key: 'tokenSearchHistory',
+  storage: EncryptedStorage,
+};
 
 export {
   persistWallet,
@@ -46,4 +50,5 @@ export {
   persistNotification,
   persistPasscodeWrongAttempt,
   persistSelectedCurrencyList,
+  persistTokenSearchHistory,
 };

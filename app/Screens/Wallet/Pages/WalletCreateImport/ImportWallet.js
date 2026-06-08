@@ -104,7 +104,7 @@ const ImportWallet = props => {
             }}>
             {/* <Text style={[s.pageTitle, {color: titleC}]}>Import a wallet</Text> */}
             <Text style={[s.pageSubtitle, {color: subtext}]}>
-              Choose how you want to import. Multi-coin supports ETH and BNB chains.
+              Choose how you want to import. Multi-coin supports ETH, BNB, and Polygon.
             </Text>
 
             <Pressable

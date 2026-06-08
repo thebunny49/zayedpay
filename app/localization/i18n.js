@@ -12,7 +12,7 @@ import {
   needsLayoutRestart,
 } from './layoutDirection';
 
-export const LANGUAGE_STORAGE_KEY = 'fxwallet_language';
+export const LANGUAGE_STORAGE_KEY = 'zayedpay_language';
 export const RTL_LANGUAGES = ['ar'];
 export const DEFAULT_LANGUAGE = 'en';
 

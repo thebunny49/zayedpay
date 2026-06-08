@@ -37,6 +37,24 @@ import {getMarkCapId} from '../../../../FiatActions/CoinmarketCap';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {saveCustomNetwork} from '../../../../BlockChainActions/NetworkStore';
 import {buildCustomNetworkEvmType} from '../../../../config/Wallet/networkResolver';
+import {getCapIdForSymbol} from '../../../../config/Wallet/CoinMarketCapIds';
+
+/** Network row icon — use chain symbol, not token capId from contract lookup. */
+const getNetworkIconSymbol = (selectedNet, evmType, tokenType) => {
+  if (selectedNet?.currencySymbol) {
+    return selectedNet.currencySymbol;
+  }
+  if (evmType === 'BNB') {
+    return 'BNB';
+  }
+  if (evmType === 'ETH') {
+    return 'ETH';
+  }
+  if (tokenType === 'TRC20') {
+    return 'TRX';
+  }
+  return '';
+};
 
 const AddCustomToken = props => {
   //theme config
@@ -156,6 +174,7 @@ const AddCustomToken = props => {
     setTokenName('');
     setTokenSymbol('');
     setDecimals('');
+    setCapId('');
     setSearchQuery('');
     setAllowManualTokenInput(false);
   };
@@ -422,6 +441,15 @@ const AddCustomToken = props => {
     resetCustomNetworkForm();
     Toast.show('Testnet added. Import tokens on this network next.');
   };
+
+  const selectedNet = selectedNetworkRef.current || {};
+  const networkIconSymbol = getNetworkIconSymbol(
+    selectedNet,
+    evmType,
+    tokenType,
+  );
+  const networkCapId = getCapIdForSymbol(networkIconSymbol);
+
   return (
     <SafeAreaView
       style={{
@@ -474,10 +502,10 @@ const AddCustomToken = props => {
                 alignItems: 'center',
               }}>
               {CurrencyImages(
-                imgUrl || '',
+                imgUrl || selectedNet.imgUrl || '',
                 tokenType,
-                netWorkName,
-                capId,
+                networkIconSymbol,
+                networkCapId,
               )}
               <Text
                 style={{

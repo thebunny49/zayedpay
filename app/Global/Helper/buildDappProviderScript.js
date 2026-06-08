@@ -1,11 +1,11 @@
 /**
  * Injected EIP-1193 provider for the in-app DApp browser (MetaMask / Trust / EIP-6963 compatible).
  */
-export function buildFxWalletProviderScript({
+export function buildZayedPayProviderScript({
   address = '',
   chainIdHex = '0x1',
   networkId = '1',
-  walletName = 'Zayedpay Wallet',
+  walletName = 'ZayedPay Wallet',
 }) {
   const safeAddress = JSON.stringify(address);
   const safeChainId = JSON.stringify(chainIdHex);
@@ -19,9 +19,9 @@ export function buildFxWalletProviderScript({
   var NETWORK_VERSION = ${safeNetworkId};
   var WALLET_NAME = ${safeWalletName};
 
-  class FxWalletProvider {
+  class ZayedPayProvider {
     constructor() {
-      this.isFxWallet = true;
+      this.isZayedPay = true;
       this.isTrust = true;
       this.isMetaMask = true;
       this.selectedAddress = WALLET_ADDRESS || null;
@@ -100,10 +100,10 @@ export function buildFxWalletProviderScript({
         return this._permissionsResult();
       }
 
-      if (typeof window.__fxCommunicateWithRN !== 'function') {
+      if (typeof window.__zayedpayCommunicateWithRN !== 'function') {
         throw { code: -32603, message: 'Wallet bridge not ready' };
       }
-      return window.__fxCommunicateWithRN({
+      return window.__zayedpayCommunicateWithRN({
         method: method,
         params: params,
         jsonrpc: '2.0',
@@ -127,7 +127,7 @@ export function buildFxWalletProviderScript({
     }
   }
 
-  var provider = new FxWalletProvider();
+  var provider = new ZayedPayProvider();
   window.ethereum = provider;
   window.web3 = { currentProvider: provider };
 
@@ -137,7 +137,7 @@ export function buildFxWalletProviderScript({
         uuid: 'a8f3c2e1-9b4d-4f6a-bc12-8e7d5f3a2b1c',
         name: WALLET_NAME,
         icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZmlsbD0iIzAwNzg0NyIgZD0iTTE2IDJMMiAyOGgzMmwtMTQtMjZ6Ii8+PC9zdmc+',
-        rdns: 'com.app.fxwallet',
+        rdns: 'com.app.zayedpay',
       };
       window.dispatchEvent(
         new CustomEvent('eip6963:announceProvider', {
@@ -156,16 +156,16 @@ export function buildFxWalletProviderScript({
     provider.emit('accountsChanged', [WALLET_ADDRESS]);
   }
 
-  window.__fxRnQueue = window.__fxRnQueue || [];
-  if (typeof window.__fxCommunicateWithRN !== 'function') {
-    window.__fxCommunicateWithRN = function (payload) {
+  window.__zayedpayRnQueue = window.__zayedpayRnQueue || [];
+  if (typeof window.__zayedpayCommunicateWithRN !== 'function') {
+    window.__zayedpayCommunicateWithRN = function (payload) {
       return new Promise(function (resolve, reject) {
-        window.__fxRnQueue.push({ payload: payload, resolve: resolve, reject: reject });
+        window.__zayedpayRnQueue.push({ payload: payload, resolve: resolve, reject: reject });
       });
     };
   }
 
-  window.__fxwalletInjected = true;
+  window.__zayedpayInjected = true;
 })();
 true;
 `;

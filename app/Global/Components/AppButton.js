@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import {Colors} from '../Theme/Colors';
+import {Fonts} from '../../assets/Fonts/Fonts';
 import Icon from '../../Global/Components/AppIcons';
 import themeContext from '../Theme/themeContext';
 import LinearGradient from 'react-native-linear-gradient';
@@ -17,36 +18,51 @@ const windowsWidth = Dimensions.get('window').width;
 
 const AppButton = props => {
   const theme = useContext(themeContext);
-  var backgroundColor = Colors.PRIMARY;
+  const isDark = theme.theme === 'dark';
+  const isDisabled = Boolean(props.disabled);
 
-  if (props.disabled) {
-    backgroundColor = 'grey';
+  const disabledBg = isDark ? '#252F45' : Colors.CARDCOLOR;
+  const disabledBorder = isDark ? '#3D4A63' : '#C5D9F5';
+  const disabledText = isDark ? '#7A8BA8' : '#6B7390';
+
+  let backgroundColor = theme.primary || Colors.PRIMARY;
+  let borderColor = props.borderColor;
+  let borderWidth = props.borderWidth ?? 0;
+
+  if (isDisabled) {
+    backgroundColor = props.backgroundColor || disabledBg;
+    borderColor = props.borderColor || disabledBorder;
+    borderWidth = props.borderWidth ?? 1;
   } else if (props.backgroundColor) {
     backgroundColor = props.backgroundColor;
-  } else {
-    backgroundColor = theme.primary || Colors.PRIMARY;
   }
+
+  const textColor =
+    props.fontColor || (isDisabled ? disabledText : Colors.WHITE);
+
   const usePrimaryGradient =
-    !props.disabled && !props.backgroundColor && !props.disableGradient;
+    !isDisabled && !props.backgroundColor && !props.disableGradient;
+
   return (
     <TouchableOpacity
       onPress={props.onPress}
-      activeOpacity={0.7}
-      disabled={props.disabled}
+      activeOpacity={isDisabled ? 1 : 0.7}
+      disabled={isDisabled}
       style={[
         {
           width: props.width ? props.width : windowsWidth * 1,
           borderRadius: props.borderRadius,
-          borderColor: props.borderColor,
-          borderWidth: props.borderWidth,
+          borderColor,
+          borderWidth,
           height: props.height ? props.height : 50,
           alignItems: props?.alignItems ? props?.alignItems : 'center',
           justifyContent: 'center',
           backgroundColor: backgroundColor,
-          elevation: props.elevation,
+          elevation: isDisabled ? 0 : props.elevation,
           marginBottom: props.marginBottom,
           alignSelf: props.alignSelf,
           marginTop: props.marginTop,
+          opacity: isDisabled ? 0.95 : 1,
         },
         props.style,
       ]}>
@@ -105,9 +121,9 @@ const AppButton = props => {
             {
               textAlign: 'center',
               display: props.loading ? 'none' : 'flex',
-              color: props.fontColor,
+              color: textColor,
               fontSize: props.fontSize,
-              fontFamily: props.fontFamily,
+              fontFamily: props.fontFamily || Fonts.semiBold,
               fontWeight: props.fontWeight,
               marginStart: props.marginStartText,
               marginHorizontal: props.marginHorizontalText,

@@ -55,7 +55,7 @@ const SettingsHome = props => {
       <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader name={t('settings.title')} leftImage={'backMain'} />
         <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={{marginHorizontal: 10, paddingBottom: 24}}>
+          <View style={{marginHorizontal: 10, paddingBottom: 100}}>
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('WalletList')}

@@ -15,6 +15,7 @@ import {
   getRpcGroupKey,
   isCustomNetworkNative,
   isDefaultMainnetNative,
+  isPolygonLikeToken,
   isTestnetToken,
 } from '../../config/Wallet/networkResolver';
 
@@ -284,26 +285,40 @@ function hasTokenContract(item) {
   return normalizeContractAddress(item?.contractAddress) !== '';
 }
 
-/** Built-in mainnet native coins only (ETH, BNB, BTC, TRX). */
+/** Built-in mainnet native coins only (ETH, BNB, MATIC, BTC, TRX). */
 function isNativeCoinToken(item) {
   return isDefaultMainnetNative(item);
 }
 
-function isBep20ContractToken(item) {
+function isBep20ContractToken(item, customNetworks = []) {
   if (!hasTokenContract(item)) {
+    return false;
+  }
+  if (isPolygonLikeToken(item, customNetworks)) {
     return false;
   }
   return item?.tokenType === 'BEP20' || item?.evmType === 'BNB';
 }
 
-function isErc20ContractToken(item) {
+function isPolygonContractToken(item, customNetworks = []) {
   if (!hasTokenContract(item)) {
     return false;
   }
-  if (isBep20ContractToken(item) || isTrc20ContractToken(item)) {
+  return isPolygonLikeToken(item, customNetworks);
+}
+
+function isErc20ContractToken(item, customNetworks = []) {
+  if (!hasTokenContract(item)) {
     return false;
   }
-  // ERC20 / L2 tokens and catalog rows with contract only → ETH multicall.
+  if (
+    isBep20ContractToken(item, customNetworks) ||
+    isTrc20ContractToken(item) ||
+    isPolygonContractToken(item, customNetworks)
+  ) {
+    return false;
+  }
+  // Ethereum mainnet ERC20 tokens.
   return true;
 }
 
@@ -317,12 +332,13 @@ function isTrc20ContractToken(item) {
 }
 
 /** Rows that must not use ETH native balance (e.g. ARB with missing contract in catalog). */
-function isUnconfiguredToken(item) {
+function isUnconfiguredToken(item, customNetworks = []) {
   return (
     !isNativeCoinToken(item) &&
     !isCustomNetworkNative(item) &&
-    !isErc20ContractToken(item) &&
-    !isBep20ContractToken(item) &&
+    !isErc20ContractToken(item, customNetworks) &&
+    !isBep20ContractToken(item, customNetworks) &&
+    !isPolygonContractToken(item, customNetworks) &&
     !isTrc20ContractToken(item)
   );
 }
@@ -373,13 +389,20 @@ async function fetchContractBalancesGrouped(tokens, customNetworks) {
   return merged;
 }
 
-function filterTokenGroups(currencyList) {
+function filterTokenGroups(currencyList, customNetworks = []) {
   const list = currencyList || [];
   return {
     filteredNetworks: list.filter(isNativeCoinToken),
     filteredCustomNatives: list.filter(isCustomNetworkNative),
-    filteredTokensErc20: list.filter(isErc20ContractToken),
-    filteredTokensBep20: list.filter(isBep20ContractToken),
+    filteredTokensErc20: list.filter(item =>
+      isErc20ContractToken(item, customNetworks),
+    ),
+    filteredTokensBep20: list.filter(item =>
+      isBep20ContractToken(item, customNetworks),
+    ),
+    filteredTokensPolygon: list.filter(item =>
+      isPolygonContractToken(item, customNetworks),
+    ),
     filteredTrc20: list.filter(isTrc20ContractToken),
     unconfigured: list.filter(isUnconfiguredToken),
   };
@@ -400,21 +423,23 @@ function assembleOnChainResults(originalList, fetchedById) {
 /** On-chain balances only (multicall + parallel native fetches). */
 export async function fetchOnChainBalances(data) {
   const currencyList = cloneTokenList(data);
+  const customNetworks = await getCustomNetworks();
   const {
     filteredNetworks,
     filteredCustomNatives,
     filteredTokensErc20,
     filteredTokensBep20,
+    filteredTokensPolygon,
     filteredTrc20,
     unconfigured,
-  } = filterTokenGroups(currencyList);
+  } = filterTokenGroups(currencyList, customNetworks);
 
-  const customNetworks = await getCustomNetworks();
   const balanceOptions = {customNetworks};
 
-  const [erc20Result, bep20Result] = await Promise.all([
+  const [erc20Result, bep20Result, polygonResult] = await Promise.all([
     fetchContractBalancesGrouped(filteredTokensErc20, customNetworks),
     fetchContractBalancesGrouped(filteredTokensBep20, customNetworks),
+    fetchContractBalancesGrouped(filteredTokensPolygon, customNetworks),
   ]);
 
   const nativeRows = [...filteredNetworks, ...filteredCustomNatives];
@@ -443,6 +468,7 @@ export async function fetchOnChainBalances(data) {
     ...nativeRows,
     ...erc20Result,
     ...bep20Result,
+    ...polygonResult,
     ...filteredTrc20,
     ...unconfigured,
   ].forEach(item => {

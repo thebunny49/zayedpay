@@ -1,441 +1,389 @@
-import React, {useContext, useState} from 'react';
+import React, {useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  ActivityIndicator,
+  FlatList,
+  SafeAreaView,
+  StyleSheet,
   Text,
   View,
-  SafeAreaView,
-  FlatList,
-  StyleSheet,
-  RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
-
-import ToggleSwitch from 'toggle-switch-react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import uuid from 'react-native-uuid';
 import {useDispatch, useSelector} from 'react-redux';
-import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import {useTranslation} from 'react-i18next';
 import themeContext from '../../../Global/Theme/themeContext';
 import {Colors} from '../../../Global/Theme/Colors';
 import Search from '../../../Global/Components/Search';
 import isEmpty from '../../../Global/Helper/isEmpty';
 import {Fonts} from '../../../assets/Fonts/Fonts';
-import AppHeader from '../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import AppTouchable from '../../../Global/Components/AppTouchable';
-import {
-  addValuestoArrofObj,
-  addValuestoArrofObjs,
-  deleteObjectFromArray,
-  updateArrValuePosition,
-  updateInnerArray,
-  updateObjectProperty,
-} from '../../../Global/Helper/HelperJSFunc';
-import {fetchFiatPrices} from '../../../Global/Helper/walletBalanceFetch';
-import {
-  fetchBalanceAndOtherDetails,
-  getCustomTokenNetworks,
-  getTokenList,
-} from '../../../BlockChainActions/Wallet';
+import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
+import {addValuestoArrofObj} from '../../../Global/Helper/HelperJSFunc';
 import {CurrencyImages} from '../../../assets/Images/CurrencyImages';
-import {
-  addCurrencyDetails,
-  addWallet,
-  searchTokenbased,
-} from '../../../Redux/Actions/walletDetailsAction';
-import {importWallet} from '../../../Redux/Actions/importWalletAction';
+import {addCurrencyDetails} from '../../../Redux/Actions/walletDetailsAction';
+import {addTokenSearchHistory} from '../../../Redux/Actions/tokenSearchHistoryAction';
 import {getTokenListApi} from './WalletTokens/Actions';
-import {sleep} from '../../../Global/Helper/Sleep';
+import {useDirection} from '../../../localization/DirectionProvider';
+import {enrichTokenListIconMeta} from '../../../config/Wallet/tokenIconMeta';
 
-const TokenList = props => {
-  //theme config
+const SEARCH_DEBOUNCE_MS = 280;
+const MAX_SEARCH_RESULTS = 40;
+const VIEWABLE_TOKEN_TYPES = ['BEP20', 'ERC20', 'TRC20'];
+
+const toSearchHistoryEntry = item => ({
+  currencySymbol: item?.currencySymbol,
+  currencyName: item?.currencyName,
+  tokenType: item?.tokenType,
+  contractAddress: item?.contractAddress,
+  imgUrl: item?.imgUrl,
+  capId: item?.capId,
+  decimal: item?.decimal,
+  chainId: item?.chainId,
+  evmType: item?.evmType,
+  isCustomToken: item?.isCustomToken,
+  fiatVal: item?.fiatVal,
+  change: item?.change,
+});
+
+const buildDetailPayload = (item, walletArr) => {
+  const inWallet = walletArr?.find(row => {
+    if (String(item?.contractAddress || '').trim()) {
+      return row?.contractAddress === item?.contractAddress;
+    }
+    return row?.currencySymbol === item?.currencySymbol;
+  });
+
+  if (inWallet) {
+    return inWallet;
+  }
+
+  const filteredWallet =
+    item?.tokenType === 'TRC20'
+      ? walletArr?.filter(row => row?.tokenType === 'TRC20')
+      : [];
+
+  return {
+    ...item,
+    walletName: walletArr[0]?.walletName,
+    walletType: walletArr[0]?.walletType,
+    walletaddress: !isEmpty(filteredWallet)
+      ? filteredWallet[0]?.walletaddress
+      : walletArr[0]?.walletaddress,
+    balance: 0,
+    accurateBal: 0,
+    enabledStatus: false,
+  };
+};
+
+const SearchAll = () => {
   const theme = useContext(themeContext);
-  const style = styles(theme);
+  const isDark = theme.theme === 'dark';
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const navigation = useNavigation();
   const dispatch = useDispatch();
+  const {t} = useTranslation();
+  const {rowDirection, textAlign, writingDirection, isRtl} = useDirection();
+
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
-  const defaultCurrencyRedux = useSelector(
-    state => state.defaultCurrencyReducer.defaultCurrency,
+  const recentTokens = useSelector(
+    state => state.tokenSearchHistoryReducer?.recentTokens ?? [],
   );
 
-  const setWalletDetailsinRedux = item => dispatch(addCurrencyDetails(item));
-
-  const [refreshing, setRefreshing] = useState(false);
-
-  //for search bar
-  const onChangeSearch = query => setSearchQuery(query);
-
-  //for search function
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchToken, setSearchToken] = useState([]);
-  const [state, setState] = useState({
-    data: [],
-    loading: false,
-  });
-  const {data} = state;
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const catalogRef = useRef([]);
 
-  const filterdData = searchQuery
-    ? data.filter(item => {
-        const itemData = item.currencyName.toUpperCase();
-        const itemData2 = item?.currencySymbol?.toUpperCase();
+  const walletRows = walletList[selectedWalletIndex] || [];
 
-        const textData = searchQuery.toUpperCase();
-        return itemData.includes(textData) || itemData2.includes(textData);
-      })
-    : searchToken;
+  const loadCatalog = useCallback(
+    async (forceRefresh = false) => {
+      setCatalogLoading(true);
+      try {
+        const {data, status} = await getTokenListApi({forceRefresh});
+        if (!status || !Array.isArray(data)) {
+          return;
+        }
+        const merged = enrichTokenListIconMeta(
+          addValuestoArrofObj(data, walletRows),
+        );
+        const customArr = enrichTokenListIconMeta(
+          walletRows.filter(item => item.isCustomToken),
+        );
+        catalogRef.current = [...merged, ...customArr];
+        setCatalogReady(true);
+      } finally {
+        setCatalogLoading(false);
+      }
+    },
+    [walletRows],
+  );
 
   useFocusEffect(
-    React.useCallback(() => {
-      token_list_func();
-    }, []),
+    useCallback(() => {
+      loadCatalog(false);
+    }, [loadCatalog]),
   );
 
-  const token_list_func = async () => {
-    // const {data} = await getTokenList();
-    setRefreshing(true);
-    const {data, status} = await getTokenListApi();
-    setRefreshing(false);
-    // console.log('data++++', data);
-    if (status) {
-      let defaultList = addValuestoArrofObj(
-        data,
-        walletList[selectedWalletIndex],
-      );
-      let customArr = walletList[selectedWalletIndex]?.filter(
-        item => item.isCustomToken,
-      );
-      const {currencyList = []} = await getFiatPriceandImage(defaultList);
-      setSearchToken([...currencyList, ...customArr]);
-      setState({data: [...currencyList, ...customArr], loading: false});
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const isSearching = debouncedQuery.length > 0;
+
+  const searchResults = useMemo(() => {
+    if (!isSearching || !catalogReady) {
+      return [];
     }
-  };
+    const query = debouncedQuery.toUpperCase();
+    const matches = catalogRef.current.filter(item => {
+      const name = String(item?.currencyName || '').toUpperCase();
+      const symbol = String(item?.currencySymbol || '').toUpperCase();
+      return name.includes(query) || symbol.includes(query);
+    });
+    return matches.slice(0, MAX_SEARCH_RESULTS);
+  }, [debouncedQuery, catalogReady, isSearching, catalogLoading]);
 
-  const getFiatPriceandImage = async data => {
-    try {
-      if (isEmpty(data) || isEmpty(defaultCurrencyRedux?.symbol)) {
-        return {currencyList: []};
-      }
-      const currencyList = await fetchFiatPrices(data, defaultCurrencyRedux.symbol, {
-        forceRefresh: true,
-      });
-      return {currencyList};
-    } catch (err) {
-      console.log(err, 'err on getFiatPriceandImage');
-      return {
-        currencyList: Array.isArray(data) ? data : [],
-      };
+  const listData = isSearching ? searchResults : recentTokens;
+  const showRecentHeader = !isSearching && recentTokens.length > 0;
+
+  const openTokenDetails = item => {
+    if (!VIEWABLE_TOKEN_TYPES.includes(item?.tokenType)) {
+      return;
     }
-  };
 
-  const toggleFunction = async (tokenItem, index) => {
-    global.homeListLoader = true;
-    if (
-      tokenItem?.tokenType == 'BEP20' ||
-      tokenItem?.tokenType == 'ERC20' ||
-      tokenItem?.tokenType == 'TRC20'
-    ) {
-      enableassets(tokenItem, index);
-    }
-  };
-
-  const enableassets = async (item, value) => {
-    let walletArr = walletList[selectedWalletIndex];
-
-    console.log(walletList[selectedWalletIndex], 'walettList index ');
-
-    const filteredWallet =
-      item?.tokenType == 'TRC20'
-        ? walletArr?.filter((item2, index2) => {
-            if (item2?.tokenType == 'TRC20') {
-              return item2;
-            }
-          })
-        : [];
-
-    let params = {
-      _id: uuid.v4(),
-      walletName: walletArr[0]?.walletName,
-      walletType: walletArr[0]?.walletType,
-      walletaddress: !isEmpty(filteredWallet)
-        ? filteredWallet[0]?.walletaddress
-        : walletArr[0]?.walletaddress,
-      privKey: !isEmpty(filteredWallet)
-        ? filteredWallet[0]?.privKey
-        : walletArr[0]?.privKey,
-      mnemonic: !isEmpty(walletArr[0]?.mnemonic) ? walletArr[0]?.mnemonic : '',
-      path: walletArr[0]?.path,
-      publicKey: walletArr[0]?.publicKey,
-      currencySymbol: item?.currencySymbol,
-      currencyName: item?.currencyName,
-      tokenType: item?.tokenType,
-      contractAddress: item?.contractAddress,
-      enabledStatus: true,
-      isCustomToken: item?.isCustomToken,
-      decimal: item?.decimal,
-      balance: 0,
-      accurateBal: 0,
-      fiatVal: item?.fiatVal,
-      change: item?.change,
-      imgUrl: item?.imgUrl,
-      capId: item?.capId,
-      chainId: item?.chainId,
-      evmType: item?.evmType,
-    };
-
-    console.log(params, 'params++++selectCurrency');
-
-    const checkSymbol = obj => obj.currencySymbol === params.currencySymbol;
-    const checkContractAddress = obj =>
-      obj.contractAddress === params.contractAddress;
-
-    const filteredSymbol = walletArr?.some(checkSymbol);
-    const filterContractAddress = walletArr?.some(checkContractAddress);
-
-    const checkExist =
-      params?.contractAddress == '' ? filteredSymbol : filterContractAddress;
-
-    if (!checkExist) {
-      if (!isEmpty(item?.capId)) {
-        walletArr.push(params);
-        await sleep(200);
-        setWalletDetailsinRedux(params);
-      } else {
-        walletArr.push(params);
-        await sleep(200);
-        setWalletDetailsinRedux(params);
-      }
-
-      let newArrayofArrays = updateInnerArray(
-        walletList,
-        selectedWalletIndex,
-        walletArr,
-      );
-      dispatch(addWallet(newArrayofArrays));
-    } else if (checkExist) {
-      const oldindex =
-        params?.contractAddress == ''
-          ? walletArr?.findIndex(
-              obj => obj.currencySymbol === params.currencySymbol,
-            )
-          : walletArr?.findIndex(
-              obj => obj.contractAddress === params.contractAddress,
-            );
-
-      // console.log('oldindex++++', oldindex);
-
-      const positionUpdated = updateArrValuePosition(
-        walletArr,
-        oldindex,
-        walletArr?.length - 1,
-      );
-      // console.log('positionUpdated+++', positionUpdated);
-      let newArrayofArrays = updateInnerArray(
-        walletList,
-        selectedWalletIndex,
-        positionUpdated,
-      );
-      dispatch(addWallet(newArrayofArrays));
-
-      // console.log('walletList+++', walletList);
-    }
-    await sleep(1000);
+    dispatch(addTokenSearchHistory(toSearchHistoryEntry(item)));
+    dispatch(
+      addCurrencyDetails(buildDetailPayload(item, walletRows)),
+    );
     navigation.navigate('WalletHistory');
   };
 
-  const _renderSearchToken = ({item, index}) => {
+  const renderTokenRow = ({item, isRecent = false}) => {
+    const symbol = item?.currencySymbol || '';
+
     return (
-      <View
-        style={{
-          flex: 1,
-          // Try setting `flexDirection` to `"row"`.
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginHorizontal: 10,
-          marginVertical: 20,
-          marginTop: 10,
-        }}>
-        <AppTouchable
-          onPress={() => {
-            toggleFunction(item, index);
-          }}
-          style={{flexDirection: 'row', borderRadius: 12}}>
-          <View style={{flex: 0.8}}>
-            <View
-              style={{
-                backgroundColor: Colors.GREY,
-                borderRadius: 50,
-                alignSelf: 'center',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: 40,
-                height: 40,
-              }}>
-              {CurrencyImages(
-                item?.imgUrl || '',
-                item?.tokenType,
-                item?.currencySymbol,
-                item?.capId,
-              )}
-            </View>
+      <AppTouchable
+        onPress={() => openTokenDetails(item)}
+        style={styles.searchRow}>
+        <View style={[styles.searchRowInner, {flexDirection: rowDirection}]}>
+          <View style={styles.searchIcon}>
+            {CurrencyImages(
+              item?.imgUrl || '',
+              item?.tokenType,
+              item?.currencySymbol,
+              item?.capId,
+            )}
           </View>
-          <View style={{flex: 3}}>
-            <View style={{flexDirection: 'row'}}>
-              <Text style={style.currencySymbolTxt}>
-                {!isEmpty(item?.currencySymbol)
-                  ? item?.currencySymbol
-                  : item?.currency}
-              </Text>
+          <Text
+            style={[styles.searchSymbol, {textAlign, writingDirection}]}
+            numberOfLines={1}>
+            {symbol}
+          </Text>
+          <Text
+            style={[styles.searchDot, {writingDirection}]}
+            numberOfLines={1}>
+            ·
+          </Text>
+          <Text
+            style={[styles.searchName, {textAlign, writingDirection}]}
+            numberOfLines={1}>
+            {item?.currencyName}
+          </Text>
+        </View>
+        <Icon
+          type={AppIcons.Feather}
+          name={
+            isRecent
+              ? 'clock'
+              : isRtl
+              ? 'chevron-left'
+              : 'chevron-right'
+          }
+          size={isRecent ? 14 : 16}
+          color="#9CA3AF"
+        />
+      </AppTouchable>
+    );
+  };
 
-              {!isEmpty(item?.contractAddress) && (
-                <View
-                  style={{
-                    backgroundColor: Colors.PRIMARY,
-                    marginHorizontal: 5,
-                    borderRadius: 5,
-                    alignSelf: 'center',
-                    padding: 2,
-                  }}>
-                  <Text style={style.tokenTypeTxt}>{item?.tokenType}</Text>
-                </View>
-              )}
-            </View>
+  const renderListEmpty = () => {
+    if (!isSearching) {
+      return null;
+    }
 
-            <Text style={style.currencyNameTxt}>{item?.currencyName}</Text>
-          </View>
-        </AppTouchable>
-      </View>
+    if (catalogLoading && !catalogReady) {
+      return (
+        <View style={styles.inlineLoader}>
+          <ActivityIndicator size="small" color={Colors.PRIMARY} />
+        </View>
+      );
+    }
+
+    return (
+      <Text style={[styles.emptyText, {textAlign, writingDirection}]}>
+        {t('marketScreen.noTokensFound')}
+      </Text>
+    );
+  };
+
+  const renderListHeader = () => {
+    if (!showRecentHeader) {
+      return null;
+    }
+
+    return (
+      <Text style={[styles.sectionLabel, {textAlign, writingDirection}]}>
+        {t('walletHome.recentSearches')}
+      </Text>
     );
   };
 
   return (
-    <SafeAreaView style={style.container}>
-      <AppHeader name={'Search'} leftImage={'back'} />
-      <KeyboardAwareScrollView style={{marginTop: 10}}>
-        <Search
-          onChangeText={onChangeSearch}
-          backgroundColor={theme.PrimaryCardColor}
-          placeholderTextColor={theme.text}
-          iconColor={theme.text}
-          borderRadius={12}
-          value={searchQuery}
-          marginHorizontal={20}
+    <>
+      <SafeAreaView style={styles.safeTop} />
+      <SafeAreaView style={styles.container}>
+        <AppMainHeader
+          name={t('walletHome.searchPlaceholder')}
+          leftImage="backMain"
         />
 
-        {filterdData.length == 0 && refreshing == false && (
-          <View
-            style={{flex: 1, alignSelf: 'center', justifyContent: 'center'}}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                fontSize: 14,
-                color: Colors.GREY,
-              }}>
-              No Datas Found !
-            </Text>
-          </View>
-        )}
+        <View style={styles.searchWrap}>
+          <Search
+            placeholder={t('walletHome.searchPlaceholder')}
+            onChangeText={setSearchQuery}
+            value={searchQuery}
+            backgroundColor={isDark ? theme.cardBackground : '#F3F5F9'}
+            placeholderTextColor={isDark ? '#9CA3AF' : '#6B7280'}
+            iconColor={isDark ? '#9CA3AF' : '#6B7280'}
+            borderRadius={10}
+            marginHorizontal={0}
+            style={styles.searchBar}
+          />
+        </View>
 
-        <View style={{marginTop: 10}} />
-        {filterdData.length == 0 && refreshing == true ? (
-          <View style={{alignItems: 'center'}}>
-            <ActivityIndicator color={theme.text} size="large" />
-          </View>
-        ) : (
+        {(isSearching || recentTokens.length > 0) && (
           <FlatList
-            data={filterdData}
-            showsVerticalScrollIndicator={false}
-            renderItem={_renderSearchToken}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={() => {
-                  Refresh();
-                }}
-                progressBackgroundColor={Colors.PRIMARY}
-                colors={[Colors.BLACK]}
-              />
+            data={listData}
+            keyExtractor={(item, index) =>
+              String(
+                item?.contractAddress ||
+                  item?.currencySymbol ||
+                  item?.tokenType ||
+                  index,
+              )
             }
+            renderItem={({item}) =>
+              renderTokenRow({item, isRecent: !isSearching})
+            }
+            ListHeaderComponent={renderListHeader}
+            ListEmptyComponent={renderListEmpty}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           />
         )}
-      </KeyboardAwareScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </>
   );
 };
 
-export default TokenList;
+export default SearchAll;
 
-const styles = theme =>
-  StyleSheet.create({
+function createStyles(theme, isDark) {
+  const border = isDark ? '#374151' : '#E5E7EB';
+  const rowBg = isDark ? theme.PrimaryCardColor || '#0B2447' : '#FFFFFF';
+
+  return StyleSheet.create({
+    safeTop: {
+      flex: 0,
+      backgroundColor: Colors.PRIMARY,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
     },
-    multiTxt: {
+    searchWrap: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 8,
+    },
+    searchBar: {
+      borderWidth: 1,
+      borderColor: border,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 24,
+      flexGrow: 1,
+    },
+    sectionLabel: {
       fontFamily: Fonts.Medium,
-      fontSize: 18,
-      marginHorizontal: 20,
-      alignSelf: 'center',
-      color: theme.text,
-    },
-    cardView: {
-      flexDirection: 'row',
-      marginTop: '8%',
-    },
-    currencyName: {
-      fontFamily: Fonts.Medium,
-      fontSize: 18,
-      alignSelf: 'center',
-      marginHorizontal: 20,
-      color: theme.text,
-    },
-    flex: {
-      flexDirection: 'row',
-    },
-    logoStyle: {
-      width: 30,
-      height: 30,
-      borderRadius: 20,
-    },
-    cardContainer: {
-      width: '100%',
-      alignSelf: 'center',
-    },
-    flatListView2: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginHorizontal: 15,
-    },
-    flatListView: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginTop: '3%',
-      padding: 10,
-    },
-    IcnView: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginTop: '2%',
-      marginHorizontal: 20,
-    },
-    customTokenTxt: {
-      fontSize: 14,
-      color: Colors.GREY,
-      fontFamily: Fonts.Bold,
-    },
-    currencyNameTxt: {
       fontSize: 12,
-      color: Colors.GREY,
-      fontFamily: Fonts.semiBold,
+      color: isDark ? '#9CA3AF' : '#6B7280',
+      marginBottom: 8,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
     },
-    currencySymbolTxt: {
-      fontSize: 16,
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: border,
+      backgroundColor: rowBg,
+      marginBottom: 6,
+    },
+    searchRowInner: {
+      flex: 1,
+      alignItems: 'center',
+      minWidth: 0,
+      marginEnd: 8,
+    },
+    searchIcon: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      overflow: 'hidden',
+      marginEnd: 8,
+    },
+    searchSymbol: {
+      fontFamily: Fonts.Bold,
+      fontSize: 13,
       color: theme.text,
-      fontFamily: Fonts.semiBold,
+      maxWidth: 56,
     },
-    tokenTypeTxt: {
-      fontSize: 10,
-      color: Colors.WHITE,
-      fontFamily: Fonts.semiBold,
+    searchDot: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: isDark ? '#6B7280' : '#9CA3AF',
+      marginHorizontal: 4,
+    },
+    searchName: {
+      flex: 1,
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: isDark ? '#9CA3AF' : '#6B7280',
+    },
+    inlineLoader: {
+      alignItems: 'center',
+      paddingVertical: 24,
+    },
+    emptyText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: isDark ? '#9CA3AF' : '#6B7280',
+      paddingVertical: 16,
     },
   });
+}

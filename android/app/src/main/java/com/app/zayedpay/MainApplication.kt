@@ -1,4 +1,4 @@
-package com.app.fxwallet
+package com.app.zayedpay
 
 import android.app.Application
 import com.facebook.react.PackageList

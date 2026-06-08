@@ -343,7 +343,8 @@ const Dapp = props => {
         <KeyboardAwareScrollView
           style={{flex: 1}}
           scrollEnabled={true}
-          showsVerticalScrollIndicator={false}>
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{paddingBottom: 100}}>
       <AppMainHeader name={t('dapps.title')} leftImage={'backMain'} />
 
           <View style={{marginHorizontal: 12, marginTop: 10}}>
@@ -393,11 +394,7 @@ const Dapp = props => {
             />
           </View>
 
-          {listLoading ? (
-            <View style={{marginHorizontal: 10, minHeight: 200, paddingTop: 24}}>
-              <ActivityIndicator size="large" color={Colors.PRIMARY} />
-            </View>
-          ) : (
+0
             <View>
               <FlatList
                 data={Dapplist}

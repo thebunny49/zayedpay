@@ -4,6 +4,14 @@
 export const DAPP_RPC_URLS = {
   ETH: 'https://ethereum.publicnode.com',
   BNB: 'https://bsc-dataseed1.binance.org/',
+  MATIC: 'https://polygon-rpc.com',
+};
+
+/** chainId → DApp browser network key */
+export const DAPP_CHAIN_ID_TO_NETWORK = {
+  1: 'ETH',
+  56: 'BNB',
+  137: 'MATIC',
 };
 
 /** Deep links DApps open when user picks Trust/MetaMask/etc. — use in-app wallet instead. */

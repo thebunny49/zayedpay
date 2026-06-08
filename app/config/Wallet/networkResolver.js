@@ -11,9 +11,10 @@ export const DEFAULT_CHAIN_IDS = {
 const DEFAULT_NATIVE_NAMES = {
   ETH: 'ethereum',
   BNB: 'bnb smart chain',
+  MATIC: 'polygon',
 };
 
-/** Unique evmType for user-added networks (avoids overriding mainnet ETH/BNB). */
+/** Unique evmType for user-added networks (avoids overriding mainnet ETH/BNB/MATIC). */
 export function buildCustomNetworkEvmType(chainId) {
   const id = parseInt(chainId, 10);
   if (!Number.isFinite(id) || id <= 0) {
@@ -41,6 +42,24 @@ export function getNetworkLookupName(item) {
     item?.currencyName ||
     ''
   ).trim();
+}
+
+export function isPolygonLikeToken(item, customNetworks = []) {
+  const evm = String(item?.evmType || '').toUpperCase();
+  const sym = String(item?.currencySymbol || '').toUpperCase();
+  const name = getNetworkLookupName(item).toLowerCase();
+  if (
+    evm === 'MATIC' ||
+    evm === 'POLYGON' ||
+    sym === 'MATIC' ||
+    name.includes('polygon')
+  ) {
+    return true;
+  }
+  return (
+    resolveChainIdForToken(item, customNetworks) === DEFAULT_CHAIN_IDS.MATIC &&
+    (item?.tokenType === 'ERC20' || sym === 'MATIC')
+  );
 }
 
 export function findCustomNetworkForToken(item, customNetworks = []) {
@@ -84,6 +103,13 @@ export function isDefaultMainnetNative(item) {
     sym === 'BNB' &&
     evm === 'BNB' &&
     (name === DEFAULT_NATIVE_NAMES.BNB || name.includes('smart chain'))
+  ) {
+    return true;
+  }
+  if (
+    sym === 'MATIC' &&
+    evm === 'MATIC' &&
+    (name === DEFAULT_NATIVE_NAMES.MATIC || name.includes('polygon'))
   ) {
     return true;
   }
@@ -140,6 +166,10 @@ export function resolveChainIdForToken(item, customNetworks = []) {
     }
   }
 
+  if (isPolygonLikeToken(item, customNetworks)) {
+    return DEFAULT_CHAIN_IDS.MATIC;
+  }
+
   if (item?.tokenType === 'BEP20' || item?.evmType === 'BNB') {
     return DEFAULT_CHAIN_IDS.BNB;
   }
@@ -167,6 +197,9 @@ export function getRpcGroupKey(item, customNetworks = []) {
   const chainId = resolveChainIdForToken(item, customNetworks);
   if (chainId === WalletConstants.BnbTestnetNetwork) {
     return `testnet:bnb:${WalletConstants.BNB_TESTNET_RPC}`;
+  }
+  if (chainId === DEFAULT_CHAIN_IDS.MATIC || isPolygonLikeToken(item, customNetworks)) {
+    return `mainnet:matic:${WalletConstants.MATIC_RPC}`;
   }
   if (item?.tokenType === 'BEP20' || item?.evmType === 'BNB') {
     return `mainnet:bnb:${WalletConstants.BNB_RPC}`;

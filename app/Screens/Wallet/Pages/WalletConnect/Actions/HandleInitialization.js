@@ -31,9 +31,9 @@ export async function createWeb3Wallet() {
     const web3wallet = await Web3Wallet.init({
       core,
       metadata: {
-        name: 'FintecX Wallet',
-        description: 'FintecX Wallet to interface with Dapps',
-        url: 'https://wallet.fintecxtechnologies.com/',
+        name: 'ZayedPay Wallet',
+        description: 'ZayedPay Wallet to interface with Dapps',
+        url: 'https://zayedpay.com/',
         icons: [],
       },
     });

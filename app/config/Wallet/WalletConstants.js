@@ -5,6 +5,7 @@ import {
   noderealKey,
   transakKey,
   cyptosecretkey,
+  rangoApiKey,
 } from '@env';
 
 /** true = production backend URL; chain RPCs are always mainnet (testnets via custom networks). */
@@ -93,6 +94,8 @@ export const WalletConstants = {
   walletConnectId,
   transakKey,
   cyptosecretkey,
+  /** Rango aggregator — add rangoApiKey to .env (https://rango.exchange/) */
+  rangoApiKey,
 
   // swap (mainnet contracts)
   defaultLogo: 'https://bscscan.com//images/main/empty-token.png',
@@ -100,6 +103,9 @@ export const WalletConstants = {
   BNBRouter: '0x10ED43C718714eb63d5aA57B78B54704E256024E',
   BNBFactory: '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',
   BnbNetwork: 56,
+  MATICNetwork: 137,
+  /** Wrapped MATIC on Polygon (Rango / token lists). */
+  MATIC_WMATIC: '0x0d500B1d8E8eF31E21e41449F6B9cdc0514',
   // BSC testnet (chain 97) — PancakeSwap v2 on testnet
   BNB_TESTNET_RPC: 'https://data-seed-prebsc-1-s1.binance.org:8545/',
   BNB_TESTNET_Router: '0xD99D1c33F9fC3444f810f4eB64B2D0a361183470',

@@ -30,6 +30,8 @@ const SYMBOL_ICON_MAP = {
   BTC: coinMarketCapIconUrl(1),
   ETH: coinMarketCapIconUrl(1027),
   BNB: coinMarketCapIconUrl(1839),
+  MATIC: coinMarketCapIconUrl(3890),
+  POL: coinMarketCapIconUrl(3890),
   TRX: coinMarketCapIconUrl(1958),
   USDT: coinMarketCapIconUrl(825),
   USDC: coinMarketCapIconUrl(3408),
