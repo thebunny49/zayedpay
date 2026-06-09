@@ -25,7 +25,6 @@ import Dapp from '../../Screens/Dapp/Pages/Dapp';
 import SwapHome from '../../Screens/SwapScreens/SwapHome';
 import {useSelector} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Market from '../../Screens/Market';
 import {useDirection} from '../../localization/DirectionProvider';
 import {preloadDappScripts} from '../../Global/Helper/loadDappScripts';
@@ -90,6 +89,10 @@ const OptionLists2 = [
 ];
 
 const Tab = createBottomTabNavigator();
+const TAB_BAR_HEIGHT = 84;
+const TAB_BAR_BOTTOM_MARGIN = 8;
+const TAB_BAR_TOP_PADDING = 8;
+const TAB_BAR_BOTTOM_PADDING = 8;
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -154,7 +157,6 @@ const TabButton = props => {
 
 export default function BottomTab() {
   const theme = useContext(themeContext);
-  const insets = useSafeAreaInsets();
   const walletDetails = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
@@ -190,14 +192,14 @@ export default function BottomTab() {
           animation: 'fade',
           animationDuration: Platform.OS === 'ios' ? 200 : 180,
           tabBarStyle: {
-            height: 74 + insets.bottom,
+            height: TAB_BAR_HEIGHT,
             backgroundColor: '#F4F6FA',
             borderTopWidth: 0,
             paddingHorizontal: 14,
-            paddingTop: 8,
-            paddingBottom: 8 + insets.bottom,
+            paddingTop: TAB_BAR_TOP_PADDING,
+            paddingBottom: TAB_BAR_BOTTOM_PADDING,
             marginHorizontal: 14,
-            marginBottom: 8,
+            marginBottom: TAB_BAR_BOTTOM_MARGIN,
             borderRadius: 26,
             borderWidth: 1,
             borderColor: '#E6E9EF',

@@ -60,7 +60,7 @@ import {
   shouldBlockDappNavigation,
 } from '../../../config/Wallet/dappRpcConfig';
 import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
-import {buildFxWalletProviderScript} from '../../../Global/Helper/buildDappProviderScript';
+import {buildZayedPayProviderScript} from '../../../Global/Helper/buildDappProviderScript';
 
 const FONT_BOLD = Fonts?.Bold || 'NHGTPro-Bold';
 
@@ -463,11 +463,11 @@ const Web3Browser = props => {
 
   const getJsCode = (walletAddress, networkId, rpc) => {
     const chainIdHex = toChainIdHex(networkId);
-    const providerScript = buildFxWalletProviderScript({
+    const providerScript = buildZayedPayProviderScript({
       address: walletAddress,
       chainIdHex,
       networkId,
-      walletName: 'Zayedpay Wallet',
+      walletName: 'ZayedPay Wallet',
     });
 
     return `
@@ -475,10 +475,10 @@ const Web3Browser = props => {
       ${ethersJsContent}
       ${web3JsContent}
       (function() {
-        if (window.__fxwalletBridgeReady) {
+        if (window.__zayedpayBridgeReady) {
           return;
         }
-        window.__fxwalletBridgeReady = true;
+        window.__zayedpayBridgeReady = true;
 
         var web33 = null;
         var resolver = {};
@@ -511,9 +511,9 @@ const Web3Browser = props => {
           });
         }
 
-        window.__fxCommunicateWithRN = postToRn;
-        var queued = window.__fxRnQueue || [];
-        window.__fxRnQueue = [];
+        window.__zayedpayCommunicateWithRN = postToRn;
+        var queued = window.__zayedpayRnQueue || [];
+        window.__zayedpayRnQueue = [];
         queued.forEach(function(item) {
           postToRn(item.payload).then(item.resolve).catch(item.reject);
         });
@@ -540,10 +540,10 @@ const Web3Browser = props => {
         }
 
         function initNotification() {
-          if (window.__fxwalletNotificationInitialized) {
+          if (window.__zayedpayNotificationInitialized) {
             return;
           }
-          window.__fxwalletNotificationInitialized = true;
+          window.__zayedpayNotificationInitialized = true;
           setInterval(function() {
             if (!window.Notification) {
               window.Notification = class {
@@ -561,7 +561,7 @@ const Web3Browser = props => {
         function initSigningWeb3() {
           var endpoint = '${rpc}';
           web33 = new Web3(new Web3.providers.HttpProvider(endpoint));
-          window.__fxweb3 = web33;
+          window.__zayedpayWeb3 = web33;
         }
 
         initNotification();

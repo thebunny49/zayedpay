@@ -224,7 +224,7 @@ const BottomTabContents = ({state, navigation, descriptors}) => {
                       ? false
                       : label === 'Dapp'
                       ? false
-                      : label === 'Zayedpay Swap'
+                      : label === 'ZayedPay Swap'
                       ? false
                       : label === 'Settings'
                       ? false
@@ -255,7 +255,7 @@ const BottomTabContents = ({state, navigation, descriptors}) => {
                           ? isFocused
                             ? Images?.layerSelect
                             : Images?.layerNon
-                          : label === 'Zayedpay Swap'
+                          : label === 'ZayedPay Swap'
                           ? isFocused
                             ? Images?.SwapSelect
                             : Images?.SwapNon

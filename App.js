@@ -9,6 +9,7 @@ import OfflineNotice from './app/Global/Services/OfflineNotice';
 import {setupStore, persistor} from './app/Redux/store';
 import {DirectionProvider} from './app/localization/DirectionProvider';
 import LanguageHydrationGate from './app/localization/LanguageHydrationGate';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 
 const App = () => {
   const netInfo = useNetInfo();
@@ -17,11 +18,13 @@ const App = () => {
     <Provider store={setupStore}>
       <PersistGate loading={null} persistor={persistor}>
         <LanguageHydrationGate>
-          <TabContextProvider>
-            <DirectionProvider>
-              {netInfo?.isConnected == false ? <OfflineNotice /> : <Routes />}
-            </DirectionProvider>
-          </TabContextProvider>
+          <SafeAreaProvider>
+            <TabContextProvider>
+              <DirectionProvider>
+                {netInfo?.isConnected == false ? <OfflineNotice /> : <Routes />}
+              </DirectionProvider>
+            </TabContextProvider>
+          </SafeAreaProvider>
         </LanguageHydrationGate>
       </PersistGate>
     </Provider>

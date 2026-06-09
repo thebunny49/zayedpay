@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect, useRef, useMemo} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   AppState,
   BackHandler,
@@ -12,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   RefreshControl,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors} from '../../../Global/Theme/Colors';
 import themeContext from '../../../Global/Theme/themeContext';
 import Search from '../../../Global/Components/Search';
@@ -51,9 +51,10 @@ import {useDirection} from '../../../localization/DirectionProvider';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
 
 let intervalId;
-let homeDappsSessionLoaded = false;
+const getTabBarClearance = insets => 100 + (insets?.bottom || 0);
 
 const WalletHome = props => {
+  const insets = useSafeAreaInsets();
   const {t} = useTranslation();
   const {
     rowDirection,
@@ -228,10 +229,7 @@ const WalletHome = props => {
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!homeDappsSessionLoaded) {
-        homeDappsSessionLoaded = true;
-        fetchHomeDapps();
-      }
+      fetchHomeDapps();
       return () => {};
     }, []),
   );
@@ -496,14 +494,18 @@ const WalletHome = props => {
 
   const filteredWallet = walletDetails[selectedWalletIndex]?.filter(
     (item, index) => {
-      if (item?.currencySymbol === 'ETH' || item?.currencySymbol === 'BNB') {
+      if (
+        item?.currencySymbol === 'ETH' ||
+        item?.currencySymbol === 'BNB' ||
+        item?.currencySymbol === 'MATIC'
+      ) {
         return item;
       }
     },
   );
 
   return (
-    <SafeAreaView
+    <View
       style={{
         flex: 1,
         backgroundColor: theme.background,
@@ -511,6 +513,7 @@ const WalletHome = props => {
       <StatusBar
         barStyle={theme?.theme == 'dark' ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background}
+        translucent={false}
       />
       <Animated.ScrollView
         style={{flex: 1}}
@@ -532,7 +535,7 @@ const WalletHome = props => {
             />
           ) : undefined
         }
-        contentContainerStyle={{paddingBottom: 100}}>
+        contentContainerStyle={{paddingBottom: getTabBarClearance(insets)}}>
         {tabIndex?.index == 0 && isHeader && (
           <HomeHeader
             filterdData={filterdData?.length}
@@ -729,6 +732,7 @@ const WalletHome = props => {
                     <View
                     style={{
                       width: 50,
+                      
                       height: 50,
                       borderRadius: 25,
                       alignItems: 'center',
@@ -914,7 +918,7 @@ const WalletHome = props => {
           />
         )}
       </>
-    </SafeAreaView>
+    </View>
   );
 };
 
