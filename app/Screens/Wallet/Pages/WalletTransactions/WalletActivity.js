@@ -34,6 +34,7 @@ import {
   mapWithConcurrency,
 } from '../../../../Global/Helper/appCacheHelpers';
 import {getWalletTokensFingerprint} from '../../../../Global/Helper/walletBalanceFetch';
+import {getEnabledStakingTokens} from '../../../../Modules/TokenStaking/config/stakingRegistry';
 
 const FILTERS = ['All', 'Send', 'Receive'];
 const APPROVE_METHOD_ID = '0x095ea7b3';
@@ -58,18 +59,39 @@ const resolveTxContractAddress = tx =>
 
 const buildWalletTokenMap = walletItems => {
   const map = new Map();
-  (walletItems || []).forEach(item => {
-    const contract = normalizeContractAddress(item?.contractAddress);
+  const upsert = (contractAddress, meta) => {
+    const contract = normalizeContractAddress(contractAddress);
     if (!contract) {
       return;
     }
     map.set(contract, {
+      symbol: meta?.symbol || '',
+      name: meta?.name || '',
+      decimal: meta?.decimal,
+      evmType: meta?.evmType || '',
+    });
+  };
+
+  (walletItems || []).forEach(item => {
+    upsert(item?.contractAddress, {
       symbol: item?.currencySymbol,
       name: item?.currencyName,
       decimal: item?.decimal,
       evmType: item?.evmType,
     });
   });
+
+  // Ensure staking token transfers are resolved to their real token symbol (e.g. SRN),
+  // even when the staking token is not present in the current wallet token list.
+  getEnabledStakingTokens().forEach(token => {
+    upsert(token?.tokenAddress, {
+      symbol: token?.symbol,
+      name: token?.name,
+      decimal: token?.decimals,
+      evmType: token?.chain,
+    });
+  });
+
   return map;
 };
 

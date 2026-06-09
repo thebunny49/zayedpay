@@ -1,5 +1,5 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import React, {useContext, useEffect, useMemo} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {
   Image,
   Platform,
@@ -16,7 +16,6 @@ import Animated, {
 import {useTranslation} from 'react-i18next';
 import {Colors} from '../../Global/Theme/Colors';
 import {Fonts} from '../../assets/Fonts/Fonts';
-import themeContext from '../../Global/Theme/themeContext';
 import {Images} from '../../assets/Images/Images';
 import WalletHome from '../../Screens/Wallet/Pages/WalletHome';
 import SettingsHome from '../../Screens/Settings/Pages/SettingsHome';
@@ -24,16 +23,9 @@ import Dapp from '../../Screens/Dapp/Pages/Dapp';
 import SwapHome from '../../Screens/SwapScreens/SwapHome';
 import {useSelector} from 'react-redux';
 import LinearGradient from 'react-native-linear-gradient';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Market from '../../Screens/Market';
 import {useDirection} from '../../localization/DirectionProvider';
 import {preloadDappScripts} from '../../Global/Helper/loadDappScripts';
-import {isEvmMainnetWalletRow} from '../../config/Wallet/evmMainnetChains';
-import {
-  TAB_BAR_HEIGHT,
-  TAB_BAR_HORIZONTAL_MARGIN,
-  getTabBarBottomOffset,
-} from './tabBarLayout';
 
 const EmptyScreen = () => null;
 
@@ -95,6 +87,10 @@ const OptionLists2 = [
 ];
 
 const Tab = createBottomTabNavigator();
+const TAB_BAR_HEIGHT = 84;
+const TAB_BAR_BOTTOM_MARGIN = 8;
+const TAB_BAR_TOP_PADDING = 8;
+const TAB_BAR_BOTTOM_PADDING = 8;
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -158,8 +154,6 @@ const TabButton = props => {
 };
 
 export default function BottomTab() {
-  const theme = useContext(themeContext);
-  const insets = useSafeAreaInsets();
   const walletDetails = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
@@ -167,7 +161,9 @@ export default function BottomTab() {
 
   const filteredWallet = useMemo(
     () =>
-      walletDetails?.[selectedWalletIndex]?.filter(isEvmMainnetWalletRow) || [],
+      walletDetails?.[selectedWalletIndex]?.filter(
+        item => item?.currencySymbol == 'ETH' || item?.currencySymbol == 'BNB',
+      ) || [],
     [walletDetails, selectedWalletIndex],
   );
 
@@ -182,12 +178,6 @@ export default function BottomTab() {
     preloadDappScripts();
   }, []);
 
-  const isDark = theme.theme === 'dark';
-  const pillBackground = isDark ? theme.PrimaryCardColor : '#FFFFFF';
-  const pillBorder = isDark ? '#1F2937' : '#E6E9EF';
-
-  const tabBarBottomOffset = getTabBarBottomOffset(insets);
-
   return (
     <View style={styles.safeArea}>
       <Tab.Navigator
@@ -199,39 +189,24 @@ export default function BottomTab() {
           animation: 'fade',
           animationDuration: Platform.OS === 'ios' ? 200 : 180,
           sceneContainerStyle: styles.sceneContainer,
-          // Keep top/left/right safe-area for tab scenes; only bottom is custom-handled
-          // by the floating pill tab bar offset.
-          safeAreaInsets: {
-            top: insets.top,
-            left: insets.left,
-            right: insets.right,
-            bottom: 0,
-          },
           tabBarStyle: {
-            position: 'absolute',
-            left: TAB_BAR_HORIZONTAL_MARGIN,
-            right: TAB_BAR_HORIZONTAL_MARGIN,
-            bottom: tabBarBottomOffset,
             height: TAB_BAR_HEIGHT,
-            backgroundColor: 'transparent',
+            backgroundColor: '#F4F6FA',
             borderTopWidth: 0,
-            paddingHorizontal: 4,
-            paddingTop: 6,
-            paddingBottom: 6,
-            elevation: 0,
-            shadowOpacity: 0,
+            paddingHorizontal: 14,
+            paddingTop: TAB_BAR_TOP_PADDING,
+            paddingBottom: TAB_BAR_BOTTOM_PADDING,
+            marginHorizontal: 14,
+            marginBottom: TAB_BAR_BOTTOM_MARGIN,
+            borderRadius: 26,
+            borderWidth: 1,
+            borderColor: '#E6E9EF',
+            shadowColor: '#1F2937',
+            shadowOpacity: 0.06,
+            shadowRadius: 10,
+            shadowOffset: {width: 0, height: 6},
+            elevation: 4,
           },
-          tabBarBackground: () => (
-            <View
-              style={[
-                styles.tabBarPill,
-                {
-                  backgroundColor: pillBackground,
-                  borderColor: pillBorder,
-                },
-              ]}
-            />
-          ),
         }}>
         {TabArr.map((item, index) => {
           return (
@@ -260,17 +235,6 @@ const styles = StyleSheet.create({
   },
   sceneContainer: {
     backgroundColor: 'transparent',
-  },
-  tabBarPill: {
-    flex: 1,
-    borderRadius: 26,
-    borderWidth: 1,
-    shadowColor: '#1F2937',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: {width: 0, height: 6},
-    elevation: 4,
-    overflow: 'hidden',
   },
   container: {
     justifyContent: 'center',

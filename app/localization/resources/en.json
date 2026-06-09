@@ -117,8 +117,8 @@
     "title": "Dapps",
     "searchUrlPlaceholder": "Search URL",
     "browser": {
-      "connectHint": "Your Zayedpay Wallet is already in this browser. Tap Connect Wallet on the site, then approve CONNECT here. Do not pick Trust Wallet or MetaMask from the list.",
-      "connectButton": "Connect Zayedpay Wallet",
+      "connectHint": "Your ZayedPay Wallet is already in this browser. Tap Connect Wallet on the site, then approve CONNECT here. Do not pick Trust Wallet or MetaMask from the list.",
+      "connectButton": "Connect ZayedPay Wallet",
       "externalWalletBlocked": "Opening Trust/MetaMask app is not needed. Approve connection in this app.",
       "walletConnected": "Wallet connected",
       "noWallet": "No wallet found. Create or import a wallet first.",
@@ -184,7 +184,7 @@
       "success": "Success"
     },
     "header": {
-      "appName": "Zayedpay",
+      "appName": "ZayedPay",
       "chooseWallet": "Choose wallet",
       "walletsTitle": "Wallets",
       "noWalletsFound": "No wallets found",
@@ -249,13 +249,13 @@
   "tabs": {
     "wallet": "Wallet",
     "dapp": "Dapp",
-    "swap": "Zayedpay Swap",
+    "swap": "ZayedPay Swap",
     "market": "Market",
     "settings": "Settings",
     "home": "Home"
   },
   "swapScreen": {
-    "title": "Zayedpay Swap",
+    "title": "ZayedPay Swap",
     "network": "Network",
     "networkEth": "Ethereum",
     "networkBnbMainnet": "BNB Smart Chain",
@@ -465,8 +465,7 @@
     "reward": "Total reward",
     "claimed": "Claimed",
     "locked": "Locked",
-    "claim": "Claim",
-    "claimReward": "Claim reward",
+    "claim": "Collect Rewards",
     "withdrawSuccess": "Withdrawn successfully",
     "lockupFixed": "Fixed term",
     "activePositions": "Active positions",

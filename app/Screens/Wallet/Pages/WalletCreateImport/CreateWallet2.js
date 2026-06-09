@@ -105,7 +105,7 @@ const CreateWallet2 = () => {
                     <Image source={Images.logo} style={styles.optionIconImage} resizeMode="contain" />
                   </View>
                   <View style={styles.optionTextWrap}>
-                    <Text style={styles.optionTitle}>Sign in With Zayedpay</Text>
+                    <Text style={styles.optionTitle}>Sign in With ZayedPay</Text>
                     <Text style={styles.optionSubtitle}>Easy step to make a new wallet</Text>
                   </View>
                   <View style={styles.optionArrowBox}>

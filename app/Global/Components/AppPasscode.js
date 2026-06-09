@@ -25,6 +25,55 @@ import {useTranslation} from 'react-i18next';
 const screenHeight = Dimensions.get('window').height;
 let dotValues = [0, 1, 2, 3, 4, 5];
 
+const PasscodeKey = memo(
+  ({styles, onPress, onLongPress, disabled = false, children}) => {
+    const pressScale = useRef(new Animated.Value(1)).current;
+    const [isPressed, setIsPressed] = useState(false);
+
+    const onPressIn = () => {
+      setIsPressed(true);
+      Animated.spring(pressScale, {
+        toValue: 0.92,
+        speed: 25,
+        bounciness: 0,
+        useNativeDriver: true,
+      }).start();
+    };
+
+    const onPressOut = () => {
+      setIsPressed(false);
+      Animated.spring(pressScale, {
+        toValue: 1,
+        speed: 18,
+        bounciness: 5,
+        useNativeDriver: true,
+      }).start();
+    };
+
+    return (
+      <View style={styles.content}>
+        <Pressable
+          disabled={disabled}
+          onPress={onPress}
+          onLongPress={onLongPress}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          style={styles.keyPressable}>
+          <Animated.View
+            style={[
+              styles.keyCircle,
+              isPressed && !disabled && styles.keyCirclePressed,
+              disabled && styles.keyCircleDisabled,
+              {transform: [{scale: pressScale}]},
+            ]}>
+            {children}
+          </Animated.View>
+        </Pressable>
+      </View>
+    );
+  },
+);
+
 const AppPasscode = props => {
   const {setPin, pin, correctPin, disabled, navigation, fingerStatus} = props;
   const {t} = useTranslation();
@@ -112,6 +161,17 @@ const AppPasscode = props => {
     );
   };
 
+  const renderNumberKey = value => (
+    <PasscodeKey
+      key={value}
+      styles={styles}
+      onPress={() => {
+        getValues(value);
+      }}>
+      <Text style={styles.font}>{value}</Text>
+    </PasscodeKey>
+  );
+
   const _renderDots = ({item, index}) => {
     return (
       <View style={styles.dotContainer}>
@@ -167,96 +227,20 @@ const AppPasscode = props => {
         pointerEvents={disabled ? 'none' : 'auto'}
         style={{height: screenHeight * 0.38, marginTop: 25}}>
         <View style={styles.inputContainer}>
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('1');
-            }}>
-            <Text style={styles.font}>1</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('2');
-            }}>
-            <Text style={styles.font}>2</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('3');
-            }}>
-            <Text style={styles.font}>3</Text>
-          </Pressable>
+          {['1', '2', '3'].map(renderNumberKey)}
         </View>
 
         <View style={styles.inputContainer}>
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('4');
-            }}>
-            <Text style={styles.font}>4</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('5');
-            }}>
-            <Text style={styles.font}>5</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('6');
-            }}>
-            <Text style={styles.font}>6</Text>
-          </Pressable>
+          {['4', '5', '6'].map(renderNumberKey)}
         </View>
 
         <View style={styles.inputContainer}>
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('7');
-            }}>
-            <Text style={styles.font}>7</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('8');
-            }}>
-            <Text style={styles.font}>8</Text>
-          </Pressable>
-
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            onPress={() => {
-              getValues('9');
-            }}>
-            <Text style={styles.font}>9</Text>
-          </Pressable>
+          {['7', '8', '9'].map(renderNumberKey)}
         </View>
 
         <View style={styles.inputContainer}>
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
+          <PasscodeKey
+            styles={styles}
             disabled={!fingerStatus}
             onPress={() => {
               onfinger();
@@ -267,21 +251,19 @@ const AppPasscode = props => {
               size={35}
               color={fingerStatus ? theme.text : Colors.GREY}
             />
-          </Pressable>
+          </PasscodeKey>
 
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
+          <PasscodeKey
+            styles={styles}
             onPress={() => {
               getValues('0');
             }}>
             <Text style={styles.font}>0</Text>
-          </Pressable>
+          </PasscodeKey>
 
-          <Pressable
-            android_ripple={styles.rippleStyle}
-            style={styles.content}
-            disabled={!isEmpty(pin?.length) ? false : true}
+          <PasscodeKey
+            styles={styles}
+            disabled={isEmpty(pin?.length)}
             onLongPress={() => {
               setPin('');
             }}
@@ -294,7 +276,7 @@ const AppPasscode = props => {
               size={35}
               color={!isEmpty(pin?.length) ? theme.primary : Colors.GREY}
             />
-          </Pressable>
+          </PasscodeKey>
         </View>
       </View>
     </View>
@@ -310,15 +292,39 @@ const style = theme =>
       flex: 1,
       flexDirection: 'row',
     },
-    rippleStyle: {
-      color: Colors.GREY,
-      borderless: false,
-    },
     content: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.background,
+    },
+    keyPressable: {
+      width: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    keyCircle: {
+      width: 74,
+      height: 74,
+      borderRadius: 37,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor:
+        theme.theme == 'dark'
+          ? 'rgba(255,255,255,0.08)'
+          : 'rgba(4,89,186,0.08)',
+    },
+    keyCirclePressed: {
+      backgroundColor:
+        theme.theme == 'dark'
+          ? 'rgba(255,255,255,0.18)'
+          : 'rgba(4,89,186,0.18)',
+    },
+    keyCircleDisabled: {
+      backgroundColor:
+        theme.theme == 'dark'
+          ? 'rgba(255,255,255,0.04)'
+          : 'rgba(4,89,186,0.04)',
     },
     dotContainer: {
       flexDirection: 'row',

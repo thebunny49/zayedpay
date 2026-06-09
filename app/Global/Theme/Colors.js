@@ -1,6 +1,7 @@
 export const Colors = {
   BLACK: '#070F26',
   WHITE: '#ffffff',
+  LIGHT_BACKGROUND: '#FFFFFF',
   PRIMARY: '#0459BA',
   GREY: '#6B7390',
   LIGHTGREY: '#818489',
@@ -15,6 +16,10 @@ export const Colors = {
   TextGrey: '#8B8B8B',
   Textyellow: '#9B7910',
   CARDCOLOR: '#E8F1FF',
+  INPUT_SURFACE_LIGHT: '#F4F6FA',
+  INPUT_BORDER_LIGHT: '#E2E8F0',
+  INPUT_SURFACE_DARK: '#141A24',
+  INPUT_BORDER_DARK: '#2A3445',
   SWAOCARD: '#E2F9EE',
   TOGGLECOLOR: '#54bfe3',
 };

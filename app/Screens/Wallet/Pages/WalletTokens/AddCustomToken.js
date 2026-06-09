@@ -58,6 +58,22 @@ const getNetworkIconSymbol = (selectedNet, evmType, tokenType) => {
 const AddCustomToken = props => {
   //theme config
   const theme = useContext(themeContext);
+  const inputFieldBackground =
+    theme.theme === 'dark'
+      ? Colors.INPUT_SURFACE_DARK
+      : Colors.INPUT_SURFACE_LIGHT;
+  const inputFieldBorder =
+    theme.theme === 'dark'
+      ? Colors.INPUT_BORDER_DARK
+      : Colors.INPUT_BORDER_LIGHT;
+  const inputPlaceholderColor =
+    theme.theme === 'dark' ? '#7F8A9E' : Colors.TextGrey;
+  const premiumInputStyle = {
+    paddingLeft: 16,
+    paddingRight: 16,
+    borderWidth: 1,
+    marginVertical: 8,
+  };
   const refRBSheet = useRef();
   const dispatch = useDispatch();
   const [contractAddress, setContractAddress] = useState('');
@@ -220,37 +236,55 @@ const AddCustomToken = props => {
 
   const importCustomToken = async () => {
     let walletArr = walletList[selectedWalletIndex];
+    const normalizedContractAddress = String(contractAddress || '')
+      .trim()
+      .toLowerCase();
 
     const filterParams = walletArr?.filter((item, index) => {
       return item.tokenType == tokenType;
     });
+    const walletAccountForNetwork = filterParams?.[0];
 
     const selectedNet = selectedNetworkRef.current || {};
     const isNativeOnNetwork = isEmpty(contractAddress);
     const networkLabel = netWorkName || selectedNet?.currencyName || '';
     const isTestnet =
       selectedNet?.isTestnet === true || selectedNet?.isCustomNetwork === true;
+    const selectedChainId = selectedNet?.chainId;
+    const resolvedEvmType = !isEmpty(evmType) ? evmType : '';
+
+    if (
+      isEmpty(walletAccountForNetwork?.walletaddress) ||
+      isEmpty(walletAccountForNetwork?.privKey)
+    ) {
+      Toast.show(
+        'This wallet does not have an address for selected network. Please switch network or wallet.',
+      );
+      return;
+    }
 
     let params = {
       _id: uuid.v4(),
       walletName: walletArr[0]?.walletName,
       walletType: walletArr[0]?.walletType,
-      walletaddress: filterParams[0]?.walletaddress,
-      privKey: filterParams[0]?.privKey,
+      walletaddress: walletAccountForNetwork?.walletaddress,
+      privKey: walletAccountForNetwork?.privKey,
       mnemonic: !isEmpty(walletArr[0]?.mnemonic) ? walletArr[0]?.mnemonic : '',
-      path: !isEmpty(filterParams[0]?.path) ? filterParams[0]?.path : '',
-      publicKey: !isEmpty(filterParams[0]?.publicKey)
-        ? filterParams[0]?.publicKey
+      path: !isEmpty(walletAccountForNetwork?.path)
+        ? walletAccountForNetwork?.path
+        : '',
+      publicKey: !isEmpty(walletAccountForNetwork?.publicKey)
+        ? walletAccountForNetwork?.publicKey
         : '',
       currencySymbol: tokenSymbol,
       currencyName: isNativeOnNetwork ? networkLabel : tokenName,
       networkName: networkLabel,
       networkCurrencyName: networkLabel,
       tokenType: tokenType,
-      evmType: !isEmpty(evmType) ? evmType : '',
-      chainId: selectedNet?.chainId,
+      evmType: resolvedEvmType,
+      chainId: selectedChainId,
       isTestnet,
-      contractAddress: contractAddress,
+      contractAddress: normalizedContractAddress,
       enabledStatus: true,
       isCustomToken: true,
       decimal: decimals,
@@ -262,9 +296,18 @@ const AddCustomToken = props => {
       capId: capId,
     };
 
-    var findAlreadyExistContractAddress = walletArr.findIndex(
-      obj => obj.contractAddress == contractAddress,
-    );
+    var findAlreadyExistContractAddress = walletArr.findIndex(obj => {
+      const existingContract = String(obj?.contractAddress || '')
+        .trim()
+        .toLowerCase();
+      const existingChainId = obj?.chainId;
+      const existingEvmType = String(obj?.evmType || '');
+      return (
+        existingContract === normalizedContractAddress &&
+        String(existingChainId || '') === String(selectedChainId || '') &&
+        existingEvmType === resolvedEvmType
+      );
+    });
 
     console.log(
       findAlreadyExistContractAddress,
@@ -273,18 +316,25 @@ const AddCustomToken = props => {
 
     if (walletArr[findAlreadyExistContractAddress] == undefined) {
       //push into arr
+      let nextTokenRow = params;
 
       if (!isEmpty(capId)) {
-        const {res} = await fetchBalanceAndOtherDetails(
-          [params],
-          defaultCurrencyRedux?.symbol,
-        );
-        walletArr.push(res[0]);
-        console.log('called`1+++');
+        try {
+          const {res} = await fetchBalanceAndOtherDetails(
+            [params],
+            defaultCurrencyRedux?.symbol,
+          );
+          if (!isEmpty(res?.[0])) {
+            nextTokenRow = res[0];
+          }
+        } catch (e) {
+          // If balance/price fetch fails, still import token locally.
+          console.log('importCustomToken balance fetch failed', e);
+        }
       } else {
         console.log('called`12+++');
-        walletArr.push(params);
       }
+      walletArr.push(nextTokenRow);
 
       let newArrayofArrays = updateInnerArray(
         walletList,
@@ -297,7 +347,7 @@ const AddCustomToken = props => {
       props.navigation.navigate('WalletHome');
     } else if (
       walletArr[findAlreadyExistContractAddress].contractAddress ==
-      contractAddress
+      normalizedContractAddress
     ) {
       Alert.alert('Alert', 'Token already exist!', [
         {text: 'OK', onPress: () => console.log('close')},
@@ -544,66 +594,70 @@ const AddCustomToken = props => {
         </TouchableOpacity>
 
         <AppInput
-          backgroundColor={theme.cardBackground}
+          style={premiumInputStyle}
+          backgroundColor={inputFieldBackground}
           fontColor={theme.text}
           fontSize={12}
-          placeholderTextColor={Colors.GREY}
+          placeholderTextColor={inputPlaceholderColor}
           placeholder={'Contract Address'}
           value={contractAddress}
           onChangeText={val => {
             inputChanged(val);
           }}
-          borderColor={'transparent'}
-          borderRadius={8}
+          borderColor={inputFieldBorder}
+          borderRadius={12}
           height={55}
           alignSelf={'center'}
         />
         <AppInput
-          backgroundColor={theme.cardBackground}
+          style={premiumInputStyle}
+          backgroundColor={inputFieldBackground}
           fontColor={theme.text}
           fontSize={12}
-          placeholderTextColor={Colors.GREY}
+          placeholderTextColor={inputPlaceholderColor}
           placeholder={'Name'}
           value={tokenName}
           onChangeText={tokenName => {
             setTokenName(tokenName);
           }}
           editable={allowManualTokenInput}
-          borderColor={'transparent'}
-          borderRadius={8}
+          borderColor={inputFieldBorder}
+          borderRadius={12}
           height={55}
           alignSelf={'center'}
         />
         <AppInput
-          backgroundColor={theme.cardBackground}
+          style={premiumInputStyle}
+          backgroundColor={inputFieldBackground}
           fontColor={theme.text}
           fontSize={12}
-          placeholderTextColor={Colors.GREY}
+          placeholderTextColor={inputPlaceholderColor}
           placeholder={'Symbol'}
           value={tokenSymbol}
           onChangeText={tokenSymbol => {
             setTokenSymbol(tokenSymbol);
           }}
           editable={allowManualTokenInput}
-          borderColor={'transparent'}
-          borderRadius={8}
+          borderColor={inputFieldBorder}
+          borderRadius={12}
           height={55}
           alignSelf={'center'}
         />
         <AppInput
-          backgroundColor={theme.cardBackground}
+          style={premiumInputStyle}
+          backgroundColor={inputFieldBackground}
           fontColor={theme.text}
           fontSize={12}
-          placeholderTextColor={Colors.GREY}
+          placeholderTextColor={inputPlaceholderColor}
           placeholder={'Decimals'}
           value={decimals.toString()}
           onChangeText={decimals => {
             setDecimals(decimals);
           }}
           maxLength={6}
-          borderColor={'transparent'}
+          borderColor={inputFieldBorder}
           editable={allowManualTokenInput}
-          borderRadius={8}
+          borderRadius={12}
           height={55}
           alignSelf={'center'}
         />
@@ -840,86 +894,93 @@ const AddCustomToken = props => {
             </Text>
 
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'Network Name (e.g. Polygon)'}
               value={customNetworkName}
               onChangeText={setCustomNetworkName}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'Symbol (e.g. MATIC)'}
               value={customNetworkSymbol}
               onChangeText={setCustomNetworkSymbol}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'RPC URL'}
               value={customNetworkRpc}
               onChangeText={setCustomNetworkRpc}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'Chain ID (e.g. 11155111 for Sepolia)'}
               value={customNetworkChainId}
               onChangeText={setCustomNetworkChainId}
               keyboardType="numeric"
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'Explorer tx URL (optional)'}
               value={customNetworkExplorer}
               onChangeText={setCustomNetworkExplorer}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'History API — native txs (optional)'}
               value={customNetworkCurApi}
               onChangeText={setCustomNetworkCurApi}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}
             />
             <AppInput
-              backgroundColor={theme.cardBackground}
-              placeholderTextColor={Colors.GREY}
+              style={premiumInputStyle}
+              backgroundColor={inputFieldBackground}
+              placeholderTextColor={inputPlaceholderColor}
               placeholder={'History API — token txs (optional)'}
               value={customNetworkTokenApi}
               onChangeText={setCustomNetworkTokenApi}
-              borderColor={'transparent'}
-              borderRadius={10}
+              borderColor={inputFieldBorder}
+              borderRadius={12}
               height={50}
               width={'100%'}
               alignSelf={'center'}

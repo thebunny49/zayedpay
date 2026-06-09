@@ -55,6 +55,7 @@ const SwapHome = () => {
   const scrollBottomPadding = isInBottomTab
     ? getTabBarClearance(insets)
     : insets.bottom + 24;
+  const contentTopPadding = isInBottomTab ? 0 : SCREEN_CONTENT_TOP_PADDING;
   const theme = useContext(themeContext);
   const isDark = theme.theme === 'dark';
   const [networkName, setNetworkName] = useState('');
@@ -313,14 +314,14 @@ const SwapHome = () => {
   return (
     <SafeAreaView
       style={[styles.safeArea, {backgroundColor: theme.background}]}
-      edges={['top', 'left', 'right']}>
+      edges={['left', 'right']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: SCREEN_CONTENT_TOP_PADDING,
+            paddingTop: contentTopPadding,
             paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
             paddingBottom: scrollBottomPadding,
           },

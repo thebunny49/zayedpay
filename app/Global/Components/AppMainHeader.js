@@ -134,10 +134,12 @@ const AppMainHeader = props => {
     </View>
   );
 
-  const shouldUseSafeTopInset = props.embedded ? false : props.safeTop !== false;
+  // Global safe-area is already handled in Routes, so avoid double top spacing here.
+  // Keep inset support as opt-in only for exceptional screens via safeTop={true}.
+  const shouldUseSafeTopInset = props.embedded ? false : props.safeTop === true;
   const safeTopMargin = shouldUseSafeTopInset
-    ? Math.max(12, Number(insets?.top || 0) + 6)
-    : 12;
+    ? Math.max(6, Number(insets?.top || 0) + 4)
+    : 6;
   const headerMargins = props.embedded
     ? {marginHorizontal: 0, marginTop: 0}
     : {marginHorizontal: 10, marginTop: safeTopMargin};

@@ -49,14 +49,9 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
-import {setHomeDappsCache} from '../../../Redux/Actions/appCacheAction';
-import {
-  CACHE_TTL,
-  isCacheFresh,
-} from '../../../Global/Helper/appCacheHelpers';
-import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
 
 let intervalId;
+const getTabBarClearance = insets => 100 + (insets?.bottom || 0);
 
 const WalletHome = props => {
   const insets = useSafeAreaInsets();
@@ -86,7 +81,6 @@ const WalletHome = props => {
   const defaultCurrencyRedux = useSelector(
     state => state.defaultCurrencyReducer.defaultCurrency,
   );
-  const homeDappsCache = useSelector(state => state.appCacheReducer.homeDapps);
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
   const biometricStatus = useSelector(
     state => state.biometricReducer.biometricStatus,
@@ -235,20 +229,9 @@ const WalletHome = props => {
 
   useFocusEffect(
     React.useCallback(() => {
-      const cached = homeDappsCache.items;
-      if (
-        cached?.length > 0 &&
-        isCacheFresh(homeDappsCache.fetchedAt, CACHE_TTL.HOME_DAPPS)
-      ) {
-        setHomeDapps(cached);
-        return () => {};
-      }
-      if (cached?.length > 0) {
-        setHomeDapps(cached);
-      }
       fetchHomeDapps();
       return () => {};
-    }, [homeDappsCache.fetchedAt, homeDappsCache.items]),
+    }, []),
   );
 
   // Stale-while-revalidate: show Redux cache immediately, refresh in background.
@@ -441,7 +424,6 @@ const WalletHome = props => {
 
       if (topFive.length > 0) {
         setHomeDapps(topFive);
-        dispatch(setHomeDappsCache(topFive));
       }
     } catch (e) {
       console.log(e, 'err on fetchHomeDapps');
@@ -531,6 +513,7 @@ const WalletHome = props => {
       <StatusBar
         barStyle={theme?.theme == 'dark' ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background}
+        translucent={false}
       />
       <Animated.ScrollView
         style={{flex: 1}}
@@ -749,6 +732,7 @@ const WalletHome = props => {
                     <View
                     style={{
                       width: 50,
+                      
                       height: 50,
                       borderRadius: 25,
                       alignItems: 'center',

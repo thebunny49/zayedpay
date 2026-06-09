@@ -34,7 +34,7 @@ const ImportWalletTab = props => {
   };
 
   return (
-    <View style={{backgroundColor: theme.background}}>
+    <View style={{flex: 1, backgroundColor: theme.background}}>
         <View
           style={{
             flexDirection: 'row',

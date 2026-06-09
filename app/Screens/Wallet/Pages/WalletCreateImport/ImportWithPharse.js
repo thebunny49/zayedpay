@@ -77,10 +77,9 @@ const ImportWithPharse = props => {
   );
 
   useEffect(() => {
-    if (
-      (!isEmpty(phrase) && phrase.match(/(\w+)/g).length == 12) ||
-      phrase.length == 0
-    ) {
+    const phraseText = String(phrase || '');
+    const wordsCount = phraseText.match(/(\w+)/g)?.length || 0;
+    if ((!isEmpty(phraseText) && wordsCount == 12) || phraseText.length == 0) {
       setPhraseErr(false);
     } else {
       setPhraseErr(true);
@@ -146,10 +145,11 @@ const ImportWithPharse = props => {
   };
 
   function removeExtraSpaces(phrase) {
-    if (!isEmpty(phrase)) {
-      return phrase.replace(/\s{2,}/g, ' ');
+    const value = String(phrase || '');
+    if (!isEmpty(value)) {
+      return value.replace(/\s{2,}/g, ' ');
     } else {
-      return phrase;
+      return '';
     }
   }
 

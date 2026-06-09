@@ -32,7 +32,7 @@ export async function createWeb3Wallet() {
       core,
       metadata: {
         name: 'ZayedPay Wallet',
-        description: 'ZayedPay Wallet to interface with Dapps',
+        description: 'ZayedPay Wallet to interface with DApps',
         url: 'https://zayedpay.com/',
         icons: [],
       },

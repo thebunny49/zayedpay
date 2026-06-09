@@ -495,8 +495,10 @@ export const stakingStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   claimBtnDisabled: {
-    backgroundColor: '#E2E8F0',
-    opacity: 0.85,
+    backgroundColor: '#E5E7EB',
+  },
+  claimBtnTextDisabled: {
+    color: '#94A3B8',
   },
   emptyWrap: {
     marginTop: 24,

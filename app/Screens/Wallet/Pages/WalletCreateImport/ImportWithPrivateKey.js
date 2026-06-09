@@ -68,7 +68,7 @@ const ImportWithPrivateKey = props => {
     React.useCallback(() => {
       // Add Event Listener for hardwareBackPress
 
-      setPrivateKey(QRcodeAddress);
+      setPrivateKey(String(QRcodeAddress || ''));
       return () => {
         // Once the Screen gets blur Remove Event Listener
       };
