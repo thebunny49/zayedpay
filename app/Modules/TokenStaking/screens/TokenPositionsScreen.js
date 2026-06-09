@@ -242,17 +242,33 @@ const TokenPositionsScreen = ({route, navigation}) => {
                 ) : null}
               </View>
 
-              {canClaim ? (
-                <TouchableOpacity
-                  style={[s.claimBtn, {flexDirection: rowDirection}]}
-                  onPress={() => onWithdraw(pos.index)}
-                  disabled={loading}>
-                  <Icon type={AppIcons.Feather} name="download" size={16} color="#FFF" />
-                  <Text style={[s.submitBtnText, {marginStart: 8}]}>
-                    {t('tokenStaking.claim')}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+              <TouchableOpacity
+                style={[
+                  s.claimBtn,
+                  {flexDirection: rowDirection},
+                  !canClaim && s.claimBtnDisabled,
+                ]}
+                onPress={() => {
+                  if (canClaim) {
+                    onWithdraw(pos.index);
+                  }
+                }}
+                disabled={loading || !canClaim}>
+                <Icon
+                  type={AppIcons.Feather}
+                  name="download"
+                  size={16}
+                  color={canClaim ? '#FFF' : '#94A3B8'}
+                />
+                <Text
+                  style={[
+                    s.submitBtnText,
+                    {marginStart: 8},
+                    !canClaim && s.claimBtnTextDisabled,
+                  ]}>
+                  {pos.withdrawn ? t('tokenStaking.claimed') : t('tokenStaking.claim')}
+                </Text>
+              </TouchableOpacity>
             </View>
           );
         })}
