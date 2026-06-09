@@ -2,7 +2,6 @@ import React, {useContext, useMemo, useState} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -161,7 +160,7 @@ const Staking = () => {
   );
 
   return (
-    <SafeAreaView style={[styles.container, {backgroundColor: theme.background}]}>
+    <View style={[styles.container, {backgroundColor: theme.background}]}>
       <AppMainHeader name={t('staking.title')} leftImage={'backMain'} />
 
       <ScrollView
@@ -253,7 +252,7 @@ const Staking = () => {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

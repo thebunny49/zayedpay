@@ -1,6 +1,5 @@
 import React, {useContext, useEffect, useRef, useState} from 'react';
 import {
-  SafeAreaView,
   StyleSheet,
   StatusBar,
   Animated,
@@ -90,8 +89,6 @@ const Splash = props => {
   const SwapTokenList = async () => {
     try {
       const {status, data} = await SwapTokenListApi();
-      console.log(data, 'data+++');
-
       if (status) {
         dispatch(TokenList(data));
       }
@@ -171,7 +168,7 @@ const Splash = props => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       {/* <StatusBar barStyle={'dark-content'} backgroundColor={Colors.WHITE} /> */}
       <StatusBar
         barStyle={theme.theme == 'light' ? 'dark-content' : 'light-content'}
@@ -199,7 +196,7 @@ const Splash = props => {
           </Animated.View>
         </View>
       </ImageBackground>
-    </SafeAreaView>
+    </View>
   );
 };
 export default Splash;

@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {View, Text, ImageBackground, Pressable, StyleSheet, Image, Animated} from 'react-native';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useNavigation} from '@react-navigation/native';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import {Images} from '../../../../assets/Images/Images';
 import {windowHeight, windowWidth} from '../../../../Global/Helper/HelperJSFunc';
@@ -41,7 +41,7 @@ const CreateWallet2 = () => {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <View style={styles.screen}>
       <ImageBackground source={Images?.Onboard_img2} style={styles.background} resizeMode="cover">
         <View style={styles.lightOverlay} />
         <View pointerEvents="none" style={styles.blurBackdrop}>
@@ -133,7 +133,7 @@ const CreateWallet2 = () => {
           </Animated.View>
         </View>
       </ImageBackground>
-    </SafeAreaView>
+    </View>
   );
 };
 

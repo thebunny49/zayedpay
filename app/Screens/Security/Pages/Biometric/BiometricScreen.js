@@ -1,6 +1,5 @@
 import React, {useContext, useEffect, useMemo} from 'react';
 import {
-  SafeAreaView,
   StyleSheet,
   BackHandler,
   Pressable,
@@ -119,7 +118,7 @@ const BiometricScreen = props => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <View style={{flex: 1, position: 'absolute', bottom: 25, right: 30}}>
         <Pressable
           android_ripple={style.rippleStyle}
@@ -136,7 +135,7 @@ const BiometricScreen = props => {
           />
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default BiometricScreen;

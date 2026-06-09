@@ -1,7 +1,6 @@
 import React, {useContext, useState} from 'react';
 import {
   View,
-  SafeAreaView,
   Dimensions,
   Text,
   Share,
@@ -79,18 +78,7 @@ const WalletReceive = props => {
   };
 
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
+      <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader
           name={`Receive ${walletDetailsFromRedux?.currencySymbol} (${walletDetailsFromRedux?.tokenType})`}
           leftImage={'backMain'}
@@ -238,8 +226,7 @@ const WalletReceive = props => {
             </TouchableOpacity>
           </View>
         </View>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 export default WalletReceive;

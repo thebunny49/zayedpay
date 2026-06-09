@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect, useRef} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   AppState,
   BackHandler,
@@ -42,6 +41,16 @@ import {Searchbar} from 'react-native-paper';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import {
+  setDappCategoriesCache,
+  setDappListCache,
+} from '../../../Redux/Actions/appCacheAction';
+import {
+  CACHE_TTL,
+  isCacheFresh,
+} from '../../../Global/Helper/appCacheHelpers';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
 
 const CATEGORY_LABEL_KEYS = {
   Defi: 'dapps.categories.defi',
@@ -90,6 +99,9 @@ const findAllCategoryIndex = categories => {
 };
 
 const Dapp = props => {
+  const insets = useSafeAreaInsets();
+  const isInBottomTab =
+    props.navigation.getParent()?.getState?.()?.type === 'tab';
   const theme = useContext(themeContext);
   const {t} = useTranslation();
   const {rowDirection, textAlign, isRtl} = useDirection();
@@ -108,13 +120,7 @@ const Dapp = props => {
   const [web3JsContent, setWeb3JsContent] = useState('');
   const [ethersJsContent, setEtherJsContent] = useState('');
   const scriptsReadyRef = useRef(false);
-  const categoriesLoadedRef = useRef(false);
-
-  const filteredList = Dapplist?.filter((item, index) => {
-    if (item?.categoryName == tabIndex?.label) {
-      return item;
-    }
-  });
+  const dappCache = useSelector(state => state.appCacheReducer.dapp);
 
   useEffect(() => {
     loadWeb3ScriptInBackground();
@@ -123,16 +129,42 @@ const Dapp = props => {
   useFocusEffect(
     React.useCallback(() => {
       let cancelled = false;
+      const categoryKey = String(curencyID ?? 'All');
+      const cachedListEntry = dappCache.listsByCategory[categoryKey];
+      const hasFreshCategories = isCacheFresh(
+        dappCache.categoriesFetchedAt,
+        CACHE_TTL.DAPP_CATEGORIES,
+      );
+      const hasFreshList = isCacheFresh(
+        cachedListEntry?.fetchedAt,
+        CACHE_TTL.DAPP_LIST,
+      );
+
+      if (hasFreshCategories && dappCache.categories.length > 0) {
+        setCategries(dappCache.categories);
+      }
+      if (hasFreshList && cachedListEntry?.data) {
+        setDappList([cachedListEntry.data]);
+        setListLoading(false);
+      } else if (!cachedListEntry?.data) {
+        setListLoading(true);
+      }
+
+      const needsCategoryFetch = !hasFreshCategories;
+      const needsListFetch = !hasFreshList;
+
+      if (!needsCategoryFetch && !needsListFetch) {
+        return () => {
+          cancelled = true;
+        };
+      }
 
       const loadDappData = async () => {
-        setListLoading(true);
         try {
           const listParams = {categoryId: curencyID};
           const [categoryRes, listRes] = await Promise.all([
-            categoriesLoadedRef.current
-              ? Promise.resolve(null)
-              : DappcategoryApi(),
-            DappListApi(listParams),
+            needsCategoryFetch ? DappcategoryApi() : Promise.resolve(null),
+            needsListFetch ? DappListApi(listParams) : Promise.resolve(null),
           ]);
 
           if (cancelled) {
@@ -140,7 +172,7 @@ const Dapp = props => {
           }
 
           if (categoryRes?.status && Array.isArray(categoryRes.data)) {
-            categoriesLoadedRef.current = true;
+            dispatch(setDappCategoriesCache(categoryRes.data));
             setCategries(categoryRes.data);
             if (curencyID === 'All') {
               selectAllTab(categoryRes.data);
@@ -148,6 +180,7 @@ const Dapp = props => {
           }
 
           if (listRes?.status) {
+            dispatch(setDappListCache(categoryKey, listRes.data));
             setDappList([listRes.data]);
           }
         } catch (e) {
@@ -163,7 +196,7 @@ const Dapp = props => {
       return () => {
         cancelled = true;
       };
-    }, [curencyID]),
+    }, [curencyID, dappCache, dispatch]),
   );
 
   const selectAllTab = categories => {
@@ -323,7 +356,7 @@ const Dapp = props => {
   );
 
   return (
-    <SafeAreaView
+    <View
       style={{
         flex: 1,
         backgroundColor: theme.background,
@@ -344,7 +377,11 @@ const Dapp = props => {
           style={{flex: 1}}
           scrollEnabled={true}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{paddingBottom: 100}}>
+          contentContainerStyle={{
+            paddingBottom: isInBottomTab
+              ? getTabBarClearance(insets)
+              : insets.bottom + 24,
+          }}>
       <AppMainHeader name={t('dapps.title')} leftImage={'backMain'} />
 
           <View style={{marginHorizontal: 12, marginTop: 10}}>
@@ -394,7 +431,11 @@ const Dapp = props => {
             />
           </View>
 
-0
+          {listLoading ? (
+            <View style={{marginHorizontal: 10, minHeight: 200, paddingTop: 24}}>
+              <ActivityIndicator size="large" color={Colors.PRIMARY} />
+            </View>
+          ) : (
             <View>
               <FlatList
                 data={Dapplist}
@@ -419,7 +460,7 @@ const Dapp = props => {
           )}
         </KeyboardAwareScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 

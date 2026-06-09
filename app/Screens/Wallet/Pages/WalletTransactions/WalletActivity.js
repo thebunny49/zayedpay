@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   FlatList,
   Modal,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {useSelector} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 import moment from 'moment';
 import axios from 'axios';
 import themeContext from '../../../../Global/Theme/themeContext';
@@ -27,6 +26,14 @@ import {useDirection} from '../../../../localization/DirectionProvider';
 import {useTranslation} from 'react-i18next';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import Clipboard from '@react-native-clipboard/clipboard';
+import {setWalletActivityCache} from '../../../../Redux/Actions/appCacheAction';
+import {
+  buildWalletCacheKey,
+  CACHE_TTL,
+  isCacheFresh,
+  mapWithConcurrency,
+} from '../../../../Global/Helper/appCacheHelpers';
+import {getWalletTokensFingerprint} from '../../../../Global/Helper/walletBalanceFetch';
 
 const FILTERS = ['All', 'Send', 'Receive'];
 const APPROVE_METHOD_ID = '0x095ea7b3';
@@ -37,6 +44,17 @@ const normalizeContractAddress = addr => {
   const c = String(addr || '').trim().toLowerCase();
   return c && c !== '0x' ? c : '';
 };
+
+const resolveTxContractAddress = tx =>
+  normalizeContractAddress(
+    tx?.contractAddress ||
+      tx?.tokenAddress ||
+      tx?.tokenContract ||
+      tx?.token_contract_address ||
+      tx?.rawContract?.address ||
+      tx?.tokenInfo?.address ||
+      '',
+  );
 
 const buildWalletTokenMap = walletItems => {
   const map = new Map();
@@ -57,11 +75,16 @@ const buildWalletTokenMap = walletItems => {
 
 const resolveRowSymbol = (tx, tokenMap, walletItem) => {
   const fromApi =
-    tx?.tokenSymbol || tx?.asset || tx?.symbol || '';
+    tx?.tokenSymbol ||
+    tx?.asset ||
+    tx?.symbol ||
+    tx?.rawContract?.symbol ||
+    tx?.tokenInfo?.symbol ||
+    '';
   if (String(fromApi).trim()) {
     return String(fromApi).trim();
   }
-  const contract = normalizeContractAddress(tx?.contractAddress);
+  const contract = resolveTxContractAddress(tx);
   const meta = contract ? tokenMap?.get(contract) : null;
   if (meta?.symbol) {
     return meta.symbol;
@@ -70,7 +93,7 @@ const resolveRowSymbol = (tx, tokenMap, walletItem) => {
 };
 
 const isTokenTransferRow = tx => {
-  if (normalizeContractAddress(tx?.contractAddress)) {
+  if (resolveTxContractAddress(tx)) {
     return true;
   }
   if (!isEmpty(tx?.tokenSymbol)) {
@@ -86,10 +109,15 @@ const WalletActivity = props => {
   const {rowDirection, textAlign, writingDirection, valueTextAlign, isRtl} =
     useDirection();
 
+  const dispatch = useDispatch();
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(state => state.walletIndexReducer.index);
+  const activityCache = useSelector(
+    state => state.appCacheReducer.walletActivity,
+  );
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [allActivity, setAllActivity] = useState([]);
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [isDetailVisible, setIsDetailVisible] = useState(false);
@@ -207,6 +235,15 @@ const WalletActivity = props => {
     }
   };
 
+const decodeLogTransferAmount = transferLog => {
+  const raw = parseHexBigInt(transferLog?.data);
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    return 0;
+  }
+  return Math.abs(n);
+};
+
   const resolveExplorerUrl = item => {
     if (!isEmpty(item?.explorerURL)) {
       return item.explorerURL;
@@ -244,7 +281,7 @@ const WalletActivity = props => {
         } else if (to && owner && to === owner) {
           procesType = 'Receive';
         }
-        const contract = normalizeContractAddress(tx?.contractAddress);
+        const contract = resolveTxContractAddress(tx);
         const meta = contract ? tokenMap?.get(contract) : null;
         return {
           ...tx,
@@ -458,7 +495,7 @@ const WalletActivity = props => {
       if (isEmpty(tx?.hash) || !hasContractInput(tx)) {
         return false;
       }
-      const contract = normalizeContractAddress(tx?.contractAddress);
+      const contract = resolveTxContractAddress(tx);
       if (contract && tokenMap.has(contract)) {
         return false;
       }
@@ -499,20 +536,32 @@ const WalletActivity = props => {
               .map(w => String(w?.walletaddress || '').toLowerCase())
               .filter(Boolean),
           );
-          const transferLog = logs.find(log => {
-            const topic0 = String(log?.topics?.[0] || '').toLowerCase();
-            if (topic0 !== ERC20_TRANSFER_TOPIC) {
-              return false;
-            }
-            const fromTopic = `0x${String(log?.topics?.[1] || '').slice(-40)}`.toLowerCase();
-            const toTopic = `0x${String(log?.topics?.[2] || '').slice(-40)}`.toLowerCase();
-            return (
-              fromTopic === owner ||
-              toTopic === owner ||
-              walletAddrs.has(fromTopic) ||
-              walletAddrs.has(toTopic)
-            );
-          });
+          const transferCandidates = logs
+            .filter(log => {
+              const topic0 = String(log?.topics?.[0] || '').toLowerCase();
+              if (topic0 !== ERC20_TRANSFER_TOPIC) {
+                return false;
+              }
+              const fromTopic = `0x${String(log?.topics?.[1] || '').slice(-40)}`.toLowerCase();
+              const toTopic = `0x${String(log?.topics?.[2] || '').slice(-40)}`.toLowerCase();
+              return (
+                fromTopic === owner ||
+                toTopic === owner ||
+                walletAddrs.has(fromTopic) ||
+                walletAddrs.has(toTopic)
+              );
+            })
+            .sort((a, b) => {
+              const aContract = String(a?.address || '').toLowerCase();
+              const bContract = String(b?.address || '').toLowerCase();
+              const aKnown = tokenMap.has(aContract) ? 1 : 0;
+              const bKnown = tokenMap.has(bContract) ? 1 : 0;
+              if (aKnown !== bKnown) {
+                return bKnown - aKnown;
+              }
+              return decodeLogTransferAmount(b) - decodeLogTransferAmount(a);
+            });
+          const transferLog = transferCandidates[0];
           if (!transferLog) {
             return;
           }
@@ -549,85 +598,147 @@ const WalletActivity = props => {
     });
   };
 
-  const fetchWalletActivity = async () => {
-    if (!Array.isArray(selectedWallet) || selectedWallet.length === 0) {
-      setAllActivity([]);
-      return;
-    }
+  const resolveWalletKey = useCallback(
+    () =>
+      buildWalletCacheKey(
+        selectedWalletIndex,
+        getWalletTokensFingerprint(walletList, selectedWalletIndex),
+      ),
+    [selectedWalletIndex, walletList],
+  );
 
-    const activeItems = selectedWallet.filter(
-      item => item?.enabledStatus !== false && !isEmpty(item?.walletaddress),
-    );
-    if (activeItems.length === 0) {
-      setAllActivity([]);
-      return;
-    }
-
-    // Avoid duplicate calls for same asset/network pair.
-    const seen = new Set();
-    const uniqueItems = activeItems.filter(item => {
-      const key = [
-        item?.walletaddress,
-        item?.tokenType,
-        item?.evmType,
-        item?.chainId || '',
-        item?.contractAddress || '',
-      ].join('|');
-      if (seen.has(key)) {
-        return false;
+  const fetchWalletActivity = useCallback(
+    async ({background = false} = {}) => {
+      if (!Array.isArray(selectedWallet) || selectedWallet.length === 0) {
+        setAllActivity([]);
+        return;
       }
-      seen.add(key);
-      return true;
-    });
 
-    const tokenMap = buildWalletTokenMap(selectedWallet);
+      const activeItems = selectedWallet.filter(
+        item => item?.enabledStatus !== false && !isEmpty(item?.walletaddress),
+      );
+      if (activeItems.length === 0) {
+        setAllActivity([]);
+        return;
+      }
 
-    setIsLoading(true);
-    try {
-      const requests = uniqueItems.map(async item => {
-        const networkName =
-          item?.networkName || item?.networkCurrencyName || item?.currencyName;
-        const params = {
-          address: item?.walletaddress,
-          tokenType: item?.tokenType,
-          contractAddress: item?.contractAddress,
-          currencyName: networkName,
-          networkName,
-          networkCurrencyName: networkName,
-          evmType: item?.evmType,
-          decimal: item?.decimal,
-          chainId: item?.chainId,
-          isTestnet: item?.isTestnet,
+      // Fetch once per wallet+network for EVM/TRON tokens (instead of once per contract),
+      // because explorer endpoints already return merged activity for the address.
+      const historyRequestMap = new Map();
+      activeItems.forEach(item => {
+        const tokenType = String(item?.tokenType || '').toUpperCase();
+        const shouldFetchByNetworkOnly =
+          tokenType === 'ERC20' || tokenType === 'BEP20' || tokenType === 'TRC20';
+        const networkKey = [
+          item?.walletaddress,
+          item?.tokenType,
+          item?.evmType || '',
+          item?.chainId || '',
+          item?.isTestnet ? '1' : '0',
+          item?.networkName || item?.networkCurrencyName || item?.currencyName || '',
+        ].join('|');
+        const key = shouldFetchByNetworkOnly
+          ? networkKey
+          : `${networkKey}|${item?.contractAddress || ''}`;
+        if (!historyRequestMap.has(key)) {
+          historyRequestMap.set(
+            key,
+            shouldFetchByNetworkOnly ? {...item, contractAddress: ''} : item,
+          );
+        }
+      });
+      const historyRequestItems = [...historyRequestMap.values()];
+
+      const tokenMap = buildWalletTokenMap(selectedWallet);
+      const walletKey = resolveWalletKey();
+
+      if (!background) {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+
+      try {
+        const fetchItemHistory = async item => {
+          const networkName =
+            item?.networkName || item?.networkCurrencyName || item?.currencyName;
+          const params = {
+            address: item?.walletaddress,
+            tokenType: item?.tokenType,
+            contractAddress: item?.contractAddress,
+            currencyName: networkName,
+            networkName,
+            networkCurrencyName: networkName,
+            evmType: item?.evmType,
+            decimal: item?.decimal,
+            chainId: item?.chainId,
+            isTestnet: item?.isTestnet,
+          };
+
+          if (item?.tokenType === 'BTC') {
+            const {status, result} = await getBTCHistory(params);
+            return status ? normalizeHistoryRows(result, item, tokenMap) : [];
+          }
+
+          const {status, result} = await getWalletTransactions(params);
+          return status ? normalizeHistoryRows(result, item, tokenMap) : [];
         };
 
-        if (item?.tokenType === 'BTC') {
-          const {status, result} = await getBTCHistory(params);
-          return status ? normalizeHistoryRows(result, item, tokenMap) : [];
+        const historyChunks = await mapWithConcurrency(
+          historyRequestItems,
+          4,
+          fetchItemHistory,
+        );
+        const merged = historyChunks.flat();
+        const normalized = normalizeActivityFeed(merged, tokenMap);
+
+        setAllActivity(normalized);
+        dispatch(
+          setWalletActivityCache({walletKey, activity: normalized}),
+        );
+        setIsLoading(false);
+
+        const enriched = await enrichContractTokenRows(normalized);
+        setAllActivity(enriched);
+        dispatch(
+          setWalletActivityCache({walletKey, activity: enriched}),
+        );
+      } catch (e) {
+        if (!background) {
+          setAllActivity([]);
         }
-
-        const {status, result} = await getWalletTransactions(params);
-        return status ? normalizeHistoryRows(result, item, tokenMap) : [];
-      });
-
-      const settled = await Promise.allSettled(requests);
-      const merged = settled.flatMap(item =>
-        item.status === 'fulfilled' && Array.isArray(item.value) ? item.value : [],
-      );
-      const normalized = normalizeActivityFeed(merged, tokenMap);
-      const enriched = await enrichContractTokenRows(normalized);
-      setAllActivity(enriched);
-    } catch (e) {
-      setAllActivity([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [dispatch, resolveWalletKey, selectedWallet],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      fetchWalletActivity();
+      const walletKey = resolveWalletKey();
+      const cached = activityCache.activity;
+      const cacheHit = activityCache.walletKey === walletKey;
+
+      if (cacheHit && Array.isArray(cached)) {
+        setAllActivity(cached);
+        if (isCacheFresh(activityCache.fetchedAt, CACHE_TTL.WALLET_ACTIVITY)) {
+          return () => {};
+        }
+        fetchWalletActivity({background: true});
+        return () => {};
+      }
+
+      fetchWalletActivity({background: false});
       return () => {};
-    }, [selectedWalletIndex, walletList]),
+    }, [
+      activityCache.activity,
+      activityCache.fetchedAt,
+      activityCache.walletKey,
+      fetchWalletActivity,
+      resolveWalletKey,
+    ]),
   );
 
   const filteredActivity = useMemo(() => {
@@ -891,12 +1002,11 @@ const WalletActivity = props => {
 
   return (
     <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <AppMainHeader
+    <AppMainHeader
         name={t('walletHistory.activityScreenTitle')}
         leftImage="backMain"
       />
-      <SafeAreaView
+      <View
         style={{
           flex: 1,
           backgroundColor: theme.theme === 'dark' ? '#0F1115' : '#F6F8FC',
@@ -922,7 +1032,7 @@ const WalletActivity = props => {
             }
           />
         )}
-      </SafeAreaView>
+      </View>
 
       <Modal
         transparent

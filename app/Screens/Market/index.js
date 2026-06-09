@@ -3,11 +3,12 @@ import {
   FlatList,
   Image,
   RefreshControl,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {getTabBarClearance} from '../../Navigations/BottomTab/tabBarLayout';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import {Colors} from '../../Global/Theme/Colors';
 import AppMainHeader from '../../Global/Components/AppMainHeader';
@@ -25,6 +26,12 @@ import {
   formatPercent,
   hasMarketDisplayValues,
 } from './marketDataHelpers';
+import {useDispatch, useSelector} from 'react-redux';
+import {
+  setMarketDetailCache,
+  setMarketListCache,
+} from '../../Redux/Actions/appCacheAction';
+import {CACHE_TTL, isCacheFresh} from '../../Global/Helper/appCacheHelpers';
 
 const COINGECKO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const LIST_VS_CURRENCY = 'usd';
@@ -54,6 +61,9 @@ const MarketDetailRow = ({label, value, loading, style}) => {
 };
 
 const Market = () => {
+  const insets = useSafeAreaInsets();
+  const dispatch = useDispatch();
+  const marketCache = useSelector(state => state.appCacheReducer.market);
   const {t} = useTranslation();
   const {
     rowDirection,
@@ -99,60 +109,102 @@ const Market = () => {
     });
   }, [query, tokens]);
 
-  const fetchTokenList = useCallback(async () => {
-    try {
-      const result = await fetchCoinGeckoJson(
-        `${COINGECKO_BASE_URL}/coins/markets?vs_currency=${LIST_VS_CURRENCY}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h`,
-      );
-      const safeResult = Array.isArray(result) ? result : [];
-      setTokens(safeResult);
-      setSelectedTokenId(prev => {
-        if (!prev && safeResult.length > 0) {
-          return safeResult[0].id;
-        }
-        if (prev && safeResult.some(item => item.id === prev)) {
-          return prev;
-        }
-        return safeResult[0]?.id ?? prev;
-      });
-    } catch (e) {
-      console.log('Market token list error', e);
-      setTokens([]);
-    } finally {
-      setLoadingList(false);
-      setRefreshing(false);
-    }
+  const applyTokenList = useCallback(safeResult => {
+    setTokens(safeResult);
+    setSelectedTokenId(prev => {
+      if (!prev && safeResult.length > 0) {
+        return safeResult[0].id;
+      }
+      if (prev && safeResult.some(item => item.id === prev)) {
+        return prev;
+      }
+      return safeResult[0]?.id ?? prev;
+    });
   }, []);
 
-  const fetchTokenInfo = useCallback(async tokenId => {
-    if (!tokenId) {
-      return;
-    }
-    const requestId = ++detailRequestRef.current;
-    setLoadingInfo(true);
-    try {
-      const result = await fetchCoinGeckoJson(
-        `${COINGECKO_BASE_URL}/coins/${tokenId}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
-      );
-      if (requestId !== detailRequestRef.current) {
+  const fetchTokenList = useCallback(
+    async ({background = false} = {}) => {
+      if (!background) {
+        setLoadingList(marketCache.list.length === 0);
+      }
+      try {
+        const result = await fetchCoinGeckoJson(
+          `${COINGECKO_BASE_URL}/coins/markets?vs_currency=${LIST_VS_CURRENCY}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h`,
+        );
+        const safeResult = Array.isArray(result) ? result : [];
+        applyTokenList(safeResult);
+        dispatch(setMarketListCache(safeResult));
+      } catch (e) {
+        console.log('Market token list error', e);
+        if (!background && marketCache.list.length === 0) {
+          setTokens([]);
+        }
+      } finally {
+        setLoadingList(false);
+        setRefreshing(false);
+      }
+    },
+    [applyTokenList, dispatch, marketCache.list.length],
+  );
+
+  const fetchTokenInfo = useCallback(
+    async (tokenId, {background = false} = {}) => {
+      if (!tokenId) {
         return;
       }
-      setSelectedTokenInfo(result);
-    } catch (e) {
-      console.log('Market token info error', e);
-      if (requestId === detailRequestRef.current) {
-        setSelectedTokenInfo(null);
-      }
-    } finally {
-      if (requestId === detailRequestRef.current) {
+      const cached = marketCache.detailsByTokenId[tokenId];
+      if (
+        cached?.data &&
+        isCacheFresh(cached.fetchedAt, CACHE_TTL.MARKET_DETAIL)
+      ) {
+        setSelectedTokenInfo(cached.data);
         setLoadingInfo(false);
+        return;
       }
-    }
-  }, []);
+      if (cached?.data && background) {
+        setSelectedTokenInfo(cached.data);
+      }
+
+      const requestId = ++detailRequestRef.current;
+      if (!background) {
+        setLoadingInfo(true);
+      }
+      try {
+        const result = await fetchCoinGeckoJson(
+          `${COINGECKO_BASE_URL}/coins/${tokenId}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false`,
+        );
+        if (requestId !== detailRequestRef.current) {
+          return;
+        }
+        setSelectedTokenInfo(result);
+        dispatch(setMarketDetailCache(tokenId, result));
+      } catch (e) {
+        console.log('Market token info error', e);
+        if (requestId === detailRequestRef.current && !cached?.data) {
+          setSelectedTokenInfo(null);
+        }
+      } finally {
+        if (requestId === detailRequestRef.current) {
+          setLoadingInfo(false);
+        }
+      }
+    },
+    [dispatch, marketCache.detailsByTokenId],
+  );
 
   useEffect(() => {
-    fetchTokenList();
-  }, [fetchTokenList]);
+    const cachedList = marketCache.list;
+    if (cachedList.length > 0) {
+      applyTokenList(cachedList);
+      setLoadingList(false);
+      if (isCacheFresh(marketCache.listFetchedAt, CACHE_TTL.MARKET_LIST)) {
+        return;
+      }
+      fetchTokenList({background: true});
+      return;
+    }
+    fetchTokenList({background: false});
+  }, []);
 
   // Stagger detail fetch after list loads to reduce CoinGecko rate-limit failures on some devices.
   useEffect(() => {
@@ -167,9 +219,9 @@ const Market = () => {
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchTokenList();
+    fetchTokenList({background: false});
     if (selectedTokenId) {
-      fetchTokenInfo(selectedTokenId);
+      fetchTokenInfo(selectedTokenId, {background: false});
     }
   };
 
@@ -222,10 +274,9 @@ const Market = () => {
   };
 
   return (
-    <>
-      <SafeAreaView style={styles.topInset} />
+    <View style={styles.screen}>
       <AppMainHeader name={t('marketScreen.title')} leftImage={'backMain'} />
-      <SafeAreaView style={[styles.container]}>
+      <View style={styles.container}>
         <View style={styles.searchWrap}>
           <Search
             value={query}
@@ -345,7 +396,10 @@ const Market = () => {
             keyExtractor={item => item.id}
             renderItem={renderTokenItem}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[
+              styles.listContent,
+              {paddingBottom: getTabBarClearance(insets)},
+            ]}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
             }
@@ -361,8 +415,8 @@ const Market = () => {
             }
           />
         )}
-      </SafeAreaView>
-    </>
+      </View>
+    </View>
   );
 };
 
@@ -388,14 +442,14 @@ const marketDetailStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: '#F5F7FA',
+  },
   container: {
     flex: 1,
     paddingHorizontal: 14,
     paddingTop: 4,
-  },
-  topInset: {
-    flex: 0,
-    backgroundColor: Colors.PRIMARY,
   },
   searchWrap: {
     marginTop: 10,
@@ -475,7 +529,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   listContent: {
-    paddingBottom: 120,
+    paddingBottom: 0,
   },
   listTitle: {
     marginBottom: 8,

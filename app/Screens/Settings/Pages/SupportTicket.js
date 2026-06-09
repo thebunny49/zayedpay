@@ -1,7 +1,6 @@
 import React, {useContext, useEffect, useState} from 'react';
 import {
   Alert,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -81,14 +80,7 @@ const SupportTicket = () => {
   };
 
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <AppHeader name={'Query Form'} leftImage={'back'} />
         <AppLoader loading={loader} />
         <KeyboardAwareScrollView style={style.container}>
@@ -165,9 +157,8 @@ const SupportTicket = () => {
             />
           </View>
         </KeyboardAwareScrollView>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 export default SupportTicket;
 const styles = theme =>

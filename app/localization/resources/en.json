@@ -291,7 +291,7 @@
     "swapDoneSuccess": "Swap Done Successfully",
     "searchTokens": "Search tokens",
     "poweredByRango": "Powered by Rango — best route across DEXs & bridges",
-    "noRangoNetwork": "Add Ethereum, BNB, or Polygon (mainnet) to your wallet to swap.",
+    "noRangoNetwork": "Add Ethereum or BNB Smart Chain (mainnet) to your wallet to swap.",
     "max": "MAX",
     "rangoApiKeyHint": "Add rangoApiKey to your .env file to enable Rango routes. Get a free key at rango.exchange.",
     "rangoNotConfiguredTitle": "Rango not configured",

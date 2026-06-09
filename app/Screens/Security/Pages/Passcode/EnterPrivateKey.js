@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   BackHandler,
   StatusBar,
@@ -60,15 +59,8 @@ const EnterPrivateKey = props => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-
       <AppHeader name={'Enter Passcode'} leftImage={'exitApp'} />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <StatusBar
           barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
           backgroundColor={theme.background}
@@ -102,7 +94,7 @@ const EnterPrivateKey = props => {
             </View>
           </View>
         </View>
-      </SafeAreaView>
+      </View>
     </>
   );
 };

@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect, useRef} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   AppState,
   BackHandler,
@@ -132,7 +131,7 @@ const ShowCatagory = props => {
   // console.log(filteredList, 'filteredList+++');
 
   return (
-    <SafeAreaView
+    <View
       style={{
         flex: 1,
         backgroundColor: theme.background,
@@ -142,7 +141,7 @@ const ShowCatagory = props => {
         renderItem={renderItemWithCategory}
         keyExtractor={(item, index) => index.toString()}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

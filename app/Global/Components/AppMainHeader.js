@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {Surface} from 'react-native-paper';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Fonts} from '../../assets/Fonts/Fonts';
 import themeContext from '../Theme/themeContext';
 import {setHeaderImage} from '../../assets/Images/HeaderImages';
@@ -28,6 +29,7 @@ const AppMainHeader = props => {
   const appBarStyle = styles(Background);
   const [delay, pressDelay] = useState(false);
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
 
   const navBack = () => {
     pressDelay(true);
@@ -132,8 +134,16 @@ const AppMainHeader = props => {
     </View>
   );
 
+  const shouldUseSafeTopInset = props.embedded ? false : props.safeTop !== false;
+  const safeTopMargin = shouldUseSafeTopInset
+    ? Math.max(12, Number(insets?.top || 0) + 6)
+    : 12;
+  const headerMargins = props.embedded
+    ? {marginHorizontal: 0, marginTop: 0}
+    : {marginHorizontal: 10, marginTop: safeTopMargin};
+
   return (
-    <Surface style={appBarStyle.headerStyle}>
+    <Surface style={[appBarStyle.headerStyle, headerMargins]}>
       <View style={appBarStyle.container}>
         <View style={appBarStyle.titleOverlay} pointerEvents="none">
           <Text
@@ -161,8 +171,6 @@ const styles = theme =>
   StyleSheet.create({
     headerStyle: {
       justifyContent: 'center',
-      marginHorizontal: 10,
-      marginTop: 12,
       borderRadius: 14,
       backgroundColor: '#F8FAFC',
       borderWidth: 1,

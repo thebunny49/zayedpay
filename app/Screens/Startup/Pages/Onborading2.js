@@ -1,6 +1,5 @@
 import React, {useContext, useEffect, useRef} from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
   StatusBar,
@@ -88,7 +87,7 @@ const Onboarding2 = ({}) => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <StatusBar
         barStyle={'dark-content'}
         backgroundColor={theme.background}
@@ -167,7 +166,7 @@ const Onboarding2 = ({}) => {
           </View>
         </View>
       </LinearGradient>
-    </SafeAreaView>
+    </View>
   );
 };
 

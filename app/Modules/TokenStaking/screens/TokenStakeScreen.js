@@ -1,7 +1,6 @@
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -206,18 +205,18 @@ const TokenStakeScreen = ({route, navigation}) => {
 
   if (!tokenConfig) {
     return (
-      <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+      <View style={[s.container, {backgroundColor: theme.background}]}>
         <AppMainHeader name={t('staking.title')} leftImage="backMain" />
         <View style={s.emptyWrap}>
           <Text style={s.emptyText}>{t('tokenStaking.tokenNotFound')}</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!connected) {
     return (
-      <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+      <View style={[s.container, {backgroundColor: theme.background}]}>
         <AppMainHeader
           name={t('tokenStaking.stakeTitle', {symbol})}
           leftImage="backMain"
@@ -225,7 +224,7 @@ const TokenStakeScreen = ({route, navigation}) => {
         <View style={s.emptyWrap}>
           <Text style={s.emptyText}>{t('tokenStaking.connectRequired')}</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -319,7 +318,7 @@ const TokenStakeScreen = ({route, navigation}) => {
   };
 
   return (
-    <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+    <View style={[s.container, {backgroundColor: theme.background}]}>
       <AppMainHeader
         name={t('tokenStaking.stakeTitle', {symbol})}
         leftImage="backMain"
@@ -593,7 +592,7 @@ const TokenStakeScreen = ({route, navigation}) => {
         tokenConfig={tokenConfig}
         stakeInfo={stakeSuccess}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

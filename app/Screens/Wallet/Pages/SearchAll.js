@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useEffect, useMemo, useRef, useState} fr
 import {
   ActivityIndicator,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
@@ -247,9 +246,7 @@ const SearchAll = () => {
   };
 
   return (
-    <>
-      <SafeAreaView style={styles.safeTop} />
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <AppMainHeader
           name={t('walletHome.searchPlaceholder')}
           leftImage="backMain"
@@ -290,9 +287,8 @@ const SearchAll = () => {
             showsVerticalScrollIndicator={false}
           />
         )}
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default SearchAll;

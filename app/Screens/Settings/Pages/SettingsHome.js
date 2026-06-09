@@ -1,5 +1,7 @@
 import React, {useContext, useState} from 'react';
-import {SafeAreaView, ScrollView, Text, View} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
 import {Colors} from '../../../Global/Theme/Colors';
 import themeContext from '../../../Global/Theme/themeContext';
 import {useFocusEffect} from '@react-navigation/native';
@@ -14,6 +16,9 @@ import {useDirection} from '../../../localization/DirectionProvider';
 import SettingsListRow from '../Components/SettingsListRow';
 
 const SettingsHome = props => {
+  const insets = useSafeAreaInsets();
+  const isInBottomTab =
+    props.navigation.getParent()?.getState?.()?.type === 'tab';
   const theme = useContext(themeContext);
   const {t} = useTranslation();
   const {textAlign, writingDirection, isRtl} = useDirection();
@@ -34,11 +39,11 @@ const SettingsHome = props => {
   );
 
   const getWalletData = () => {
-    if (selectedWalletIndex.length == 0) {
-      setWalletDetails(walletList[0]);
-    } else {
-      setWalletDetails(walletList[selectedWalletIndex]);
-    }
+    const idx =
+      typeof selectedWalletIndex === 'number' && selectedWalletIndex >= 0
+        ? selectedWalletIndex
+        : 0;
+    setWalletDetails(walletList[idx] || walletList[0] || []);
   };
 
   const cardStyle = {
@@ -50,12 +55,17 @@ const SettingsHome = props => {
   };
 
   return (
-    <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
-        <AppMainHeader name={t('settings.title')} leftImage={'backMain'} />
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={{marginHorizontal: 10, paddingBottom: 100}}>
+    <View
+      style={{flex: 1, backgroundColor: theme.background}}>
+      <AppMainHeader name={t('settings.title')} leftImage={'backMain'} />
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View
+          style={{
+            marginHorizontal: 10,
+            paddingBottom: isInBottomTab
+              ? getTabBarClearance(insets)
+              : insets.bottom + 24,
+          }}>
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('WalletList')}
@@ -159,8 +169,7 @@ const SettingsHome = props => {
             />
           </View>
         </ScrollView>
-      </SafeAreaView>
-    </>
+    </View>
   );
 };
 

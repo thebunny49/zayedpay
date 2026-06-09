@@ -1,5 +1,5 @@
 import React, {useEffect, useState, useContext} from 'react';
-import {Text, View, SafeAreaView, StyleSheet, ScrollView, BackHandler, Pressable} from 'react-native';
+import {Text, View, StyleSheet, ScrollView, BackHandler, Pressable} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useDispatch} from 'react-redux';
@@ -103,7 +103,7 @@ const CopyPharse2 = props => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.backWrap}>
           <Icon
@@ -220,7 +220,7 @@ const CopyPharse2 = props => {
           <Text style={styles.primaryBtnText}>Ok, I Saved</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default CopyPharse2;

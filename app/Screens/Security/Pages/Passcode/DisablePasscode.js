@@ -1,5 +1,5 @@
 import React, {useContext, useState, useEffect, useRef} from 'react';
-import {Text, View, SafeAreaView, StyleSheet, StatusBar} from 'react-native';
+import {Text, View, StyleSheet, StatusBar} from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
@@ -51,7 +51,7 @@ const DisablePasscode = props => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <StatusBar
         barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
         backgroundColor={theme.background}
@@ -87,7 +87,7 @@ const DisablePasscode = props => {
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default DisablePasscode;

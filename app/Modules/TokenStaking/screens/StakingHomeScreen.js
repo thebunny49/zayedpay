@@ -1,7 +1,6 @@
 import React, {useCallback, useContext, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -123,7 +122,7 @@ const StakingHomeScreen = () => {
   };
 
   return (
-    <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+    <View style={[s.container, {backgroundColor: theme.background}]}>
       <AppMainHeader name={t('staking.title')} leftImage="backMain" />
 
       <ScrollView
@@ -244,7 +243,7 @@ const StakingHomeScreen = () => {
         onClose={() => setConnectOpen(false)}
         onConnected={() => loadSummary()}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

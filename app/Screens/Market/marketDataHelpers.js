@@ -84,23 +84,51 @@ export const hasMarketDisplayValues = display =>
   Number.isFinite(Number(display?.currentPrice));
 
 const FETCH_TIMEOUT_MS = 20000;
+const MAX_COINGECKO_RETRIES = 3;
+const RETRY_BASE_MS = 600;
 
-export async function fetchCoinGeckoJson(url) {
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function fetchCoinGeckoJsonOnce(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
     const response = await fetch(url, {signal: controller.signal});
     if (!response.ok) {
-      throw new Error(`CoinGecko HTTP ${response.status}`);
+      const err = new Error(`CoinGecko HTTP ${response.status}`);
+      err.status = response.status;
+      throw err;
     }
     const data = await response.json();
     if (data?.status?.error_code) {
-      throw new Error(
+      const err = new Error(
         data?.status?.error_message || 'CoinGecko API error',
       );
+      err.status = data?.status?.error_code;
+      throw err;
     }
     return data;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Fetch with retry/backoff for rate limits (429) and transient errors. */
+export async function fetchCoinGeckoJson(url) {
+  let lastError;
+  for (let attempt = 0; attempt < MAX_COINGECKO_RETRIES; attempt++) {
+    try {
+      return await fetchCoinGeckoJsonOnce(url);
+    } catch (e) {
+      lastError = e;
+      const status = e?.status;
+      const retryable =
+        status === 429 || status === 502 || status === 503 || status === 504;
+      if (!retryable || attempt === MAX_COINGECKO_RETRIES - 1) {
+        throw e;
+      }
+      await sleep(RETRY_BASE_MS * Math.pow(2, attempt));
+    }
+  }
+  throw lastError;
 }

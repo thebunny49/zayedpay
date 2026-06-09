@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   BackHandler,
   StatusBar,
@@ -61,9 +60,7 @@ const EnterPasscodePhrase = props => {
   }, [enteredPin, yourPasscode, props.navigation, t]);
 
   return (
-    <>
-      <SafeAreaView style={styles.topInset} />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <AppMainHeader
           name={t('security.enterPasscodePhrase.headerTitle')}
           leftImage="backMain"
@@ -130,9 +127,8 @@ const EnterPasscodePhrase = props => {
             </View>
           </View>
         </View>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default EnterPasscodePhrase;

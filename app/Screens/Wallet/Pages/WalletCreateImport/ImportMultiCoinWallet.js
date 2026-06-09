@@ -13,7 +13,7 @@ import {
   KeyboardAvoidingView,
   Dimensions,
 } from 'react-native';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import themeContext from '../../../../Global/Theme/themeContext';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {Colors} from '../../../../Global/Theme/Colors';
@@ -162,7 +162,7 @@ const ImportMultiCoinWallet = () => {
   const ctaDisabled = loading || isDisabled;
 
   return (
-    <SafeAreaView style={[s.screen, {backgroundColor: theme.background}]} edges={['top', 'left', 'right']}>
+    <View style={[s.screen, {backgroundColor: theme.background}]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.background}
@@ -302,7 +302,7 @@ const ImportMultiCoinWallet = () => {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -2,7 +2,6 @@ import React, {useContext, useEffect, useState, useMemo} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   TouchableOpacity,
   StyleSheet,
   TextInput,
@@ -437,9 +436,7 @@ const WalletSend = props => {
     theme.theme === 'dark' ? theme.cardBackground || INPUT_BG : INPUT_BG;
 
   return (
-    <>
-      <SafeAreaView style={style.safeTop} />
-      <SafeAreaView style={[style.safeMain, {backgroundColor: theme.background}]}>
+      <View style={[style.safeMain, {backgroundColor: theme.background}]}>
         <AppMainHeader name={`Send ${symbol}`} leftImage={'backMain'} />
 
         <KeyboardAwareScrollView
@@ -634,9 +631,8 @@ const WalletSend = props => {
             }}
           />
         </View>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 const createStyles = theme =>

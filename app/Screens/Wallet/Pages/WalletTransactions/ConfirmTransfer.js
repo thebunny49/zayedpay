@@ -1,5 +1,5 @@
 import React, {useContext, useState, useEffect} from 'react';
-import {Text, View, SafeAreaView, StyleSheet, ScrollView, BackHandler} from 'react-native';
+import {Text, View, StyleSheet, ScrollView, BackHandler} from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useSelector} from 'react-redux';
@@ -261,9 +261,7 @@ const ConfirmTransfer = props => {
   };
 
   return (
-    <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
       <AppMainHeader
   name={'Transfer' + ' ' + transactionDataFromRedux.item.currencySymbol}
   leftImage={'Transferback'}
@@ -541,9 +539,8 @@ const ConfirmTransfer = props => {
             )}
           </View>
         </ScrollView>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 export default ConfirmTransfer;
 

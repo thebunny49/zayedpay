@@ -2,7 +2,6 @@ import React, {useContext, useCallback} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   ScrollView,
   BackHandler,
@@ -73,9 +72,7 @@ const ImportWallet = props => {
   const screenBg = theme.background;
 
   return (
-    <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <SafeAreaView style={[s.screen, {backgroundColor: screenBg}]}>
+      <View style={[s.screen, {backgroundColor: screenBg}]}>
         <StatusBar
           barStyle={isDark ? 'light-content' : 'dark-content'}
           backgroundColor={screenBg}
@@ -182,9 +179,8 @@ const ImportWallet = props => {
             ))}
           </ScrollView>
         )}
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default ImportWallet;

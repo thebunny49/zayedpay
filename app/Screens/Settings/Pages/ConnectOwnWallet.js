@@ -7,7 +7,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
   StyleSheet,
@@ -788,9 +787,7 @@ const ConnectOwnWallet = props => {
   );
 
   return (
-    <>
-      <SafeAreaView style={style.topInset} />
-      <SafeAreaView style={[style.screen, {backgroundColor: theme.background}]}>
+      <View style={[style.screen, {backgroundColor: theme.background}]}>
         <AppMainHeader
           name={t('settings.blankScreenTitle')}
           leftImage={'backMain'}
@@ -920,9 +917,8 @@ const ConnectOwnWallet = props => {
         </ScrollView>
         {renderConnectModal()}
         {renderSuccessModal()}
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default ConnectOwnWallet;

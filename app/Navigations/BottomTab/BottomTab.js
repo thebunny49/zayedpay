@@ -3,7 +3,6 @@ import React, {useContext, useEffect, useMemo} from 'react';
 import {
   Image,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -30,6 +29,11 @@ import Market from '../../Screens/Market';
 import {useDirection} from '../../localization/DirectionProvider';
 import {preloadDappScripts} from '../../Global/Helper/loadDappScripts';
 import {isEvmMainnetWalletRow} from '../../config/Wallet/evmMainnetChains';
+import {
+  TAB_BAR_HEIGHT,
+  TAB_BAR_HORIZONTAL_MARGIN,
+  getTabBarBottomOffset,
+} from './tabBarLayout';
 
 const EmptyScreen = () => null;
 
@@ -182,8 +186,10 @@ export default function BottomTab() {
   const pillBackground = isDark ? theme.PrimaryCardColor : '#FFFFFF';
   const pillBorder = isDark ? '#1F2937' : '#E6E9EF';
 
+  const tabBarBottomOffset = getTabBarBottomOffset(insets);
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.safeArea}>
       <Tab.Navigator
         screenOptions={{
           tabBarHideOnKeyboard: true,
@@ -193,16 +199,25 @@ export default function BottomTab() {
           animation: 'fade',
           animationDuration: Platform.OS === 'ios' ? 200 : 180,
           sceneContainerStyle: styles.sceneContainer,
+          // Keep top/left/right safe-area for tab scenes; only bottom is custom-handled
+          // by the floating pill tab bar offset.
+          safeAreaInsets: {
+            top: insets.top,
+            left: insets.left,
+            right: insets.right,
+            bottom: 0,
+          },
           tabBarStyle: {
             position: 'absolute',
-            height: 74 + insets.bottom,
+            left: TAB_BAR_HORIZONTAL_MARGIN,
+            right: TAB_BAR_HORIZONTAL_MARGIN,
+            bottom: tabBarBottomOffset,
+            height: TAB_BAR_HEIGHT,
             backgroundColor: 'transparent',
             borderTopWidth: 0,
-            paddingHorizontal: 14,
-            paddingTop: 8,
-            paddingBottom: 8 + insets.bottom,
-            marginHorizontal: 14,
-            marginBottom: 8,
+            paddingHorizontal: 4,
+            paddingTop: 6,
+            paddingBottom: 6,
             elevation: 0,
             shadowOpacity: 0,
           },
@@ -234,7 +249,7 @@ export default function BottomTab() {
           );
         })}
       </Tab.Navigator>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -266,7 +281,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   centerWrap: {
-    marginTop: -34,
+    marginTop: -28,
   },
   btn: {
     alignItems: 'center',

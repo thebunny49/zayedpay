@@ -1,6 +1,7 @@
 import React from 'react';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {defaultStackScreenOptions, getScreenTransitionOptions} from './Animations';
+import withAppScreen from './withAppScreen';
 //Screens
 import {
   ValidatePhrase,
@@ -81,14 +82,37 @@ const getWeb3BrowserScreen = () => {
   return module?.default || module;
 };
 
-const stackScreen = (name, component, options) => (
-  <RootStack.Screen
-    key={name}
-    name={name}
-    component={component}
-    options={{...getScreenTransitionOptions(name), ...options}}
-  />
-);
+/** Some screens are intentionally edge-to-edge. */
+const FULL_BLEED_SCREENS = new Set([
+  'Splash',
+  'Logout',
+  'Onboarding',
+  'Onboarding2',
+  'Web3Browser',
+]);
+
+const stackScreen = (name, component, options = {}) => {
+  const {safeArea, ...screenOptions} = options;
+  // Root cause fix:
+  // Auto-wrapping every screen with SafeAreaView caused double top insets
+  // on screens that already manage header/safe-area spacing themselves.
+  // Keep safe-area wrapping opt-in per screen.
+  const safeAreaConfigured = safeArea === true || typeof safeArea === 'object';
+  const useSafeArea =
+    safeAreaConfigured && !FULL_BLEED_SCREENS.has(name);
+  const resolvedComponent = useSafeArea
+    ? withAppScreen(component, typeof safeArea === 'object' ? safeArea : undefined)
+    : component;
+
+  return (
+    <RootStack.Screen
+      key={name}
+      name={name}
+      component={resolvedComponent}
+      options={{...getScreenTransitionOptions(name), ...screenOptions}}
+    />
+  );
+};
 
 const StackNavigator = () => {
   return (
@@ -164,7 +188,7 @@ const StackNavigator = () => {
       {stackScreen('ConnectOwnWallet', ConnectOwnWallet)}
       {stackScreen('AppScanner', AppScanner)}
 
-      {stackScreen('WalletHome', BottomTab)}
+      {stackScreen('WalletHome', BottomTab, {safeArea: false})}
       {stackScreen('SwapHome', SwapHome)}
       {stackScreen('Staking', Staking)}
       {stackScreen('StakingOverview', StakingOverview)}

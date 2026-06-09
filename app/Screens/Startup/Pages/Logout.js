@@ -1,5 +1,5 @@
 import React, {useContext, useEffect, useRef} from 'react';
-import {SafeAreaView, StyleSheet, ActivityIndicator} from 'react-native';
+import { StyleSheet, ActivityIndicator} from 'react-native';
 import themeContext from '../../../Global/Theme/themeContext';
 import {Images} from '../../../assets/Images/Images';
 import {useDispatch} from 'react-redux';
@@ -26,13 +26,13 @@ const Logout = props => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <ActivityIndicator
         animating={true}
         color={theme.background}
         size="large"
       />
-    </SafeAreaView>
+    </View>
   );
 };
 export default Logout;

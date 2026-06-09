@@ -6,7 +6,6 @@ import {
   FlatList,
   RefreshControl,
   ScrollView,
-  SafeAreaView,
   TextInput,
   ActivityIndicator,
   Alert,
@@ -1201,7 +1200,7 @@ export const Swap = props => {
   };
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
+    <View style={{flex: 1, backgroundColor: theme.background}}>
       <AppLoader loading={loader} />
       <ScrollView
         refreshControl={
@@ -2834,6 +2833,6 @@ export const Swap = props => {
           </View>
         </Modal>
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 };

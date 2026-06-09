@@ -6,7 +6,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
-import {SafeAreaView, Text, View, StyleSheet, ScrollView} from 'react-native';
+import { Text, View, StyleSheet, ScrollView} from 'react-native';
 import Toast from 'react-native-simple-toast';
 import {useSelector} from 'react-redux';
 import {
@@ -369,18 +369,7 @@ const WalletConnect = props => {
   };
 
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
+      <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader
           name={t('walletConnect.title')}
           leftImage={'backMain'}
@@ -447,9 +436,8 @@ const WalletConnect = props => {
               provider={provider}
             />
           )}
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 export default WalletConnect;
 

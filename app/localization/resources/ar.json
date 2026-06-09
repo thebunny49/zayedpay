@@ -295,7 +295,7 @@
     "swapDoneSuccess": "تمت المبادلة بنجاح",
     "searchTokens": "ابحث عن الرموز",
     "poweredByRango": "مدعوم من رانجو — أفضل مسار عبر منصات التداول والجسور",
-    "noRangoNetwork": "أضف إيثريوم أو BNB أو بوليجون (الشبكة الرئيسية) إلى محفظتك للمبادلة.",
+    "noRangoNetwork": "أضف إيثريوم أو BNB Smart Chain (الشبكة الرئيسية) إلى محفظتك للمبادلة.",
     "max": "الحد الأقصى",
     "rangoApiKeyHint": "أضف rangoApiKey إلى ملف .env لتفعيل مسارات رانجو. احصل على مفتاح مجاني من rango.exchange.",
     "rangoNotConfiguredTitle": "رانجو غير مُعدّ",

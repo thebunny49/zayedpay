@@ -1,5 +1,5 @@
 import React, {useContext} from 'react';
-import {SafeAreaView, Text, TouchableOpacity, View, Share} from 'react-native';
+import { Text, TouchableOpacity, View, Share} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
@@ -68,9 +68,7 @@ const TransactionStatus = () => {
   };
 
   return (
-    <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
+      <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader name={'Transaction Status'} leftImage={'backMain'} />
 
         <View style={{flex: 1, paddingHorizontal: 12, paddingTop: 12}}>
@@ -238,9 +236,8 @@ const TransactionStatus = () => {
             />
           </View>
         </View>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default TransactionStatus;

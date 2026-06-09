@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useState, useEffect} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   FlatList,
   TouchableWithoutFeedback,
   ActivityIndicator,
@@ -172,15 +171,8 @@ const SelectFiatCurrency = props => {
   };
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-
       <AppHeader name={t('fiat.title')} leftImage={'back'} />
-      <SafeAreaView
+      <View
         style={{
           flex: 1,
           backgroundColor: theme.background,
@@ -216,7 +208,7 @@ const SelectFiatCurrency = props => {
             keyExtractor={keyExtractor}
           />
         )}
-      </SafeAreaView>
+      </View>
     </>
   );
 };

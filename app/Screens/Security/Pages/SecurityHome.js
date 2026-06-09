@@ -1,5 +1,5 @@
 import React, {useContext, useState, useEffect, useMemo} from 'react';
-import {BackHandler, SafeAreaView, ScrollView, Text, View} from 'react-native';
+import {BackHandler, ScrollView, Text, View} from 'react-native';
 
 import {useFocusEffect} from '@react-navigation/native';
 import ReactNativeBiometrics, {
@@ -92,15 +92,8 @@ const SecurityHome = props => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-
       <AppHeader name={t('security.title')} leftImage={'back'} />
-      <SafeAreaView
+      <View
         style={{
           flex: 1,
           backgroundColor: theme.background,
@@ -231,7 +224,7 @@ const SecurityHome = props => {
             )}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </>
   );
 };

@@ -2,7 +2,6 @@ import React, {useContext, useState} from 'react';
 import {
   Dimensions,
   Image,
-  SafeAreaView,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -55,15 +54,8 @@ const ShowWalletPrivateKey = props => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-
       <AppHeader name={'Export Private Key'} leftImage={'walletDetails'} />
-      <SafeAreaView
+      <View
         style={{
           flex: 1,
           backgroundColor: theme.cardBackground,
@@ -240,7 +232,7 @@ const ShowWalletPrivateKey = props => {
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </>
   );
 };

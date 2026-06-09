@@ -2,7 +2,6 @@ import React, {useContext, useState} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   FlatList,
   TouchableOpacity,
@@ -60,11 +59,11 @@ const WalletList = props => {
   );
 
   const getWalletData = () => {
-    if (selectedWalletIndex.length != 0) {
-      setSelectedIndex(selectedWalletIndex);
-    } else {
-      setSelectedIndex(0);
-    }
+    const idx =
+      typeof selectedWalletIndex === 'number' && selectedWalletIndex >= 0
+        ? selectedWalletIndex
+        : 0;
+    setSelectedIndex(idx);
     setWalletDetails(walletList);
   };
 
@@ -186,9 +185,7 @@ const WalletList = props => {
   );
 
   return (
-    <>
-      <SafeAreaView style={style.topInset} />
-      <SafeAreaView style={style.screen}>
+      <View style={style.screen}>
         <AppMainHeader
           name={t('walletList.title')}
           leftImage={'backMain'}
@@ -212,9 +209,8 @@ const WalletList = props => {
             renderItem={renderWalletCard}
           />
         </View>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default WalletList;

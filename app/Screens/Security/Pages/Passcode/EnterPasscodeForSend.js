@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   BackHandler,
   StatusBar,
@@ -142,7 +141,7 @@ const EnterPasscodeForSend = props => {
   };
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <StatusBar
         barStyle={global?.themeData == false ? 'dark-content' : 'light-content'}
         backgroundColor={theme.background}
@@ -189,7 +188,7 @@ const EnterPasscodeForSend = props => {
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default EnterPasscodeForSend;

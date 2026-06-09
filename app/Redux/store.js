@@ -43,6 +43,7 @@ import {
   ETHContentReducer,
 } from './Reducers/DappWebReducer';
 import allowedPairReducer from './Reducers/allowedPairReducer';
+import appCacheReducer from './Reducers/appCacheReducer';
 
 const appReducer = combineReducers({
   walletDetailReducer: walletDetailReducer,
@@ -90,6 +91,7 @@ const appReducer = combineReducers({
     persistTokenSearchHistory,
     tokenSearchHistoryReducer,
   ),
+  appCacheReducer,
 });
 
 const initialState = appReducer({}, {});

@@ -1,6 +1,5 @@
 import React, {useContext, useMemo} from 'react';
 import {
-  SafeAreaView,
   Text,
   View,
   ScrollView,
@@ -52,18 +51,7 @@ const AboutUs = () => {
   );
 
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
+      <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader name={t('aboutUs.title')} leftImage={'backMain'} />
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={{marginHorizontal: 16, paddingBottom: 24}}>
@@ -203,9 +191,8 @@ const AboutUs = () => {
             </Text>
           </View>
         </ScrollView>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default AboutUs;

@@ -16,13 +16,13 @@ import {
   Text,
   FlatList,
   ActivityIndicator,
-  SafeAreaView,
   TouchableOpacity,
   StatusBar,
   Alert,
   BackHandler,
   Share,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {WebView} from 'react-native-webview';
 import Modal from 'react-native-modal';
 import {useNavigation} from '@react-navigation/native';
@@ -1282,14 +1282,7 @@ const Web3Browser = props => {
   };
 
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: theme.background,
-        }}
-      />
-      <SafeAreaView style={{flex: 1}}>
+    <SafeAreaView style={{flex: 1, backgroundColor: theme.background}} edges={['top', 'left', 'right']}>
         <StatusBar
           barStyle={theme.theme == 'dark' ? 'light-content' : 'dark-content'}
           backgroundColor={theme.background}
@@ -1670,8 +1663,7 @@ const Web3Browser = props => {
             <View style={{marginTop: 20}} />
           </SafeAreaView>
         </Modal>
-      </SafeAreaView>
-    </>
+    </SafeAreaView>
   );
 };
 

@@ -1,6 +1,5 @@
 import React, {useContext, useState} from 'react';
 import {
-  SafeAreaView,
   StyleSheet,
   View,
   Text,
@@ -35,9 +34,7 @@ const ImportWalletTab = props => {
   };
 
   return (
-    <>
-      <SafeAreaView style={{flex: 0, backgroundColor: Colors.PRIMARY}} />
-      <View style={{backgroundColor: theme.background}}>
+    <View style={{backgroundColor: theme.background}}>
         <View
           style={{
             flexDirection: 'row',
@@ -75,8 +72,7 @@ const ImportWalletTab = props => {
           </Text>
         </View>
         <View style={{marginTop: 10}} />
-      </View>
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <View style={{alignItems: 'center'}}>
           {importDetailsRedux.tokenType != 'BTC' && (
             <AppSegment
@@ -104,8 +100,8 @@ const ImportWalletTab = props => {
             evmType={importDetailsRedux.evmType}
           />
         )}
-      </SafeAreaView>
-    </>
+      </View>
+    </View>
   );
 };
 

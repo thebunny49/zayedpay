@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {SafeAreaView, StyleSheet, ActivityIndicator, View} from 'react-native';
+import { StyleSheet, ActivityIndicator, View} from 'react-native';
 import {WebView} from 'react-native-webview';
 import {Colors} from '../../../../Global/Theme/Colors';
 import isEmpty from '../../../../Global/Helper/isEmpty';
@@ -19,7 +19,7 @@ const WalletHistoryWebView = props => {
   };
 
   return (
-    <SafeAreaView style={styles.flexContainer}>
+    <View style={styles.flexContainer}>
       <AppHeader
         name={!isEmpty(title) ? title : 'Transaction History'}
         leftImage={'back'}
@@ -29,7 +29,7 @@ const WalletHistoryWebView = props => {
           uri: url,
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

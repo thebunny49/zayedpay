@@ -1,5 +1,5 @@
 import React, {useContext, useState, useEffect} from 'react';
-import {Text, View, SafeAreaView, StyleSheet, StatusBar} from 'react-native';
+import {Text, View, StyleSheet, StatusBar} from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
@@ -23,7 +23,7 @@ const SetPasscodeAfterCreate = props => {
   }, [enteredPin]);
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <StatusBar
         barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
         backgroundColor={theme.background}
@@ -59,7 +59,7 @@ const SetPasscodeAfterCreate = props => {
           </View>
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default SetPasscodeAfterCreate;

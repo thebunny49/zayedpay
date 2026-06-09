@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   ScrollView,
   Platform,
@@ -51,7 +50,7 @@ const WalletAddressList = props => {
   const filteredArray = filterUniqueAddresses(filteredTokenBasedWallets);
   console.log(walletaddress);
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <AppHeader name={'Address Book'} leftImage={'back'} />
       {!isEmpty(filteredArray) ? (
         <FlatList
@@ -120,7 +119,7 @@ const WalletAddressList = props => {
           </Text>
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 export default WalletAddressList;

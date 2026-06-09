@@ -1,5 +1,5 @@
 import React, {useEffect, useContext} from 'react';
-import {View, Text, Dimensions, SafeAreaView} from 'react-native';
+import {View, Text, Dimensions} from 'react-native';
 import {useNetInfo} from '@react-native-community/netinfo';
 import themeContext from '../Theme/themeContext';
 import {Fonts} from '../../assets/Fonts/Fonts';
@@ -14,7 +14,7 @@ const OfflineNotice = () => {
   useEffect(() => {}, [netInfo]);
 
   return (
-    <SafeAreaView style={{flex: 1}}>
+    <View style={{flex: 1}}>
       <View
         style={{
           flex: 1,
@@ -40,7 +40,7 @@ const OfflineNotice = () => {
           No Internet Connection
         </Text>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 export default OfflineNotice;

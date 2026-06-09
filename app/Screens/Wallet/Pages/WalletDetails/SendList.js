@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   FlatList,
   StyleSheet,
 } from 'react-native';
@@ -342,20 +341,9 @@ const SendList = props => {
   return (
     <>
       <AppLoader loading={loading} />
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
-
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
+      <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader name={'Send'} leftImage={'backMain'} />
-      <SafeAreaView
+      <View
         style={style.container}>
         <KeyboardAwareScrollView
           showsVerticalScrollIndicator={false}
@@ -385,8 +373,8 @@ const SendList = props => {
             ) : null}
           </View>
         </KeyboardAwareScrollView>
-      </SafeAreaView>
-      </SafeAreaView>
+      </View>
+      </View>
     </>
   );
 };

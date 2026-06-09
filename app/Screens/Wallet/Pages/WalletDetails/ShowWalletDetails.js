@@ -1,7 +1,6 @@
 import React, {useContext, useMemo, useState} from 'react';
 import {
   View,
-  SafeAreaView,
   Text,
   ScrollView,
   StyleSheet,
@@ -173,9 +172,7 @@ const ShowWalletDetails = props => {
   );
 
   return (
-    <>
-      <SafeAreaView style={styles.topInset} />
-      <SafeAreaView style={[styles.screen, {backgroundColor: theme.background}]}>
+      <View style={[styles.screen, {backgroundColor: theme.background}]}>
         <AppMainHeader name="Wallet" leftImage="backMain" />
 
         <ScrollView
@@ -414,9 +411,8 @@ const ShowWalletDetails = props => {
             </TouchableOpacity>
           </View>
         </Modal>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default ShowWalletDetails;

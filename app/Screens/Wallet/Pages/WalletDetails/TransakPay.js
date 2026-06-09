@@ -1,5 +1,5 @@
 import React, {useContext} from 'react';
-import {SafeAreaView, StyleSheet} from 'react-native';
+import { StyleSheet} from 'react-native';
 import TransakWebView from '@transak/react-native-sdk';
 import {WalletConstants} from '../../../../config/Wallet/WalletConstants';
 import {Colors} from '../../../../Global/Theme/Colors';
@@ -27,7 +27,7 @@ const TransakPay = props => {
   console.log(WalletConstants.transakKey, 'WalletConstants.transakKey+++');
 
   return (
-    <SafeAreaView style={styles.flexContainer}>
+    <View style={styles.flexContainer}>
       <AppHeader name={'Transak'} leftImage={'back'} />
       <TransakWebView
         queryParams={{
@@ -39,7 +39,7 @@ const TransakPay = props => {
         onTransakEventHandler={transakEventHandler}
         style={{flex: 1}}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -1,7 +1,6 @@
 import React, {useCallback, useContext, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -146,19 +145,19 @@ const TokenPositionsScreen = ({route, navigation}) => {
 
   if (!tokenConfig || !connected) {
     return (
-      <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+      <View style={[s.container, {backgroundColor: theme.background}]}>
         <AppMainHeader name={t('tokenStaking.positionsTitle')} leftImage="backMain" />
         <View style={s.emptyWrap}>
           <Text style={s.emptyText}>{t('tokenStaking.connectRequired')}</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   const accent = tokenConfig.accent || STAKING_COLORS.primary;
 
   return (
-    <SafeAreaView style={[s.container, {backgroundColor: theme.background}]}>
+    <View style={[s.container, {backgroundColor: theme.background}]}>
       <AppMainHeader
         name={t('tokenStaking.positionsTitle', {symbol: tokenConfig.symbol})}
         leftImage="backMain"
@@ -304,7 +303,7 @@ const TokenPositionsScreen = ({route, navigation}) => {
           </Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

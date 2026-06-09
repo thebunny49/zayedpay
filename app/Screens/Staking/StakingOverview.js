@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 import {ScrollView} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
@@ -193,7 +192,7 @@ const StakingOverview = () => {
       : `${projectedTotal.toFixed(4)} ${pool.symbol}`;
 
   return (
-    <SafeAreaView style={[styles.container, {backgroundColor: theme.background}]}>
+    <View style={[styles.container, {backgroundColor: theme.background}]}>
       <AppMainHeader name={t('stakingDetail.title')} leftImage={'backMain'} />
 
       <ScrollView
@@ -613,7 +612,7 @@ const StakingOverview = () => {
           </Pressable>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

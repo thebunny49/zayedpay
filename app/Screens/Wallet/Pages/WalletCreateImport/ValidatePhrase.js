@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {ScrollView, StyleSheet, Text, View, Pressable} from 'react-native';
 import {useNavigation, useRoute} from '@react-navigation/native';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSelector, useDispatch} from 'react-redux';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
 import isEmpty from '../../../../Global/Helper/isEmpty';
@@ -150,7 +150,7 @@ export default function ValidatePhrase() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.back} onPress={() => navigation.goBack()}>
           ←
@@ -241,7 +241,7 @@ export default function ValidatePhrase() {
           </Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

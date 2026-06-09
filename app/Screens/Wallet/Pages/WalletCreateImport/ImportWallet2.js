@@ -10,7 +10,7 @@ import {
   Image,
   Pressable,
 } from 'react-native';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {useDispatch} from 'react-redux';
 import {importWallet} from '../../../../Redux/Actions/importWalletAction';
@@ -70,7 +70,7 @@ const ImportWallet2 = props => {
   const screenBg = theme.background;
 
   return (
-    <SafeAreaView style={[s.screen, {backgroundColor: screenBg}]} edges={['top', 'left', 'right']}>
+    <View style={[s.screen, {backgroundColor: screenBg}]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={screenBg}
@@ -186,7 +186,7 @@ const ImportWallet2 = props => {
           ))}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 

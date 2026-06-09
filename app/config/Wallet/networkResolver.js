@@ -52,14 +52,30 @@ export function isPolygonLikeToken(item, customNetworks = []) {
     evm === 'MATIC' ||
     evm === 'POLYGON' ||
     sym === 'MATIC' ||
+    sym === 'POL' ||
     name.includes('polygon')
   ) {
     return true;
   }
-  return (
-    resolveChainIdForToken(item, customNetworks) === DEFAULT_CHAIN_IDS.MATIC &&
-    (item?.tokenType === 'ERC20' || sym === 'MATIC')
-  );
+
+  // Do not call resolveChainIdForToken here — it calls isPolygonLikeToken (infinite loop).
+  const custom = findCustomNetworkForToken(item, customNetworks);
+  if (custom?.chainId != null) {
+    const id = parseInt(custom.chainId, 10);
+    if (id === DEFAULT_CHAIN_IDS.MATIC) {
+      return item?.tokenType === 'ERC20' || sym === 'MATIC';
+    }
+    return false;
+  }
+
+  if (item?.chainId != null) {
+    const id = parseInt(item.chainId, 10);
+    if (id === DEFAULT_CHAIN_IDS.MATIC) {
+      return item?.tokenType === 'ERC20' || sym === 'MATIC';
+    }
+  }
+
+  return false;
 }
 
 export function findCustomNetworkForToken(item, customNetworks = []) {

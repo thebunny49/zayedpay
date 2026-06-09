@@ -6,7 +6,8 @@ import {
 } from '@react-navigation/native';
 import StackNavigator from './StackNavigator';
 import WalletConnectHost from '../Screens/Wallet/Pages/WalletConnect/WalletConnectHost';
-import {ActivityIndicator, SafeAreaView, View} from 'react-native';
+import {ActivityIndicator, StatusBar, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {EventRegister} from 'react-native-event-listeners';
 import themeContext from '../Global/Theme/themeContext';
 import theme from '../Global/Theme/theme';
@@ -39,22 +40,16 @@ const Routes = () => {
     setMode(status);
   };
 
+  const activeTheme = mode === true ? theme.dark : theme.light;
+
   return (
-    <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor:
-            mode === true ? theme.dark.background : theme.light.background,
-        }}
-      />
-      <SafeAreaView
-        style={{
-          flex: 1,
-          backgroundColor:
-            mode === true ? theme.dark.background : theme.light.background,
-        }}>
-        <themeContext.Provider value={mode === true ? theme.dark : theme.light}>
+    <SafeAreaProvider>
+      <themeContext.Provider value={activeTheme}>
+        <StatusBar
+          barStyle={mode === true ? 'light-content' : 'dark-content'}
+          backgroundColor={activeTheme.background}
+        />
+        <View style={{flex: 1, backgroundColor: activeTheme.background}}>
           <NavigationContainer theme={mode === true ? DarkTheme : DefaultTheme}>
             <Suspense
               fallback={
@@ -66,9 +61,9 @@ const Routes = () => {
               <WalletConnectHost />
             </Suspense>
           </NavigationContainer>
-        </themeContext.Provider>
-      </SafeAreaView>
-    </>
+        </View>
+      </themeContext.Provider>
+    </SafeAreaProvider>
   );
 };
 export default Routes;

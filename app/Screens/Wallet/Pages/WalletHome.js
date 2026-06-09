@@ -2,7 +2,6 @@ import React, {useContext, useState, useEffect, useRef, useMemo} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   AppState,
   BackHandler,
@@ -12,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   RefreshControl,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors} from '../../../Global/Theme/Colors';
 import themeContext from '../../../Global/Theme/themeContext';
 import Search from '../../../Global/Components/Search';
@@ -49,11 +49,17 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
+import {setHomeDappsCache} from '../../../Redux/Actions/appCacheAction';
+import {
+  CACHE_TTL,
+  isCacheFresh,
+} from '../../../Global/Helper/appCacheHelpers';
+import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
 
 let intervalId;
-let homeDappsSessionLoaded = false;
 
 const WalletHome = props => {
+  const insets = useSafeAreaInsets();
   const {t} = useTranslation();
   const {
     rowDirection,
@@ -80,6 +86,7 @@ const WalletHome = props => {
   const defaultCurrencyRedux = useSelector(
     state => state.defaultCurrencyReducer.defaultCurrency,
   );
+  const homeDappsCache = useSelector(state => state.appCacheReducer.homeDapps);
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
   const biometricStatus = useSelector(
     state => state.biometricReducer.biometricStatus,
@@ -228,12 +235,20 @@ const WalletHome = props => {
 
   useFocusEffect(
     React.useCallback(() => {
-      if (!homeDappsSessionLoaded) {
-        homeDappsSessionLoaded = true;
-        fetchHomeDapps();
+      const cached = homeDappsCache.items;
+      if (
+        cached?.length > 0 &&
+        isCacheFresh(homeDappsCache.fetchedAt, CACHE_TTL.HOME_DAPPS)
+      ) {
+        setHomeDapps(cached);
+        return () => {};
       }
+      if (cached?.length > 0) {
+        setHomeDapps(cached);
+      }
+      fetchHomeDapps();
       return () => {};
-    }, []),
+    }, [homeDappsCache.fetchedAt, homeDappsCache.items]),
   );
 
   // Stale-while-revalidate: show Redux cache immediately, refresh in background.
@@ -426,6 +441,7 @@ const WalletHome = props => {
 
       if (topFive.length > 0) {
         setHomeDapps(topFive);
+        dispatch(setHomeDappsCache(topFive));
       }
     } catch (e) {
       console.log(e, 'err on fetchHomeDapps');
@@ -507,7 +523,7 @@ const WalletHome = props => {
   );
 
   return (
-    <SafeAreaView
+    <View
       style={{
         flex: 1,
         backgroundColor: theme.background,
@@ -536,7 +552,7 @@ const WalletHome = props => {
             />
           ) : undefined
         }
-        contentContainerStyle={{paddingBottom: 100}}>
+        contentContainerStyle={{paddingBottom: getTabBarClearance(insets)}}>
         {tabIndex?.index == 0 && isHeader && (
           <HomeHeader
             filterdData={filterdData?.length}
@@ -918,7 +934,7 @@ const WalletHome = props => {
           />
         )}
       </>
-    </SafeAreaView>
+    </View>
   );
 };
 

@@ -2,7 +2,6 @@ import React, {useEffect, useState, useContext} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   ScrollView,
   BackHandler,
@@ -107,9 +106,7 @@ const ShowWalletPhrase = props => {
   };
 
   return (
-    <>
-      <SafeAreaView style={style.topInset} />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <AppMainHeader name="Recovery phrase" leftImage="walletDetails" />
 
         <ScrollView
@@ -198,9 +195,8 @@ const ShowWalletPhrase = props => {
             )}
           </View>
         </ScrollView>
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default ShowWalletPhrase;

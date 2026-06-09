@@ -2,7 +2,6 @@ import React, {useContext, useState, useRef, useEffect} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   Image,
   TouchableOpacity,
   FlatList,
@@ -451,7 +450,7 @@ const AddCustomToken = props => {
   const networkCapId = getCapIdForSymbol(networkIconSymbol);
 
   return (
-    <SafeAreaView
+    <View
       style={{
         flex: 1,
         backgroundColor: theme.background,
@@ -1005,7 +1004,7 @@ const AddCustomToken = props => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 

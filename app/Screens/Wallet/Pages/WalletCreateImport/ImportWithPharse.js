@@ -2,7 +2,6 @@ import React, {useEffect, useContext, useState} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   TouchableWithoutFeedback,
   StyleSheet,
   ScrollView,
@@ -155,7 +154,7 @@ const ImportWithPharse = props => {
   }
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <ScrollView>
         <View style={style.viewStyle}>
           <AppInput
@@ -270,7 +269,7 @@ const ImportWithPharse = props => {
           }}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 

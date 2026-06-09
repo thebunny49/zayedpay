@@ -7,7 +7,6 @@ import {
   RefreshControl,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   TextInput,
   ActivityIndicator,
   Alert,
@@ -1552,7 +1551,7 @@ const Swap = props => {
   };
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: theme.background}}>
+    <View style={{flex: 1, backgroundColor: theme.background}}>
       <AppLoader loading={loader} />
       <KeyboardAwareScrollView
         refreshControl={
@@ -3199,7 +3198,7 @@ const Swap = props => {
           </View>
         </Modal>
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 };
 const myStyle = theme =>

@@ -2,7 +2,6 @@ import React, {useState, useContext, useEffect, useRef} from 'react';
 import {
   Text,
   View,
-  SafeAreaView,
   StyleSheet,
   StatusBar,
   TouchableOpacity,
@@ -184,7 +183,7 @@ const AppScanner = props => {
   }
 
   return (
-    <SafeAreaView style={style.container}>
+    <View style={style.container}>
       <StatusBar
         barStyle={'light-content'}
         backgroundColor={theme.background}
@@ -287,7 +286,7 @@ const AppScanner = props => {
           </View>
         }
       />
-    </SafeAreaView>
+    </View>
   );
 };
 

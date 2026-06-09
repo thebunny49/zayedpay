@@ -2,7 +2,6 @@ import React, {useCallback, useContext, useEffect, useState} from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   FlatList,
   TouchableWithoutFeedback,
@@ -633,14 +632,8 @@ const WalletHistory = props => {
 
   return (
     <>
-      <SafeAreaView
-        style={{
-          flex: 0,
-          backgroundColor: Colors.PRIMARY,
-        }}
-      />
       <AppMainHeader name={screenTitle} leftImage={'backMain'} />
-      <SafeAreaView
+      <View
         style={{
           flex: 1,
           backgroundColor: theme.theme == 'dark' ? '#0F1115' : '#F6F8FC',
@@ -678,7 +671,7 @@ const WalletHistory = props => {
             )
           }
         />
-      </SafeAreaView>
+      </View>
     </>
   );
 };

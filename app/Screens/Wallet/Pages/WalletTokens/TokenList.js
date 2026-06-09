@@ -9,7 +9,6 @@ import React, {
 import {
   Text,
   View,
-  SafeAreaView,
   FlatList,
   StyleSheet,
   RefreshControl,
@@ -440,9 +439,7 @@ const TokenList = props => {
   );
 
   return (
-    <>
-      <SafeAreaView style={style.topSafeArea} />
-      <SafeAreaView style={style.container}>
+      <View style={style.container}>
         <AppMainHeader
           name={'Manage Assets'}
           leftImage={'backMain'}
@@ -474,9 +471,8 @@ const TokenList = props => {
             />
           }
         />
-      </SafeAreaView>
-    </>
-  );
+      </View>
+    );
 };
 
 export default TokenList;
