@@ -19,10 +19,12 @@ import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {useFocusEffect} from '@react-navigation/native';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
+import {useTranslation} from 'react-i18next';
 
 const WalletReceive = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
   const [walletData, setWalletData] = useState('');
   const winWidth = Dimensions.get('window').width;
 
@@ -55,7 +57,7 @@ const WalletReceive = props => {
       Clipboard.setString(walletData);
     }
 
-    Toast.show('Address Copied!!');
+    Toast.show(t('walletReceive.addressCopied'));
   };
 
   const onShare = async () => {
@@ -80,7 +82,10 @@ const WalletReceive = props => {
   return (
       <View style={{flex: 1, backgroundColor: theme.background}}>
         <AppMainHeader
-          name={`Receive ${walletDetailsFromRedux?.currencySymbol} (${walletDetailsFromRedux?.tokenType})`}
+          name={t('walletReceive.title', {
+            symbol: walletDetailsFromRedux?.currencySymbol || '',
+            tokenType: walletDetailsFromRedux?.tokenType || '',
+          })}
           leftImage={'backMain'}
         />
         <View
@@ -116,7 +121,7 @@ const WalletReceive = props => {
                 color: theme.primary,
                 marginBottom: 10,
               }}>
-              Your Wallet Address
+              {t('walletReceive.walletAddressTitle')}
             </Text>
             <View
               style={{
@@ -181,7 +186,9 @@ const WalletReceive = props => {
                 fontSize: 11,
                 color: Colors.BLACK,
               }}>
-              Only send {walletDetailsFromRedux.currencySymbol} to this address.
+              {t('walletReceive.sendOnlyWarning', {
+                symbol: walletDetailsFromRedux.currencySymbol || '',
+              })}
             </Text>
           </View>
           <View
@@ -202,7 +209,7 @@ const WalletReceive = props => {
               backgroundColor={theme.primary}
               fontColor={Colors.WHITE}
               fontFamily={Fonts.Bold}
-              value={'Copy Address'}
+              value={t('walletReceive.copyAddress')}
               onPress={() => copyAddress()}
             />
             <TouchableOpacity

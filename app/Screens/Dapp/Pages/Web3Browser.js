@@ -635,8 +635,8 @@ const Web3Browser = props => {
         postMessageToWebView({id, result: null});
         setTimeout(() => webview.current?.reload(), 300);
       } else {
-        Toast.show('Check your selected network!');
-        handleReject(id, 'Unsupported chain');
+        Toast.show(t('dapps.browser.checkSelectedNetwork'));
+        handleReject(id, t('dapps.browser.unsupportedChain'));
       }
       return;
     }
@@ -732,7 +732,10 @@ const Web3Browser = props => {
 
   const rejectDappConnection = () => {
     if (pendingConnectPayload?.id != null) {
-      handleReject(pendingConnectPayload.id, 'User rejected connection');
+      handleReject(
+        pendingConnectPayload.id,
+        t('dapps.browser.userRejectedConnection'),
+      );
     }
     setApproveModalVisible(false);
     setPendingConnectPayload(null);
@@ -928,16 +931,20 @@ const Web3Browser = props => {
             const result = {id, result: hash};
             //postMessageToWebView(result);
 
-            Alert.alert('Success', 'Transaction Completed.', [
+            Alert.alert(
+              t('dapps.browser.transactionSuccessTitle'),
+              t('dapps.browser.transactionCompleted'),
+              [
               {
-                text: 'OK',
+                text: t('common.ok'),
                 onPress: () => {
                   // webview.current.reload();
                   // webview.current.injectJavaScript(jsCode);
                   postMessageToWebView(result);
                 },
               },
-            ]);
+              ],
+            );
           })
           .on('error', error => {
             console.log('sendSignedTransaction error: ', error);
@@ -1028,7 +1035,7 @@ const Web3Browser = props => {
     if (!web3) {
       return;
     }
-    const network = 'Mainnet';
+    const network = t('dapps.browser.mainnet');
     const from = web3.utils.toChecksumAddress(address, networkId);
     const to = web3.utils.toChecksumAddress(txData.to, networkId);
     setModalView(
@@ -1055,7 +1062,7 @@ const Web3Browser = props => {
     if (!web3) {
       return;
     }
-    const network = 'Mainnet';
+    const network = t('dapps.browser.mainnet');
     const from = web3.utils.toChecksumAddress(address, networkId);
     const to = web3.utils.toChecksumAddress(txData.to, networkId);
 
@@ -1169,7 +1176,7 @@ const Web3Browser = props => {
             fontSize: 12,
             textAlign: 'center',
           }}>
-          Please Wait..
+          {t('dapps.browser.pleaseWait')}
         </Text>
       </View>
     );
@@ -1420,7 +1427,7 @@ const Web3Browser = props => {
                 width: '100%',
               }}>
               <Searchbar
-                placeholder="Search Network"
+                placeholder={t('dapps.browser.searchNetworkPlaceholder')}
                 style={{
                   backgroundColor: theme.background,
                   alignSelf: 'center',
@@ -1479,7 +1486,7 @@ const Web3Browser = props => {
                       fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
-                    No Network Found!
+                    {t('dapps.browser.noNetworkFound')}
                   </Text>
                 </View>
               )}
@@ -1616,7 +1623,7 @@ const Web3Browser = props => {
                       fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
-                    View your wallet balance and activity.
+                    {t('dapps.browser.connectPermissionBalance')}
                   </Text>
                 </View>
                 <View
@@ -1640,7 +1647,7 @@ const Web3Browser = props => {
                       fontFamily: FONT_BOLD,
                       color: theme.text,
                     }}>
-                    Request approval for transactions.
+                    {t('dapps.browser.connectPermissionApproval')}
                   </Text>
                 </View>
               </View>

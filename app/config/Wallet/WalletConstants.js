@@ -20,7 +20,7 @@ const MAINNET = {
   BNB_RPC: 'https://bsc-dataseed.binance.org/',
   TRX_RPC: 'https://api.trongrid.io',
   UPRO_RPC: 'https://mainnet-rpc.ultraproscan.io',
-  MATIC_RPC: 'https://polygon-rpc.com',
+  MATIC_RPC: 'https://polygon-bor-rpc.publicnode.com',
   AVAX_RPC: 'https://api.avax.network/ext/bc/C/rpc',
   ETH_EXPLORER: 'https://etherscan.io/tx/',
   BSC_EXPLORER: 'https://bscscan.com/tx/',

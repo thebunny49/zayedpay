@@ -44,11 +44,18 @@ import {
   isWalletListCacheValid,
   parseTokenFiatPrice,
 } from '../../../Global/Helper/walletBalanceFetch';
+import {
+  findFirstVisibleWalletIndex,
+  isWalletHidden,
+  isWalletLocked,
+} from '../../../Global/Helper/walletVisibilityHelpers';
+import Toast from 'react-native-simple-toast';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
+import DappIcon from '../../../Global/Components/DappIcon';
 
 let intervalId;
 const getTabBarClearance = insets => 100 + (insets?.bottom || 0);
@@ -60,10 +67,9 @@ const WalletHome = props => {
     rowDirection,
     textAlign: rtlTextAlign,
     writingDirection,
-    isRtl,
   } = useDirection();
-  const tabGradientStart = isRtl ? {x: 1, y: 0.5} : {x: 0, y: 0.5};
-  const tabGradientEnd = isRtl ? {x: 0, y: 0.5} : {x: 1, y: 0.5};
+  const tabGradientStart = {x: 0, y: 0.5};
+  const tabGradientEnd = {x: 1, y: 0.5};
   const tabList = [
     {id: 0, name: t('walletHome.tabs.tokens')},
     {id: 1, name: t('walletHome.tabs.dapps')},
@@ -294,6 +300,13 @@ const WalletHome = props => {
     if (index === selectedWalletIndex) {
       return;
     }
+    if (isWalletHidden(walletDetails[index])) {
+      return;
+    }
+    if (isWalletLocked(walletDetails[index])) {
+      Toast.show(t('walletList.lockedSwitchBlocked'));
+      return;
+    }
     dispatch(setWalletIndex(index));
     clearFiatPriceCache();
     lastTokensFingerprintRef.current = getWalletTokensFingerprint(
@@ -337,6 +350,20 @@ const WalletHome = props => {
   useEffect(() => {
     getFiatBalance(selectedWallet);
   }, [selectedWallet]);
+
+  useEffect(() => {
+    const activeWallet = walletDetails?.[selectedWalletIndex];
+    if (!activeWallet || !isWalletHidden(activeWallet)) {
+      return;
+    }
+    const nextIndex = findFirstVisibleWalletIndex(
+      walletDetails,
+      selectedWalletIndex,
+    );
+    if (nextIndex !== selectedWalletIndex) {
+      dispatch(setWalletIndex(nextIndex));
+    }
+  }, [dispatch, selectedWalletIndex, walletDetails]);
 
   //get DefaultCurrency from db
   const getDefaultCurrency = () => {
@@ -460,17 +487,12 @@ const WalletHome = props => {
         alignItems: 'center',
         overflow: 'hidden',
       }}>
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          backgroundColor: item.iconBg,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}>
-        <Text style={{fontSize: 18}}>{item.iconLabel}</Text>
-      </View>
+      <DappIcon
+        appimage={item?.appimage}
+        size={36}
+        borderRadius={10}
+        iconSize={18}
+      />
       <Text
         numberOfLines={1}
         style={{
@@ -485,7 +507,7 @@ const WalletHome = props => {
       </Text>
       <Icon
         type={AppIcons.Feather}
-        name={isRtl ? 'chevron-left' : 'chevron-right'}
+        name={'chevron-right'}
         size={18}
         color={theme.theme === 'dark' ? Colors.WHITE : '#9CA3AF'}
       />
@@ -670,30 +692,9 @@ const WalletHome = props => {
             <View
               style={{
                 flexDirection: 'row',
-                direction: 'ltr',
                 alignItems: 'center',
                 marginTop: 10,
               }}>
-            
-              {tabIndex?.index == 0 && SelectBTN === 0 && isRtl && (
-                <TouchableOpacity
-                  onPress={() => {
-                    props.navigation.navigate('TokenList');
-                  }}
-                  style={{
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginEnd: 4,
-                  }}>
-                  <Image
-                    source={
-                      theme.theme != 'dark' ? Images.Filter_Home : Images.FiterDark
-                    }
-                    style={{width: 50, height: 50}}
-                    resizeMode="contain"
-                  />
-                </TouchableOpacity>
-              )}
               {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <View style={{flex: 1, marginHorizontal: 10}}>
                   <TouchableOpacity
@@ -719,7 +720,7 @@ const WalletHome = props => {
                   </TouchableOpacity>
                 </View>
               )}
-              {tabIndex?.index == 0 && SelectBTN === 0 && !isRtl && (
+              {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <TouchableOpacity
                   onPress={() => {
                     props.navigation.navigate('TokenList');
@@ -729,10 +730,9 @@ const WalletHome = props => {
                     justifyContent: 'center',
                     marginEnd: 4,
                   }}>
-                    <View
+                  <View
                     style={{
                       width: 50,
-                      
                       height: 50,
                       borderRadius: 25,
                       alignItems: 'center',
@@ -740,17 +740,16 @@ const WalletHome = props => {
                       backgroundColor:
                         theme.theme == 'dark' ? '#1F2937' : '#EFF3F8',
                     }}>
-                  <Icon
-                    type={AppIcons.Feather}
-                    name={'filter'}
-                    size={20}
-                    color={theme.theme == 'dark' ? Colors.WHITE : Colors.PRIMARY}
-                  />
+                    <Icon
+                      type={AppIcons.Feather}
+                      name={'filter'}
+                      size={20}
+                      color={theme.theme == 'dark' ? Colors.WHITE : Colors.PRIMARY}
+                    />
                   </View>
-                 
                 </TouchableOpacity>
               )}
-              {tabIndex?.index == 0 && SelectBTN === 0 && !isRtl && (
+              {tabIndex?.index == 0 && SelectBTN === 0 && (
                 <TouchableOpacity
                    onPress={() => {
                     props.navigation.navigate('WalletActivity');

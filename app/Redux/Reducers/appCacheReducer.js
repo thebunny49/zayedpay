@@ -9,6 +9,7 @@ import {
   SET_HOME_DAPPS_CACHE,
   INVALIDATE_WALLET_ACTIVITY_CACHE,
 } from '../Actions/types';
+import {sortCategoriesWithAllFirst} from '../../Global/Helper/dappDataHelpers';
 
 const initialState = {
   dapp: {
@@ -45,7 +46,7 @@ const appCacheReducer = (state = initialState, action) => {
         ...state,
         dapp: {
           ...state.dapp,
-          categories: action.data || [],
+          categories: sortCategoriesWithAllFirst(action.data || []),
           categoriesFetchedAt: Date.now(),
         },
       };

@@ -1,8 +1,8 @@
 import React, {useContext, useState} from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {ScrollView, Text, View, Image, StyleSheet} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
-import {Colors} from '../../../Global/Theme/Colors';
+import {getTabBarScrollClearance} from '../../../Navigations/BottomTab/tabBarLayout';
+import {useIsBottomTabScreen} from '../../../Navigations/BottomTab/useIsBottomTabScreen';
 import themeContext from '../../../Global/Theme/themeContext';
 import {useFocusEffect} from '@react-navigation/native';
 import {Fonts} from '../../../assets/Fonts/Fonts';
@@ -14,14 +14,31 @@ import {useTranslation} from 'react-i18next';
 import LanguageSwitcher from '../../../localization/LanguageSwitcher';
 import {useDirection} from '../../../localization/DirectionProvider';
 import SettingsListRow from '../Components/SettingsListRow';
+import SettingsSection from '../Components/SettingsSection';
+import AppTouchable from '../../../Global/Components/AppTouchable';
+import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
+import LinearGradient from 'react-native-linear-gradient';
+
+const ICON_BACKGROUNDS = {
+  wallet: '#DBEAFE',
+  security: '#FEF3C7',
+  currency: '#DCFCE7',
+  language: '#E0E7FF',
+  query: '#F3E8FF',
+  connect: '#E0F2FE',
+  about: '#FCE7F3',
+};
 
 const SettingsHome = props => {
   const insets = useSafeAreaInsets();
-  const isInBottomTab =
-    props.navigation.getParent()?.getState?.()?.type === 'tab';
+  const isInBottomTab = useIsBottomTabScreen();
+  const scrollBottomPadding = isInBottomTab
+    ? getTabBarScrollClearance(insets)
+    : insets.bottom + 24;
   const theme = useContext(themeContext);
   const {t} = useTranslation();
-  const {textAlign, writingDirection, isRtl} = useDirection();
+  const {textAlign, writingDirection, isRtl, rowDirection} = useDirection();
+  const isDark = theme.theme === 'dark';
 
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
@@ -46,61 +63,81 @@ const SettingsHome = props => {
     setWalletDetails(walletList[idx] || walletList[0] || []);
   };
 
-  const cardStyle = {
-    marginTop: 10,
-    backgroundColor: theme.PrimaryCardColor,
-    elevation: 1,
-    shadowColor: Colors.GREY,
-    shadowOffset: {width: 0, height: 2},
-  };
+  const screenBg = isDark ? theme.background : '#F5F7FA';
+  const cardBg = isDark ? theme.PrimaryCardColor : '#FFFFFF';
+  const sectionTitleColor = isDark ? theme.greenText : '#64748B';
+  const sectionBorderColor = isDark ? '#1F2937' : '#E5E7EB';
+  const walletName =
+    walletDetails?.length !== 0
+      ? walletDetails?.[0]?.walletName?.slice(0, 24)
+      : t('settings.walletTitle');
 
   return (
-    <View
-      style={{flex: 1, backgroundColor: theme.background}}>
+    <View style={[styles.screen, {backgroundColor: screenBg}]}>
       <AppMainHeader name={t('settings.title')} leftImage={'backMain'} />
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View
-          style={{
-            marginHorizontal: 10,
-            paddingBottom: isInBottomTab
-              ? getTabBarClearance(insets)
-              : insets.bottom + 24,
-          }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {paddingBottom: scrollBottomPadding},
+        ]}>
+        <View style={styles.content}>
+          <AppTouchable
+            onPress={() => props.navigation.navigate('WalletList')}
+            style={styles.walletHeroTouch}>
+            <LinearGradient
+              colors={['#0133A0', '#0459BA', '#0774CC']}
+              start={{x: 0, y: 0.5}}
+              end={{x: 1, y: 0.5}}
+              style={[styles.walletHero, {flexDirection: rowDirection}]}>
+              <View
+                style={[
+                  styles.walletHeroIcon,
+                  {backgroundColor: 'rgba(255,255,255,0.18)'},
+                ]}>
+                <Image
+                  source={Images.Wallet}
+                  style={styles.walletHeroImage}
+                  resizeMode="contain"
+                />
+              </View>
+              <View style={styles.walletHeroText}>
+                <Text style={[styles.walletHeroLabel, {textAlign}]}>
+                  {t('settings.walletTitle')}
+                </Text>
+                <Text
+                  style={[styles.walletHeroName, {textAlign}]}
+                  numberOfLines={1}>
+                  {walletName}
+                </Text>
+              </View>
+              <Icon
+                type={AppIcons.Feather}
+                name={isRtl ? 'chevron-left' : 'chevron-right'}
+                color="#FFFFFF"
+                size={22}
+              />
+            </LinearGradient>
+          </AppTouchable>
+
+          <SettingsSection
+            title={t('settings.preference')}
+            textAlign={textAlign}
+            writingDirection={writingDirection}
+            titleColor={sectionTitleColor}
+            cardColor={cardBg}
+            borderColor={sectionBorderColor}
+            style={styles.firstSection}>
             <SettingsListRow
-              isRtl={isRtl}
-              onPress={() => props.navigation.navigate('WalletList')}
-              theme={theme}
-              title={t('settings.walletTitle')}
-              subtitle={
-                walletDetails?.length !== 0
-                  ? walletDetails?.[0]?.walletName?.slice(0, 20)
-                  : undefined
-              }
-              iconSource={Images.Wallet}
-              darkIconSource={Images.DarkWallet}
-              style={cardStyle}
-            />
-
-            <View style={{marginTop: 15, marginHorizontal: 10}}>
-              <Text
-                style={{
-                  fontFamily: Fonts.semiBold,
-                  color: theme.text,
-                  fontSize: 14,
-                  textAlign,
-                  writingDirection,
-                }}>
-                {t('settings.preference')}
-              </Text>
-            </View>
-
-            {/* <SettingsListRow
               isRtl={isRtl}
               theme={theme}
               title={t('settings.languageLabel')}
               subtitle={t('settings.languageDescription')}
               iconSource={Images.Appearances}
               darkIconSource={Images.DarkAppearance}
+              iconBg={ICON_BACKGROUNDS.language}
+              inGroup
               leading={
                 <View
                   style={{
@@ -110,9 +147,7 @@ const SettingsHome = props => {
                   <LanguageSwitcher compact />
                 </View>
               }
-              style={cardStyle}
-            /> */}
-
+            />
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('SecurityHome')}
@@ -121,9 +156,9 @@ const SettingsHome = props => {
               subtitle={t('settings.securityDescription')}
               iconSource={Images.security}
               darkIconSource={Images.DarkSecurity}
-              style={cardStyle}
+              iconBg={ICON_BACKGROUNDS.security}
+              inGroup
             />
-
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('SelectFiatCurrency')}
@@ -132,9 +167,19 @@ const SettingsHome = props => {
               subtitle={t('settings.currencyDescription')}
               iconSource={Images.Currencys}
               darkIconSource={Images.DarkCurreny}
-              style={cardStyle}
+              iconBg={ICON_BACKGROUNDS.currency}
+              inGroup
+              isLast
             />
+          </SettingsSection>
 
+          <SettingsSection
+            title={t('settings.supportSection')}
+            textAlign={textAlign}
+            writingDirection={writingDirection}
+            titleColor={sectionTitleColor}
+            cardColor={cardBg}
+            borderColor={sectionBorderColor}>
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('Support')}
@@ -143,10 +188,10 @@ const SettingsHome = props => {
               subtitle={t('settings.queryDescription')}
               iconSource={Images.Query}
               darkIconSource={Images.DarkQuery}
-              style={{...cardStyle, shadowColor: theme.greenText}}
+              iconBg={ICON_BACKGROUNDS.query}
+              inGroup
             />
-
-            <SettingsListRow
+            {/* <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('ConnectOwnWallet')}
               theme={theme}
@@ -154,9 +199,9 @@ const SettingsHome = props => {
               subtitle={t('settings.blankScreenDescription')}
               iconSource={Images.walletConnect}
               darkIconSource={Images.DarkWalletConnect}
-              style={cardStyle}
-            />
-
+              iconBg={ICON_BACKGROUNDS.connect}
+              inGroup
+            /> */}
             <SettingsListRow
               isRtl={isRtl}
               onPress={() => props.navigation.navigate('AboutUs')}
@@ -165,12 +210,72 @@ const SettingsHome = props => {
               subtitle={t('settings.aboutUsDescription')}
               iconSource={Images.About}
               darkIconSource={Images.DarkAbout}
-              style={{...cardStyle, shadowColor: theme.greenText}}
+              iconBg={ICON_BACKGROUNDS.about}
+              inGroup
+              isLast
             />
-          </View>
-        </ScrollView>
+          </SettingsSection>
+        </View>
+      </ScrollView>
     </View>
   );
 };
 
 export default SettingsHome;
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  content: {
+    marginHorizontal: 16,
+  },
+  firstSection: {
+    marginTop: 8,
+  },
+  walletHeroTouch: {
+    marginTop: 12,
+    borderRadius: 18,
+    overflow: 'hidden',
+    marginBottom:10
+  },
+  walletHero: {
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    borderRadius: 18,
+    alignItems: 'center',
+  },
+  walletHeroIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  walletHeroImage: {
+    width: 28,
+    height: 28,
+    tintColor: '#FFFFFF',
+  },
+  walletHeroText: {
+    flex: 1,
+    marginHorizontal: 14,
+  },
+  walletHeroLabel: {
+    fontFamily: Fonts.Medium,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.82)',
+  },
+  walletHeroName: {
+    marginTop: 4,
+    fontFamily: Fonts.Bold,
+    fontSize: 18,
+    color: '#FFFFFF',
+  },
+});

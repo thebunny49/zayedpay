@@ -27,8 +27,8 @@ import AppTouchable from '../../../Global/Components/AppTouchable';
 import {parseTokenFiatPrice} from '../../../Global/Helper/walletBalanceFetch';
 import {isTestnetToken} from '../../../config/Wallet/networkResolver';
 
-/** LTR row box — child order is set explicitly so RTL does not double-mirror. */
-const ROW_LTR = {flexDirection: 'row', direction: 'ltr'};
+/** LTR row box — child order is explicit and stable. */
+const ROW_LTR = {flexDirection: 'row'};
 
 const HomeCurrencyList = props => {
   const {t} = useTranslation();
@@ -37,7 +37,6 @@ const HomeCurrencyList = props => {
     writingDirection,
     valueTextAlign,
     numericWritingDirection,
-    isRtl,
   } = useDirection();
   const {
     filterdData,
@@ -190,19 +189,9 @@ const HomeCurrencyList = props => {
         }}
         style={{borderRadius: 14, overflow: 'hidden'}}>
         <View style={[styles.assetCard, ROW_LTR]}>
-          {isRtl ? (
-            <>
-              {amountCol}
-              {infoCol}
-              {iconCol}
-            </>
-          ) : (
-            <>
-              {iconCol}
-              {infoCol}
-              {amountCol}
-            </>
-          )}
+          {iconCol}
+          {infoCol}
+          {amountCol}
         </View>
       </AppTouchable>
     );

@@ -35,7 +35,7 @@ const LanguageSwitcher = ({containerStyle, compact = false}) => {
         containerStyle,
       ]}>
       {/* <Text style={[styles.label, compact && styles.compactLabel]}>{t('common.language')}</Text> */}
-      <AppRow style={[styles.selectorWrap, {direction: 'ltr'}]}>
+      <AppRow style={styles.selectorWrap}>
         <TouchableOpacity
           activeOpacity={0.85}
           style={[styles.optionButton, currentLanguage === 'en' && styles.optionButtonActive]}

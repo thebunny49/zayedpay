@@ -9,12 +9,14 @@ import AppPasscode from '../../../../Global/Components/AppPasscode';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import {useDispatch, useSelector} from 'react-redux';
 import {setPasscode} from '../../../../Redux/Actions/walletDetailsAction';
+import {useTranslation} from 'react-i18next';
 
 const DisablePasscode = props => {
   //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
   const dispatch = useDispatch();
+  const {t} = useTranslation();
   const [enteredPin, setEnteredPin] = useState('');
   const [yourPasscode, setYourPasscode] = useState('');
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
@@ -30,18 +32,18 @@ const DisablePasscode = props => {
     if (enteredPin.length == 6) {
       if (yourPasscode != enteredPin) {
         setEnteredPin('');
-        Toast.show('Enter correct old passcode!');
+        Toast.show(t('security.disablePasscode.oldPasscodeMismatch'));
       } else if (yourPasscode == enteredPin) {
         deletePasscode();
       }
     }
-  }, [enteredPin]);
+  }, [enteredPin, t, yourPasscode]);
 
   //local db to delete passcode
   const deletePasscode = () => {
     dispatch(setPasscode(''));
     console.log('delete passcode called');
-    Toast.show('Passcode Disabled Successfully!');
+    Toast.show(t('security.disablePasscode.disabledSuccess'));
     props.navigation.navigate('SecurityHome');
   };
 
@@ -66,17 +68,19 @@ const DisablePasscode = props => {
               size={28}
             />
           </View>
-          <Text style={style.title}>Disable Passcode</Text>
+          <Text style={style.title}>{t('security.disablePasscode.title')}</Text>
           <Text style={style.subtitle}>
-            Enter your current 6-digit passcode to continue.
+            {t('security.disablePasscode.subtitle')}
           </Text>
         </View>
 
         <View style={style.passcodeSection}>
           <Text style={style.progressLabel}>
-            Enter 6 digits {enteredPin?.length > 0 ? `(${enteredPin.length}/6)` : ''}
+            {t('security.disablePasscode.progress', {count: enteredPin?.length || 0})}
           </Text>
-          <Text style={style.helperText}>Your passcode will be removed after verification.</Text>
+          <Text style={style.helperText}>
+            {t('security.disablePasscode.helper')}
+          </Text>
           <View style={style.passcodeWrap}>
             <AppPasscode
               setPin={setEnteredPin}

@@ -6,6 +6,8 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
+import ToggleSwitch from 'toggle-switch-react-native';
+import Toast from 'react-native-simple-toast';
 import {Colors} from '../../../../Global/Theme/Colors';
 import themeContext from '../../../../Global/Theme/themeContext';
 import Modal from 'react-native-modal';
@@ -21,17 +23,21 @@ import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import AppTouchable from '../../../../Global/Components/AppTouchable';
 import isEmpty from '../../../../Global/Helper/isEmpty';
+import {updateObjectProperty} from '../../../../Global/Helper/HelperJSFunc';
 import {
-  checkArraysEqual,
-  updateObjectProperty,
-} from '../../../../Global/Helper/HelperJSFunc';
+  countVisibleWallets,
+  findFirstVisibleWalletIndex,
+  isWalletLocked,
+} from '../../../../Global/Helper/walletVisibilityHelpers';
 import {useDirection} from '../../../../localization/DirectionProvider';
+import {useTranslation} from 'react-i18next';
 
-const ROW_LTR = {flexDirection: 'row', direction: 'ltr'};
+const ROW_LTR = {flexDirection: 'row'};
 
 const ShowWalletDetails = props => {
   const theme = useContext(themeContext);
   const dispatch = useDispatch();
+  const {t} = useTranslation();
   const {rowDirection, textAlign, isRtl} = useDirection();
   const endAlign = isRtl ? 'flex-start' : 'flex-end';
 
@@ -40,17 +46,22 @@ const ShowWalletDetails = props => {
   );
   const walletList = useSelector(state => state.walletReducer.walletList);
   const passcodeStatus = useSelector(state => state.passcodeReducer.passcode);
+  const activeWalletIndex = useSelector(state => state.walletIndexReducer.index);
 
   const walletItem = selectedWalletNameDetails?.item || {};
+  const selectedWalletIndex =
+    selectedWalletNameDetails?.selectedIndexForEditName ?? 0;
+  const currentWalletEntry = walletList?.[selectedWalletIndex];
   const isMultiCoin = walletItem?.walletType === 'multicoin';
   const hasMnemonic =
     !isEmpty(walletItem?.mnemonic) && walletItem?.mnemonic !== '';
   const showExportKey =
     walletItem?.walletType && walletItem?.walletType !== 'multicoin';
+  const walletLocked = isWalletLocked(currentWalletEntry);
 
   const [name, setName] = useState(walletItem?.walletName || '');
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [removeModel, setRemoveModel] = useState(false);
+  const [hideModalVisible, setHideModalVisible] = useState(false);
 
   const cardBg = theme.PrimaryCardColor || theme.cardBackground;
   const borderColor =
@@ -59,13 +70,14 @@ const ShowWalletDetails = props => {
     theme.theme === 'dark' ? 'rgba(4, 89, 186, 0.22)' : Colors.CARDCOLOR;
 
   const createdByLabel = useMemo(
-    () => (hasMnemonic ? 'Mnemonic phrase' : 'Private key'),
-    [hasMnemonic],
+    () =>
+      hasMnemonic
+        ? t('walletDetailsScreen.createdByMnemonic')
+        : t('walletDetailsScreen.createdByPrivateKey'),
+    [hasMnemonic, t],
   );
 
   const editWalletName = () => {
-    const selectedWalletIndex =
-      selectedWalletNameDetails?.selectedIndexForEditName;
     const newArray = updateObjectProperty(
       walletList,
       selectedWalletIndex,
@@ -77,31 +89,49 @@ const ShowWalletDetails = props => {
     setEditModalVisible(false);
   };
 
-  const deleteWallet = () => {
-    const selectedWalletIndex =
-      selectedWalletNameDetails?.selectedIndexForEditName;
-
-    if (walletList?.length !== 1) {
-      const selectedWalletArr = walletList[selectedWalletIndex];
-      saveSelectedWalletIndex(
-        selectedWalletNameDetails.selectedIndexForEditName !== 0
-          ? selectedWalletNameDetails.selectedIndexForEditName - 1
-          : 0,
-      );
-      const newArray = walletList.filter(
-        arr => !checkArraysEqual(arr, selectedWalletArr),
-      );
-      dispatch(addWallet(newArray));
-      setRemoveModel(false);
-      props.navigation.goBack();
-    } else {
-      setRemoveModel(false);
-      props.navigation.navigate('Logout');
+  const hideWallet = () => {
+    if (countVisibleWallets(walletList) <= 1) {
+      Toast.show(t('walletDetailsScreen.hideWalletLastVisible'));
+      setHideModalVisible(false);
+      return;
     }
+
+    const newArray = updateObjectProperty(
+      walletList,
+      selectedWalletIndex,
+      0,
+      'isHidden',
+      true,
+    );
+    dispatch(addWallet(newArray));
+
+    if (selectedWalletIndex === activeWalletIndex) {
+      const nextIndex = findFirstVisibleWalletIndex(
+        newArray,
+        selectedWalletIndex,
+      );
+      dispatch(setWalletIndex(nextIndex));
+    }
+
+    setHideModalVisible(false);
+    props.navigation.goBack();
   };
 
-  const saveSelectedWalletIndex = index => {
-    dispatch(setWalletIndex(index));
+  const toggleWalletLock = () => {
+    const nextLocked = !walletLocked;
+    const newArray = updateObjectProperty(
+      walletList,
+      selectedWalletIndex,
+      0,
+      'isWalletLocked',
+      nextLocked,
+    );
+    dispatch(addWallet(newArray));
+    Toast.show(
+      nextLocked
+        ? t('walletDetailsScreen.lockWalletOn')
+        : t('walletDetailsScreen.lockWalletOff'),
+    );
   };
 
   const openPhrase = () => {
@@ -173,7 +203,7 @@ const ShowWalletDetails = props => {
 
   return (
       <View style={[styles.screen, {backgroundColor: theme.background}]}>
-        <AppMainHeader name="Wallet" leftImage="backMain" />
+        <AppMainHeader name={t('walletDetailsScreen.title')} leftImage="backMain" />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -193,7 +223,7 @@ const ShowWalletDetails = props => {
               />
             </View>
             <Text style={[styles.walletName, {color: theme.text, textAlign}]}>
-              {name || 'Wallet'}
+              {name || t('walletDetailsScreen.title')}
             </Text>
             <View
               style={[
@@ -204,7 +234,9 @@ const ShowWalletDetails = props => {
                 },
               ]}>
               <Text style={styles.badgeText}>
-                {isMultiCoin ? 'Multi-coin wallet' : 'Single-coin wallet'}
+                {isMultiCoin
+                  ? t('walletDetailsScreen.multiCoinWallet')
+                  : t('walletDetailsScreen.singleCoinWallet')}
               </Text>
             </View>
             <TouchableOpacity
@@ -217,13 +249,13 @@ const ShowWalletDetails = props => {
                 size={14}
                 color={Colors.PRIMARY}
               />
-              <Text style={styles.editNameText}>Edit name</Text>
+              <Text style={styles.editNameText}>{t('walletDetailsScreen.editName')}</Text>
             </TouchableOpacity>
           </View>
 
           {/* Details */}
           <Text style={[styles.sectionLabel, {color: Colors.GREY, textAlign}]}>
-            Wallet info
+            {t('walletDetailsScreen.walletInfo')}
           </Text>
           <View
             style={[
@@ -231,7 +263,9 @@ const ShowWalletDetails = props => {
               {backgroundColor: cardBg, borderColor},
             ]}>
             <View style={[styles.infoRow, ROW_LTR, {flexDirection: rowDirection}]}>
-              <Text style={[styles.infoLabel, {textAlign}]}>Created by</Text>
+              <Text style={[styles.infoLabel, {textAlign}]}>
+                {t('walletDetailsScreen.createdBy')}
+              </Text>
               <Text
                 style={[styles.infoValue, {color: theme.text, textAlign: endAlign}]}>
                 {createdByLabel}
@@ -241,54 +275,107 @@ const ShowWalletDetails = props => {
 
           {/* Security */}
           <Text style={[styles.sectionLabel, {color: Colors.GREY, textAlign}]}>
-            Security
+            {t('walletDetailsScreen.security')}
           </Text>
           <View style={styles.actionGroup}>
             {hasMnemonic &&
               renderActionRow({
                 icon: 'file-text',
-                title: 'Recovery phrase',
-                subtitle: 'View your 12/24 word mnemonic',
+                title: t('walletDetailsScreen.recoveryPhraseTitle'),
+                subtitle: t('walletDetailsScreen.recoveryPhraseSubtitle'),
                 onPress: openPhrase,
               })}
             {showExportKey &&
               renderActionRow({
                 icon: 'key',
-                title: 'Export private key',
-                subtitle: 'Show key for this wallet',
+                title: t('walletDetailsScreen.exportPrivateKeyTitle'),
+                subtitle: t('walletDetailsScreen.exportPrivateKeySubtitle'),
                 onPress: openPrivateKey,
               })}
           </View>
 
-          {/* Danger */}
+          {/* Wallet access — hide or lock instead of delete (Trust Wallet style) */}
           <Text style={[styles.sectionLabel, {color: Colors.GREY, textAlign}]}>
-           Delete Wallet
+            {t('walletDetailsScreen.walletAccessSection')}
           </Text>
-          <Text style={[styles.deleteHint, {textAlign}]}>
-            {walletList?.length === 1
-              ? 'Removing your only wallet will log you out.'
-              : 'This wallet will be removed from the app.'}
+          <Text style={[styles.accessHint, {textAlign}]}>
+            {t('walletDetailsScreen.hideWalletHint')}
           </Text>
-          <AppTouchable
-            onPress={() => setRemoveModel(true)}
+          <View
             style={[
-              styles.deleteBtn,
-              ROW_LTR,
-              {
-                flexDirection: rowDirection,
-                backgroundColor: theme.background,
-                borderColor: Colors.RED,
-                overflow: 'hidden',
-              },
+              styles.accessCard,
+              {backgroundColor: cardBg, borderColor},
             ]}>
-            <Icon
-              type={AppIcons.Feather}
-              name="trash-2"
-              size={20}
-              color={Colors.RED}
-            />
-            <Text style={styles.deleteBtnText}>Delete wallet</Text>
-          </AppTouchable>
+            <View
+              style={[
+                styles.lockRow,
+                ROW_LTR,
+                {flexDirection: rowDirection, borderBottomColor: borderColor},
+              ]}>
+              <View
+                style={[
+                  styles.actionIconWrap,
+                  {backgroundColor: iconBg, marginEnd: 12},
+                ]}>
+                <Icon
+                  type={AppIcons.Feather}
+                  name="lock"
+                  size={18}
+                  color={Colors.PRIMARY}
+                />
+              </View>
+              <View style={styles.actionTextWrap}>
+                <Text style={[styles.actionTitle, {color: theme.text, textAlign}]}>
+                  {t('walletDetailsScreen.lockWalletTitle')}
+                </Text>
+                <Text style={[styles.actionSub, {textAlign}]} numberOfLines={2}>
+                  {t('walletDetailsScreen.lockWalletSubtitle')}
+                </Text>
+              </View>
+              <ToggleSwitch
+                isOn={walletLocked}
+                onColor={theme.primary || Colors.PRIMARY}
+                offColor={theme.theme === 'dark' ? '#374151' : '#CBD5E1'}
+                circleColor={Colors.WHITE}
+                size="medium"
+                onToggle={toggleWalletLock}
+              />
+            </View>
+            <AppTouchable
+              onPress={() => setHideModalVisible(true)}
+              style={styles.hideRow}>
+              <View style={[styles.actionInner, ROW_LTR, {flexDirection: rowDirection}]}>
+                <View
+                  style={[
+                    styles.actionIconWrap,
+                    {
+                      backgroundColor:
+                        theme.theme === 'dark'
+                          ? 'rgba(4, 89, 186, 0.22)'
+                          : Colors.CARDCOLOR,
+                    },
+                  ]}>
+                  <Icon
+                    type={AppIcons.Feather}
+                    name="eye-off"
+                    size={18}
+                    color={Colors.PRIMARY}
+                  />
+                </View>
+                <View style={styles.actionTextWrap}>
+                  <Text style={[styles.actionTitle, {color: theme.text, textAlign}]}>
+                    {t('walletDetailsScreen.hideWalletButton')}
+                  </Text>
+                </View>
+                <Icon
+                  type={AppIcons.Feather}
+                  name={isRtl ? 'chevron-left' : 'chevron-right'}
+                  size={20}
+                  color={Colors.GREY}
+                />
+              </View>
+            </AppTouchable>
+          </View>
         </ScrollView>
 
         {/* Edit name modal */}
@@ -313,7 +400,7 @@ const ShowWalletDetails = props => {
               />
             </View>
             <Text style={[styles.modalTitle, {color: theme.text, textAlign}]}>
-              Edit wallet name
+              {t('walletDetailsScreen.editWalletNameTitle')}
             </Text>
             <AppInput
               width="100%"
@@ -323,7 +410,7 @@ const ShowWalletDetails = props => {
               placeholderTextColor={Colors.GREY}
               value={name}
               onChangeText={setName}
-              placeholder="Wallet name"
+              placeholder={t('walletDetailsScreen.walletNamePlaceholder')}
               borderWidth={1}
               borderColor={borderColor}
               borderRadius={12}
@@ -339,55 +426,44 @@ const ShowWalletDetails = props => {
               backgroundColor={theme.primary || Colors.PRIMARY}
               fontColor={Colors.WHITE}
               fontFamily={Fonts.semiBold}
-              value="Save"
+              value={t('walletDetailsScreen.save')}
               onPress={editWalletName}
             />
             <TouchableOpacity
               onPress={() => setEditModalVisible(false)}
               style={styles.modalCancelBtn}
               activeOpacity={0.7}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
+              <Text style={styles.modalCancelText}>{t('walletDetailsScreen.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </Modal>
 
-        {/* Delete modal */}
+        {/* Hide wallet modal */}
         <Modal
-          isVisible={removeModel}
+          isVisible={hideModalVisible}
           animationIn="fadeInUp"
           animationOut="fadeOutDown"
           backdropOpacity={0.45}
-          onBackdropPress={() => setRemoveModel(false)}
-          onBackButtonPress={() => setRemoveModel(false)}>
+          onBackdropPress={() => setHideModalVisible(false)}
+          onBackButtonPress={() => setHideModalVisible(false)}>
           <View
             style={[
               styles.modalCard,
               {backgroundColor: cardBg, borderColor},
             ]}>
-            <View
-              style={[
-                styles.modalIconWrap,
-                {
-                  backgroundColor:
-                    theme.theme === 'dark'
-                      ? 'rgba(251, 63, 78, 0.15)'
-                      : Colors.LIGHTRED,
-                },
-              ]}>
+            <View style={[styles.modalIconWrap, {backgroundColor: iconBg}]}>
               <Icon
                 type={AppIcons.Feather}
-                name="alert-triangle"
+                name="eye-off"
                 size={24}
-                color={Colors.RED}
+                color={Colors.PRIMARY}
               />
             </View>
             <Text style={[styles.modalTitle, {color: theme.text, textAlign}]}>
-              Delete wallet?
+              {t('walletDetailsScreen.hideWalletTitle')}
             </Text>
             <Text style={[styles.modalBody, {color: Colors.GREY, textAlign}]}>
-              {walletList?.length === 1
-                ? 'This is your only wallet. Deleting it will log you out and clear local data.'
-                : 'This cannot be undone. Make sure you have backed up your recovery phrase or private key.'}
+              {t('walletDetailsScreen.hideWalletBody')}
             </Text>
             <AppButton
               width="100%"
@@ -395,18 +471,18 @@ const ShowWalletDetails = props => {
               marginTop={16}
               alignSelf="center"
               fontSize={14}
-              backgroundColor={Colors.RED}
+              backgroundColor={theme.primary || Colors.PRIMARY}
               fontColor={Colors.WHITE}
               fontFamily={Fonts.semiBold}
-              value="Delete wallet"
-              onPress={deleteWallet}
+              value={t('walletDetailsScreen.hideWalletButton')}
+              onPress={hideWallet}
             />
             <TouchableOpacity
-              onPress={() => setRemoveModel(false)}
+              onPress={() => setHideModalVisible(false)}
               style={styles.modalCancelBtn}
               activeOpacity={0.7}>
               <Text style={[styles.modalCancelText, {color: theme.text}]}>
-                Cancel
+                {t('walletDetailsScreen.cancel')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -540,7 +616,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.GREY,
   },
-  deleteHint: {
+  accessHint: {
     marginBottom: 10,
     marginStart: 4,
     fontFamily: Fonts.Medium,
@@ -548,20 +624,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: Colors.GREY,
   },
-  deleteBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
+  accessCard: {
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  deleteBtnText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 16,
-    color: Colors.RED,
-    letterSpacing: 0.2,
+  lockRow: {
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  hideRow: {
+    backgroundColor: 'transparent',
   },
   modalCard: {
     borderRadius: 16,

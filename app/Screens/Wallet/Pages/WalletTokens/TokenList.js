@@ -26,7 +26,6 @@ import uuid from 'react-native-uuid';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import {
-  addValuestoArrofObj,
   deleteObjectFromArray,
   updateArrValuePosition,
   updateInnerArray,
@@ -36,17 +35,54 @@ import {useDispatch, useSelector} from 'react-redux';
 import {getCustomTokenNetworks} from '../../../../BlockChainActions/Wallet';
 import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {addWallet} from '../../../../Redux/Actions/walletDetailsAction';
-import {getTokenListApi} from './Actions';
+import {
+  getTokenListApi,
+  isCatalogCacheStale,
+  normalizeCatalogRow,
+} from './Actions';
 import {useDirection} from '../../../../localization/DirectionProvider';
 import {enrichTokenListIconMeta} from '../../../../config/Wallet/tokenIconMeta';
 
-/** Match wallet row to catalog row (same rules as addValuestoArrofObj). */
+const normalizeContractAddress = addr =>
+  String(addr || '').trim().toLowerCase();
+
+/** Match wallet row to catalog row by symbol (native) or contract address. */
 const walletRowMatchesToken = (walletRow, tokenRow) => {
-  const tokenAddr = tokenRow?.contractAddress ?? '';
+  const tokenAddr = normalizeContractAddress(tokenRow?.contractAddress);
   if (tokenAddr === '') {
     return walletRow?.currencySymbol === tokenRow?.currencySymbol;
   }
-  return walletRow?.contractAddress === tokenRow?.contractAddress;
+  return normalizeContractAddress(walletRow?.contractAddress) === tokenAddr;
+};
+
+/**
+ * Always show full backend catalog in Manage Assets (multicoin + singlecoin).
+ * Wallet slice only supplies enabled state and keys — never filters catalog out.
+ */
+const mergeCatalogWithWallet = (catalogRows, walletSlice) => {
+  const wallet = walletSlice || [];
+  return (catalogRows || []).map(row => {
+    const catalogItem = normalizeCatalogRow(row);
+    if (!catalogItem) {
+      return row;
+    }
+    const match = wallet.find(w => walletRowMatchesToken(w, catalogItem));
+    if (!match) {
+      return {...catalogItem, enabledStatus: false};
+    }
+    return {
+      ...catalogItem,
+      mnemonic: match.mnemonic,
+      privKey: match.privKey,
+      walletaddress: match.walletaddress,
+      path: match.path,
+      publicKey: match.publicKey,
+      enabledStatus: match.enabledStatus === true,
+      isCustomToken: match.isCustomToken === true,
+      imgUrl: catalogItem.imgUrl || match.imgUrl,
+      capId: catalogItem.capId ?? match.capId,
+    };
+  });
 };
 
 /** Sync enabled flags from Redux wallet slice into list rows (no API refetch). */
@@ -94,29 +130,54 @@ const TokenList = props => {
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [assetFilter, setAssetFilter] = useState('all');
+
+  const visibleTokenList = useMemo(() => {
+    if (assetFilter === 'active') {
+      return tokenList.filter(item => item?.enabledStatus === true);
+    }
+    return tokenList;
+  }, [assetFilter, tokenList]);
+
+  const activeAssetsCount = useMemo(
+    () => tokenList.filter(item => item?.enabledStatus === true).length,
+    [tokenList],
+  );
 
   const filterdData = useMemo(() => {
     if (!searchQuery) {
-      return tokenList;
+      return visibleTokenList;
     }
     const textData = searchQuery.toUpperCase();
-    return tokenList.filter(item => {
+    return visibleTokenList.filter(item => {
       const itemData = (item.currencyName || '').toUpperCase();
       const itemData2 = (item?.currencySymbol || '').toUpperCase();
       return itemData.includes(textData) || itemData2.includes(textData);
     });
-  }, [searchQuery, tokenList]);
+  }, [searchQuery, visibleTokenList]);
 
   const buildMergedTokenList = useCallback(currencyRows => {
     const idx = selectedWalletIndexRef.current;
     const slice = walletListRef.current[idx] || [];
-    const defaultList = enrichTokenListIconMeta(
-      addValuestoArrofObj(currencyRows, slice),
+    const catalogList = enrichTokenListIconMeta(
+      mergeCatalogWithWallet(currencyRows, slice),
     );
-    const customArr = enrichTokenListIconMeta(
-      slice?.filter(item => item.isCustomToken),
+    const catalogKeys = new Set(
+      catalogList.map(
+        item =>
+          `${normalizeContractAddress(item?.contractAddress)}|${item?.currencySymbol || ''}`,
+      ),
     );
-    return [...defaultList, ...customArr];
+    const customOnly = enrichTokenListIconMeta(
+      slice?.filter(item => {
+        if (!item?.isCustomToken) {
+          return false;
+        }
+        const key = `${normalizeContractAddress(item?.contractAddress)}|${item?.currencySymbol || ''}`;
+        return !catalogKeys.has(key);
+      }),
+    );
+    return [...catalogList, ...customOnly];
   }, []);
 
   const resolveAddCustomVisible = useCallback(async () => {
@@ -144,36 +205,79 @@ const TokenList = props => {
     );
   }, [walletList, selectedWalletIndex]);
 
-  const loadScreenData = useCallback(async ({isPullRefresh = false} = {}) => {
-    const showFullLoader =
-      !isPullRefresh && tokenListRef.current.length === 0;
-
-    if (isPullRefresh) {
-      setRefreshing(true);
-    } else if (showFullLoader) {
-      setIsLoading(true);
-    }
-
-    try {
-      const [tokenRes, showAddCustom] = await Promise.all([
-        getTokenListApi({forceRefresh: isPullRefresh}),
-        resolveAddCustomVisible(),
-      ]);
-
-      setAddCustomTokenOptionVisible(showAddCustom);
-
-      if (tokenRes?.status && Array.isArray(tokenRes.data)) {
-        const merged = buildMergedTokenList(tokenRes.data);
-        tokenListRef.current = merged;
-        setTokenList(merged);
+  const applyCatalogToList = useCallback(
+    rows => {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return false;
       }
-    } catch (e) {
-      console.log(e, 'err on loadScreenData');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }, [buildMergedTokenList, resolveAddCustomVisible]);
+      const merged = buildMergedTokenList(rows);
+      if (merged.length === 0) {
+        return false;
+      }
+      tokenListRef.current = merged;
+      setTokenList(merged);
+      return true;
+    },
+    [buildMergedTokenList],
+  );
+
+  const loadScreenData = useCallback(
+    async ({isPullRefresh = false} = {}) => {
+      const hadListOnEntry = tokenListRef.current.length > 0;
+
+      // Phase 1 — instant paint from in-memory catalog cache (no network wait).
+      if (!isPullRefresh) {
+        const cachedRes = await getTokenListApi({forceRefresh: false});
+        if (cachedRes?.status) {
+          applyCatalogToList(cachedRes.data);
+        }
+      }
+
+      const needsNetwork =
+        isPullRefresh ||
+        isCatalogCacheStale() ||
+        tokenListRef.current.length === 0;
+
+      // Defer non-critical header action so list can render first.
+      resolveAddCustomVisible()
+        .then(setAddCustomTokenOptionVisible)
+        .catch(() => {});
+
+      if (!needsNetwork) {
+        return;
+      }
+
+      const showBlockingLoader =
+        !isPullRefresh && !hadListOnEntry && tokenListRef.current.length === 0;
+
+      if (isPullRefresh) {
+        setRefreshing(true);
+      } else if (showBlockingLoader) {
+        setIsLoading(true);
+      }
+
+      try {
+        const tokenRes = await getTokenListApi({
+          forceRefresh: isPullRefresh || isCatalogCacheStale(),
+        });
+
+        if (tokenRes?.status && Array.isArray(tokenRes.data)) {
+          applyCatalogToList(tokenRes.data);
+        }
+
+        if (isPullRefresh) {
+          const showAddCustom = await resolveAddCustomVisible();
+          setAddCustomTokenOptionVisible(showAddCustom);
+        }
+      } catch (e) {
+        console.log(e, 'err on loadScreenData');
+      } finally {
+        setIsLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [applyCatalogToList, resolveAddCustomVisible],
+  );
 
   const enableassets = useCallback(
     async item => {
@@ -363,15 +467,90 @@ const TokenList = props => {
     return `${String(addr)}_${item?.currencySymbol ?? ''}_${index}`;
   }, []);
 
+  const searchSurface =
+    theme.theme === 'dark'
+      ? Colors.INPUT_SURFACE_DARK
+      : Colors.INPUT_SURFACE_LIGHT;
+  const searchBorder =
+    theme.theme === 'dark'
+      ? Colors.INPUT_BORDER_DARK
+      : Colors.INPUT_BORDER_LIGHT;
+  const searchPlaceholder =
+    theme.theme === 'dark' ? '#7F8A9E' : Colors.TextGrey;
+
   const listHeader = useMemo(
     () => (
       <View style={style.searchWrap}>
         <View style={style.searchInner}>
-          <Search onChangeText={onChangeSearch} value={searchQuery} />
+          <Search
+            onChangeText={onChangeSearch}
+            value={searchQuery}
+            placeholder="Search assets"
+            backgroundColor={searchSurface}
+            borderColor={searchBorder}
+            placeholderTextColor={searchPlaceholder}
+            borderRadius={12}
+            style={style.searchBar}
+            inputStyle={style.searchInput}
+          />
+        </View>
+        <View style={style.filterRow}>
+          <View style={style.filterTabs}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[
+                style.filterTab,
+                assetFilter === 'all' ? style.filterTabActive : null,
+              ]}
+              onPress={() => setAssetFilter('all')}>
+              <Text
+                style={[
+                  style.filterTabText,
+                  assetFilter === 'all' ? style.filterTabTextActive : null,
+                ]}>
+                All
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[
+                style.filterTab,
+                assetFilter === 'active' ? style.filterTabActive : null,
+              ]}
+              onPress={() => setAssetFilter('active')}>
+              <Text
+                style={[
+                  style.filterTabText,
+                  assetFilter === 'active' ? style.filterTabTextActive : null,
+                ]}>
+                Active
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={style.assetCountLabel}>Active: {activeAssetsCount}</Text>
         </View>
       </View>
     ),
-    [onChangeSearch, searchQuery, style.searchInner, style.searchWrap],
+    [
+      activeAssetsCount,
+      assetFilter,
+      onChangeSearch,
+      searchQuery,
+      searchBorder,
+      searchPlaceholder,
+      searchSurface,
+      style.searchBar,
+      style.searchInner,
+      style.searchInput,
+      style.searchWrap,
+      style.filterRow,
+      style.filterTabs,
+      style.filterTab,
+      style.filterTabActive,
+      style.filterTabText,
+      style.filterTabTextActive,
+      style.assetCountLabel,
+    ],
   );
 
   const listEmpty = useCallback(() => {
@@ -467,7 +646,7 @@ const TokenList = props => {
               refreshing={refreshing}
               onRefresh={() => loadScreenData({isPullRefresh: true})}
               progressBackgroundColor={Colors.PRIMARY}
-              colors={[Colors.BLACK]}
+              colors={[Colors.WHITE]}
             />
           }
         />
@@ -496,6 +675,55 @@ const styles = (theme, rowDirection, textAlign) =>
     },
     searchInner: {
       marginHorizontal: 16,
+    },
+    filterRow: {
+      marginTop: 10,
+      marginHorizontal: 16,
+      flexDirection: rowDirection,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    filterTabs: {
+      flexDirection: rowDirection,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: theme.theme === 'dark' ? Colors.INPUT_BORDER_DARK : '#D1D5DB',
+      borderRadius: 10,
+      overflow: 'hidden',
+    },
+    filterTab: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      backgroundColor:
+        theme.theme === 'dark' ? Colors.INPUT_SURFACE_DARK : Colors.WHITE,
+    },
+    filterTabActive: {
+      backgroundColor: theme.primary || Colors.PRIMARY,
+    },
+    filterTabText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      color: theme.text,
+      textAlign,
+    },
+    filterTabTextActive: {
+      color: Colors.WHITE,
+    },
+    assetCountLabel: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: Colors.GREY,
+      textAlign,
+    },
+    searchBar: {
+      borderWidth: 1,
+      height: 48,
+      paddingHorizontal: 4,
+    },
+    searchInput: {
+      paddingStart: 12,
+      paddingEnd: 12,
+      minHeight: 48,
     },
     listContent: {
       paddingBottom: 10,

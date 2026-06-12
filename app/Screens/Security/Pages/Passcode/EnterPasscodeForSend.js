@@ -20,12 +20,14 @@ import {
   setSecurityTimer,
 } from '../../../../Redux/Actions/walletDetailsAction';
 import AppHeader from '../../../../Global/Components/AppHeader';
+import {useTranslation} from 'react-i18next';
 
 const EnterPasscodeForSend = props => {
   const dispatch = useDispatch();
   //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
+  const {t} = useTranslation();
   const passcodeValue = useSelector(state => state.passcodeReducer.passcode);
   const securityTimer = useSelector(
     state => state.securityTimerReducer.securityTimerDate,
@@ -103,12 +105,12 @@ const EnterPasscodeForSend = props => {
     if (pinValues?.length == 6) {
       if (yourPasscode != pinValues) {
         setWrongAttempt(1);
-        Toast.show('Passcode does not match!');
+        Toast.show(t('security.enterPasscode.mismatch'));
       } else if (yourPasscode == pinValues) {
         props.navigation.navigate('ConfirmTransfer');
       }
     }
-  }, [pinValues]);
+  }, [pinValues, t, yourPasscode]);
 
   //get passcode status
   const getPasscodeStatus = () => {
@@ -157,13 +159,13 @@ const EnterPasscodeForSend = props => {
               size={26}
             />
           </View>
-          <Text style={style.title}>Confirm Transfer</Text>
-          <Text style={style.subtitle}>Enter your passcode to continue this transaction.</Text>
+          <Text style={style.title}>{t('security.transferPasscode.title')}</Text>
+          <Text style={style.subtitle}>{t('security.transferPasscode.subtitle')}</Text>
         </View>
 
         <View style={style.passcodeSection}>
           <Text style={style.progressLabel}>
-            Enter 6 digits {pinValues?.length > 0 ? `(${pinValues.length}/6)` : ''}
+            {t('security.transferPasscode.progress', {count: pinValues?.length || 0})}
           </Text>
           <Text
             style={[
@@ -173,8 +175,8 @@ const EnterPasscodeForSend = props => {
               },
             ]}>
             {seconds == 0
-              ? 'Passcode confirmation is required for secure transfer.'
-              : `Try again in ${seconds} seconds`}
+              ? t('security.transferPasscode.helper')
+              : t('security.enterPasscode.tryAgainIn', {seconds})}
           </Text>
           <View style={style.passcodeWrap}>
             <AppPasscode

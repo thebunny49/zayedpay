@@ -22,6 +22,7 @@ import Toast from 'react-native-simple-toast';
 import AppButton from '../../../../Global/Components/AppButton';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppHeader from '../../../../Global/Components/AppHeader';
+import {useTranslation} from 'react-i18next';
 
 const ShowWalletPrivateKey = props => {
   //redux
@@ -29,11 +30,12 @@ const ShowWalletPrivateKey = props => {
     state => state.walletNameEditReducer.walletName,
   );
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
   const winWidth = Dimensions.get('window').width;
   const [qrVisible, setQrVisible] = useState(false);
 
   const CopyAddress = () => {
-    Toast.show('Copied!');
+    Toast.show(t('walletPrivateKey.copied'));
     Clipboard.setString(selectedWalletNameDetails.item.privKey);
   };
 
@@ -54,7 +56,7 @@ const ShowWalletPrivateKey = props => {
 
   return (
     <>
-      <AppHeader name={'Export Private Key'} leftImage={'walletDetails'} />
+      <AppHeader name={t('walletPrivateKey.title')} leftImage={'walletDetails'} />
       <View
         style={{
           flex: 1,
@@ -79,8 +81,7 @@ const ShowWalletPrivateKey = props => {
                   color: Colors.GREY,
                   fontSize: 12,
                 }}>
-                Never disclose this key. Any one with your private keys can
-                steal any assets held your account
+                {t('walletPrivateKey.warningTop')}
               </Text>
             </View>
             <View
@@ -115,7 +116,7 @@ const ShowWalletPrivateKey = props => {
                       color: Colors.BLACK,
                       fontSize: 12,
                     }}>
-                    Click to show the QR code of the private key
+                    {t('walletPrivateKey.tapToShowQr')}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -166,7 +167,7 @@ const ShowWalletPrivateKey = props => {
                 backgroundColor={theme.primary}
                 fontFamily={Fonts.semiBold}
                 fontColor={theme.background}
-                value={'Copy Private Key'}
+                value={t('walletPrivateKey.copyButton')}
                 onPress={() => {
                   CopyAddress();
                 }}
@@ -187,8 +188,7 @@ const ShowWalletPrivateKey = props => {
                   fontFamily: Fonts.Medium,
                   fontSize: 12,
                 }}>
-                Do not take screenshot of the private key to avoid being
-                intercepted by malware
+                {t('walletPrivateKey.warningNoScreenshot')}
               </Text>
             </View>
 
@@ -206,9 +206,7 @@ const ShowWalletPrivateKey = props => {
                   fontFamily: Fonts.Medium,
                   fontSize: 12,
                 }}>
-                Before Copying the private key,ensure the security of the
-                clipboard permissions to avoid leakage caused by the clipboard
-                being read by other software.
+                {t('walletPrivateKey.warningClipboard')}
               </Text>
             </View>
 
@@ -226,8 +224,7 @@ const ShowWalletPrivateKey = props => {
                   fontFamily: Fonts.Medium,
                   fontSize: 12,
                 }}>
-                Please write down and save the private key correctly, and do not
-                transmit or store it over the internet
+                {t('walletPrivateKey.warningOffline')}
               </Text>
             </View>
           </View>

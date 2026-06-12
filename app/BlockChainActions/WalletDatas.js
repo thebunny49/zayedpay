@@ -112,6 +112,7 @@ export const networkList = [
     tokenType: 'ERC20',
     imgUrl: 'https://s2.coinmarketcap.com/static/img/coins/64x64/3890.png',
     evmType: 'MATIC',
+    chainId: 137,
   },
   {
     currencyName: 'Tron',
@@ -163,6 +164,7 @@ export const tokenList = [
     decimal: 18,
     evmType: 'MATIC',
     capId: 3890,
+    chainId: 137,
   },
   {
     currencyName: 'Bitcoin',

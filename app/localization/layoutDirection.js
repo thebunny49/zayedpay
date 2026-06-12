@@ -1,8 +1,15 @@
 import {I18nManager} from 'react-native';
 import {RTL_LANGUAGES} from './i18n';
 
+/**
+ * Fresh-start baseline:
+ * Keep app layout LTR for all languages until RTL rollout is rebuilt.
+ */
+const ENABLE_RTL_LAYOUT = false;
+
 /** Whether the given language code should use RTL layout. */
 export const languageIsRtl = language =>
+  ENABLE_RTL_LAYOUT &&
   RTL_LANGUAGES.some(code => String(language || '').startsWith(code));
 
 /** Native I18nManager matches what the active language requires. */

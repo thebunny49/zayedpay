@@ -1,15 +1,31 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {View, Text, ImageBackground, Pressable, StyleSheet, Image, Animated} from 'react-native';
-import {Colors} from '../../../../Global/Theme/Colors';
+import {
+  View,
+  Text,
+  ImageBackground,
+  Pressable,
+  StyleSheet,
+  Image,
+  Animated,
+  Linking,
+} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useTranslation} from 'react-i18next';
+import {Colors} from '../../../../Global/Theme/Colors';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import {Images} from '../../../../assets/Images/Images';
 import {windowHeight, windowWidth} from '../../../../Global/Helper/HelperJSFunc';
+import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const CreateWallet2 = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const {t} = useTranslation();
+  const {writingDirection, rowDirection, isRtl} = useDirection();
+  // This onboarding-style screen keeps copy centered in both LTR and RTL.
+  const centeredText = {textAlign: 'center', writingDirection};
   const [isImportPopupOpen, setIsImportPopupOpen] = useState(false);
   const sheetSlide = useRef(new Animated.Value(64)).current;
 
@@ -40,9 +56,14 @@ const CreateWallet2 = () => {
     Linking.openURL(url).catch(e => console.log('openGoogleInBrowser', e));
   };
 
+  const arrowIconName = isRtl ? 'arrow-up-left' : 'arrow-up-right';
+
   return (
     <View style={styles.screen}>
-      <ImageBackground source={Images?.Onboard_img2} style={styles.background} resizeMode="cover">
+      <ImageBackground
+        source={Images?.Onboard_img2}
+        style={styles.background}
+        resizeMode="cover">
         <View style={styles.lightOverlay} />
         <View pointerEvents="none" style={styles.blurBackdrop}>
           <ImageBackground
@@ -56,77 +77,125 @@ const CreateWallet2 = () => {
 
         {!isImportPopupOpen ? (
           <View style={styles.logoArea}>
-            <Image source={Images.logo} style={styles.centerLogo} resizeMode="contain" blurRadius={1.2} />
+            <Image
+              source={Images.logo}
+              style={styles.centerLogo}
+              resizeMode="contain"
+              blurRadius={1.2}
+            />
           </View>
         ) : null}
 
         <View style={styles.contentContainer}>
           <Animated.View style={{transform: [{translateY: sheetSlide}]}}>
             {!isImportPopupOpen ? (
-              <View style={[styles.popupCard, {paddingBottom: 20 + insets.bottom}]}>
-              <Text style={styles.title}>
-                Welcome to <Text style={styles.brandBlue}>ZayedPay</Text>
-              </Text>
-              <Text style={styles.subtitle}>
-                Buy & Sell <Text style={styles.brandBlue}>Instantly!</Text>
-              </Text>
-              <Text style={styles.description}>
-                Use our swapper to safely swap tokens at the best prives, instantly.
-              </Text>
+              <View
+                style={[styles.popupCard, {paddingBottom: 20 + insets.bottom}]}>
+                <Text style={[styles.title, centeredText]}>
+                  {t('createWalletScreen.welcomeTo')}{' '}
+                  <Text style={styles.brandBlue}>
+                    {t('createWalletScreen.brandName')}
+                  </Text>
+                </Text>
+                <Text style={[styles.subtitle, centeredText]}>
+                  {t('createWalletScreen.subtitle')}{' '}
+                  <Text style={styles.brandBlue}>
+                    {t('createWalletScreen.subtitleHighlight')}
+                  </Text>
+                </Text>
+                <Text style={[styles.description, centeredText]}>
+                  {t('createWalletScreen.description')}
+                </Text>
 
-              <Pressable
-                style={styles.primaryButton}
-                onPress={() => {
-                  navigation.push('CopyPharse2');
-                }}>
-                <View style={styles.primaryButtonGradient}>
-                  <Text style={styles.primaryButtonText}>Create New Wallet</Text>
-                </View>
-              </Pressable>
+                <Pressable
+                  style={styles.primaryButton}
+                  onPress={() => {
+                    navigation.push('CopyPharse2');
+                  }}>
+                  <View style={styles.primaryButtonGradient}>
+                    <Text style={[styles.primaryButtonText, centeredText]}>
+                      {t('createWalletScreen.createWallet')}
+                    </Text>
+                  </View>
+                </Pressable>
 
-              <Pressable style={styles.secondaryButton} onPress={openImportPopup}>
-                <Text style={styles.secondaryButtonText}>Already Have a Wallet</Text>
-                <Text style={styles.arrow}>↗</Text>
-              </Pressable>
+                <Pressable
+                  style={[styles.secondaryButton, {flexDirection: rowDirection}]}
+                  onPress={openImportPopup}>
+                  <Text style={[styles.secondaryButtonText, centeredText]}>
+                    {t('createWalletScreen.alreadyHaveWallet')}
+                  </Text>
+                  <Icon
+                    type={AppIcons.Feather}
+                    name={arrowIconName}
+                    size={20}
+                    color="#1A1A1A"
+                    style={styles.secondaryArrow}
+                  />
+                </Pressable>
               </View>
             ) : (
               <>
                 <Pressable style={styles.closeButton} onPress={closeImportPopup}>
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
-
-                <View style={[styles.importPopupCard, {paddingBottom: 16 + insets.bottom}]}>
-                <Pressable
-                  style={styles.optionRow}
-                  onPress={() => {
-                    openGoogleInBrowser();
-                  }}>
-                  <View style={styles.optionIconCircle}>
-                    <Image source={Images.logo} style={styles.optionIconImage} resizeMode="contain" />
-                  </View>
-                  <View style={styles.optionTextWrap}>
-                    <Text style={styles.optionTitle}>Sign in With ZayedPay</Text>
-                    <Text style={styles.optionSubtitle}>Easy step to make a new wallet</Text>
-                  </View>
-                  <View style={styles.optionArrowBox}>
-                    <Text style={styles.optionArrow}>↗</Text>
-                  </View>
+                  <Text style={styles.closeText}>×</Text>
                 </Pressable>
 
-                <Pressable
-                  style={styles.optionRow}
-                  onPress={goImportWallet}>
-                  <View style={styles.optionIconCircle}>
-                    <Text style={styles.optionWalletIcon}>w</Text>
-                  </View>
-                  <View style={styles.optionTextWrap}>
-                    <Text style={styles.optionTitle}>Import Wallet</Text>
-                    <Text style={styles.optionSubtitle}>Just sync and go!</Text>
-                  </View>
-                  <View style={styles.optionArrowBox}>
-                    <Text style={styles.optionArrow}>↗</Text>
-                  </View>
-                </Pressable>
+                <View
+                  style={[
+                    styles.importPopupCard,
+                    {paddingBottom: 16 + insets.bottom},
+                  ]}>
+                  <Pressable
+                    style={[styles.optionRow, {flexDirection: rowDirection}]}
+                    onPress={openGoogleInBrowser}>
+                    <View style={styles.optionIconCircle}>
+                      <Image
+                        source={Images.logo}
+                        style={styles.optionIconImage}
+                        resizeMode="contain"
+                      />
+                    </View>
+                    <View style={styles.optionTextWrap}>
+                      <Text style={[styles.optionTitle, centeredText]}>
+                        {t('createWalletScreen.signInTitle')}
+                      </Text>
+                      <Text style={[styles.optionSubtitle, centeredText]}>
+                        {t('createWalletScreen.signInSubtitle')}
+                      </Text>
+                    </View>
+                    <View style={styles.optionArrowBox}>
+                      <Icon
+                        type={AppIcons.Feather}
+                        name={arrowIconName}
+                        size={18}
+                        color="#323232"
+                      />
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    style={[styles.optionRow, {flexDirection: rowDirection}]}
+                    onPress={goImportWallet}>
+                    <View style={styles.optionIconCircle}>
+                      <Text style={styles.optionWalletIcon}>w</Text>
+                    </View>
+                    <View style={styles.optionTextWrap}>
+                      <Text style={[styles.optionTitle, centeredText]}>
+                        {t('createWalletScreen.importTitle')}
+                      </Text>
+                      <Text style={[styles.optionSubtitle, centeredText]}>
+                        {t('createWalletScreen.importSubtitle')}
+                      </Text>
+                    </View>
+                    <View style={styles.optionArrowBox}>
+                      <Icon
+                        type={AppIcons.Feather}
+                        name={arrowIconName}
+                        size={18}
+                        color="#323232"
+                      />
+                    </View>
+                  </Pressable>
                 </View>
               </>
             )}
@@ -208,8 +277,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
     fontFamily: Fonts.Bold,
-    fontSize: 22 / 2 * 2,
-    lineHeight: 52 / 2,
+    fontSize: 22,
+    lineHeight: 26,
     color: '#1A1A1A',
   },
   description: {
@@ -242,6 +311,7 @@ const styles = StyleSheet.create({
     color: Colors.WHITE,
     fontFamily: Fonts.Medium,
     fontSize: 31 / 2,
+    textAlign: 'center',
   },
   secondaryButton: {
     marginTop: 18,
@@ -249,21 +319,19 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     borderWidth: 1.2,
     borderColor: '#1B1B1D',
-    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'transparent',
+    gap: 10,
   },
   secondaryButtonText: {
     color: '#1A1A1A',
     fontFamily: Fonts.Medium,
     fontSize: 32 / 2,
-    marginRight: 10,
+    textAlign: 'center',
   },
-  arrow: {
-    color: '#1A1A1A',
-    fontSize: 24,
-    marginTop: -4,
+  secondaryArrow: {
+    marginTop: -2,
   },
   closeButton: {
     alignSelf: 'center',
@@ -302,7 +370,6 @@ const styles = StyleSheet.create({
     minHeight: 108,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
   },
@@ -313,7 +380,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1675D1',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginEnd: 12,
   },
   optionIconImage: {
     width: 20,
@@ -323,15 +390,21 @@ const styles = StyleSheet.create({
     color: Colors.WHITE,
     fontFamily: Fonts.Bold,
     fontSize: 15,
+    writingDirection: 'ltr',
   },
   optionTextWrap: {
     flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   optionTitle: {
     color: '#1A1A1A',
     fontFamily: Fonts.Medium,
     fontSize: 17,
     lineHeight: 23,
+    textAlign: 'center',
+    width: '100%',
   },
   optionSubtitle: {
     color: '#848A95',
@@ -339,6 +412,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 3,
+    textAlign: 'center',
+    width: '100%',
   },
   optionArrowBox: {
     width: 34,
@@ -349,10 +424,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E7E7E7',
-  },
-  optionArrow: {
-    color: '#323232',
-    fontSize: 24,
-    marginTop: -3,
+    marginStart: 8,
+    flexShrink: 0,
   },
 });

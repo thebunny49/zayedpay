@@ -18,7 +18,7 @@ const DirectionContext = createContext({
   rowDirection: 'row',
   textAlign: 'left',
   writingDirection: 'ltr',
-  valueTextAlign: 'right',
+  valueTextAlign: 'left',
   numericWritingDirection: 'ltr',
 });
 

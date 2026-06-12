@@ -1,5 +1,8 @@
 'use strict';
 
+import {setMarketListCache} from '../../Redux/Actions/appCacheAction';
+import {CACHE_TTL, isCacheFresh} from '../../Global/Helper/appCacheHelpers';
+
 /** CoinGecko list endpoint uses numbers; detail endpoint uses { usd: number }. */
 export const pickUsdAmount = field => {
   if (field == null) {
@@ -82,6 +85,57 @@ export const buildMarketDisplay = (listItem, detailInfo) => {
 
 export const hasMarketDisplayValues = display =>
   Number.isFinite(Number(display?.currentPrice));
+
+/** List endpoint includes enough fields for the detail panel without a second API call. */
+export const hasFullListMarketData = listItem => {
+  if (!listItem) {
+    return false;
+  }
+  const display = buildMarketDisplay(listItem, null);
+  return (
+    hasMarketDisplayValues(display) &&
+    display.marketCap != null &&
+    display.volume24h != null
+  );
+};
+
+export const isDetailForToken = (detailInfo, tokenId) =>
+  Boolean(tokenId && detailInfo?.id === tokenId);
+
+export const COINGECKO_MARKETS_URL =
+  'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h';
+
+let marketListPrefetchInFlight = null;
+
+/** Warm market list in Redux when the tab navigator mounts. */
+export const prefetchMarketList = async (dispatch, getState) => {
+  if (marketListPrefetchInFlight) {
+    return marketListPrefetchInFlight;
+  }
+
+  marketListPrefetchInFlight = (async () => {
+    try {
+      const market = getState()?.appCacheReducer?.market;
+      if (
+        market?.list?.length > 0 &&
+        isCacheFresh(market.listFetchedAt, CACHE_TTL.MARKET_LIST)
+      ) {
+        return;
+      }
+      const result = await fetchCoinGeckoJson(COINGECKO_MARKETS_URL);
+      const safeResult = Array.isArray(result) ? result : [];
+      if (safeResult.length > 0) {
+        dispatch(setMarketListCache(safeResult));
+      }
+    } catch (e) {
+      console.log('prefetchMarketList', e);
+    } finally {
+      marketListPrefetchInFlight = null;
+    }
+  })();
+
+  return marketListPrefetchInFlight;
+};
 
 const FETCH_TIMEOUT_MS = 20000;
 const MAX_COINGECKO_RETRIES = 3;

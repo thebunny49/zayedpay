@@ -2,7 +2,7 @@ import {ethers} from './QuickCryptoEthers';
 import BEP20 from './ABI/BEP20.json';
 import {convert} from '../Global/Helper/convert';
 import isEmpty from '../Global/Helper/isEmpty';
-import {getEvmRpcURls} from './EVMActions';
+import {createEvmJsonRpcProvider, getEvmRpcURls} from './EVMActions';
 import {getBTCBalance} from './BTCActions';
 import TronWeb from 'tronweb';
 import {WalletConstants} from '../config/Wallet/WalletConstants';
@@ -113,8 +113,8 @@ const getBalance = async (currencyDetails, options = {}) => {
     customNetworks: options.customNetworks,
   };
 
-  const {rpcUrl} = await getEvmRpcURls(params);
-  const provider = !isEmpty(rpcUrl) ? new ethers.JsonRpcProvider(rpcUrl) : null;
+  const {rpcUrl, chainId} = await getEvmRpcURls(params);
+  const provider = createEvmJsonRpcProvider(rpcUrl, chainId);
 
   let address = currencyDetails?.walletaddress;
   let contractAddress = currencyDetails?.contractAddress;

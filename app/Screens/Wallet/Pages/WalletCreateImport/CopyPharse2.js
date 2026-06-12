@@ -14,9 +14,13 @@ import RNScreenshotPrevent, {
   addListener,
 } from 'react-native-screenshot-prevent';
 import themeContext from '../../../../Global/Theme/themeContext';
+import {useTranslation} from 'react-i18next';
+import {useDirection} from '../../../../localization/DirectionProvider';
 
 const CopyPharse2 = props => {
   const dispatch = useDispatch();
+  const {t} = useTranslation();
+  const {isRtl} = useDirection();
   const setSeedDataRedux = item => dispatch(addSeedData(item));
   const theme = useContext(themeContext);
   const [copyVal, seedCopyFunc] = useState('');
@@ -56,7 +60,7 @@ const CopyPharse2 = props => {
   useEffect(() => {
     RNScreenshotPrevent.enabled(true);
     const subscription = addListener(() => {
-      Toast.show('Screenshot blocked for security.');
+      Toast.show(t('walletCreate.copyPhrase.screenshotBlocked'));
     });
 
     return () => {
@@ -68,7 +72,7 @@ const CopyPharse2 = props => {
   const copyToClipboard = () => {
     Clipboard.setString(copyVal);
     setCopied(true);
-    Toast.show('Phrase Copied!');
+    Toast.show(t('walletCreate.copyPhrase.phraseCopied'));
     setTimeout(() => setCopied(false), 1200);
   };
 
@@ -108,7 +112,7 @@ const CopyPharse2 = props => {
         <View style={styles.backWrap}>
           <Icon
             type={AppIcons.EvilIcons}
-            name={'chevron-left'}
+            name={isRtl ? 'chevron-right' : 'chevron-left'}
             size={32}
             color={'#111827'}
             onPress={() => {
@@ -135,18 +139,20 @@ const CopyPharse2 = props => {
           <Icon type={AppIcons.Feather} name={'lock'} size={22} color={'#111827'} />
         </View>
 
-        <Text style={styles.title}>Secret Recovery Phrase</Text>
+        <Text style={styles.title}>{t('walletCreate.copyPhrase.title')}</Text>
         <Text style={styles.helper}>
-          This 12-word phrase is the master key to your wallet. Write it down and keep it somewhere secure.
+          {t('walletCreate.copyPhrase.helper')}
         </Text>
 
         <View style={styles.warning}>
           <View style={styles.warningHeader}>
             <Icon type={AppIcons.Feather} name={'alert-triangle'} size={14} color={'#E11D48'} />
-            <Text style={styles.warningTitle}>Warning</Text>
+            <Text style={styles.warningTitle}>
+              {t('walletCreate.copyPhrase.warningTitle')}
+            </Text>
           </View>
           <Text style={styles.warningText}>
-            Protect your recovery phrase. Sharing it puts your assets at risk.
+            {t('walletCreate.copyPhrase.warningText')}
           </Text>
         </View>
 
@@ -165,12 +171,16 @@ const CopyPharse2 = props => {
             <View style={styles.revealOverlay}>
               <View style={styles.revealCard}>
                 <Text style={styles.revealIcon}>⛨</Text>
-                <Text style={styles.revealTitle}>Make sure you're unobserved</Text>
+                <Text style={styles.revealTitle}>
+                  {t('walletCreate.copyPhrase.revealTitle')}
+                </Text>
                 <Text style={styles.revealDesc}>
-                  Ensure nobody is looking at your screen before revealing your seed phrase.
+                  {t('walletCreate.copyPhrase.revealDesc')}
                 </Text>
                 <Pressable style={styles.revealBtn} onPress={() => setShowRevealPrompt(false)}>
-                  <Text style={styles.revealBtnText}>Reveal Seed Phrase</Text>
+                  <Text style={styles.revealBtnText}>
+                    {t('walletCreate.copyPhrase.revealButton')}
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -182,7 +192,11 @@ const CopyPharse2 = props => {
           disabled={showRevealPrompt}
           onPress={() => setIsPhraseHidden(prev => !prev)}>
           <Icon type={AppIcons.Feather} name={'eye-off'} size={14} color={'#7B8190'} />
-          <Text style={styles.hideText}>{isPhraseHidden ? 'Show Phrase' : 'Hide Phrase'}</Text>
+          <Text style={styles.hideText}>
+            {isPhraseHidden
+              ? t('walletCreate.copyPhrase.showPhrase')
+              : t('walletCreate.copyPhrase.hidePhrase')}
+          </Text>
         </Pressable>
 
         <Pressable
@@ -191,10 +205,16 @@ const CopyPharse2 = props => {
           onPress={copyToClipboard}>
           <View style={styles.copyContent}>
             <Icon type={AppIcons.Feather} name={'copy'} size={14} color={'#111827'} />
-            <Text style={styles.copyText}>Copy to Clipboard</Text>
+            <Text style={styles.copyText}>
+              {t('walletCreate.copyPhrase.copyToClipboard')}
+            </Text>
           </View>
         </Pressable>
-        {copied && <Text style={styles.copiedText}>Copied all phrases</Text>}
+        {copied && (
+          <Text style={styles.copiedText}>
+            {t('walletCreate.copyPhrase.copiedAllPhrases')}
+          </Text>
+        )}
 
         <Pressable
           style={[styles.checkboxRow, showRevealPrompt && styles.disabledBlock]}
@@ -204,9 +224,11 @@ const CopyPharse2 = props => {
             {isChecked ? <Text style={styles.checkboxTick}>✓</Text> : null}
           </View>
           <View style={styles.checkboxTextWrap}>
-            <Text style={styles.checkTitle}>I have saved this phrase securely</Text>
+            <Text style={styles.checkTitle}>
+              {t('walletCreate.copyPhrase.confirmTitle')}
+            </Text>
             <Text style={styles.checkDesc}>
-              I understand that if I lose this phrase, I will lose access to my wallet forever.
+              {t('walletCreate.copyPhrase.confirmDesc')}
             </Text>
           </View>
         </Pressable>
@@ -217,7 +239,9 @@ const CopyPharse2 = props => {
           style={[styles.primaryBtn, (!isChecked || !copyVal) && styles.disabledPrimaryButton]}
           disabled={!isChecked || !copyVal}
           onPress={navigateNext}>
-          <Text style={styles.primaryBtnText}>Ok, I Saved</Text>
+          <Text style={styles.primaryBtnText}>
+            {t('walletCreate.copyPhrase.primaryButton')}
+          </Text>
         </Pressable>
       </View>
     </View>

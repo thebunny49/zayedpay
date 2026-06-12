@@ -10,13 +10,43 @@ export function clearTokenListCache() {
   currencyListCacheAt = 0;
 }
 
+export function isCatalogCacheStale() {
+  if (!currencyListCache?.length || !currencyListCacheAt) {
+    return true;
+  }
+  return Date.now() - currencyListCacheAt >= CURRENCY_LIST_CACHE_MS;
+}
+
+export function getCachedCatalogRows() {
+  return currencyListCache?.length ? [...currencyListCache] : [];
+}
+
+/** Normalize backend currency rows for Manage Assets / search. */
+export function normalizeCatalogRow(row) {
+  if (!row || typeof row !== 'object') {
+    return null;
+  }
+  return {
+    ...row,
+    contractAddress: String(row.contractAddress || '')
+      .trim()
+      .toLowerCase(),
+    decimal: row.decimal ?? row.decimals ?? 18,
+    enabledStatus: row.enabledStatus === true,
+    isCustomToken: row.isCustomToken === true,
+  };
+}
+
+export function normalizeCatalogList(rows) {
+  if (!Array.isArray(rows)) {
+    return [];
+  }
+  return rows.map(normalizeCatalogRow).filter(Boolean);
+}
+
 export const getTokenListApi = async ({forceRefresh = false} = {}) => {
-  if (
-    !forceRefresh &&
-    currencyListCache &&
-    Date.now() - currencyListCacheAt < CURRENCY_LIST_CACHE_MS
-  ) {
-    return {status: true, data: currencyListCache};
+  if (!forceRefresh && currencyListCache && !isCatalogCacheStale()) {
+    return {status: true, data: currencyListCache, fromCache: true};
   }
 
   const url = `${WalletConstants.apiURl}/app_v1/currencylist`;
@@ -26,8 +56,8 @@ export const getTokenListApi = async ({forceRefresh = false} = {}) => {
       url,
       data: {},
     });
-    const rows = result?.data?.data;
-    if (Array.isArray(rows)) {
+    const rows = normalizeCatalogList(result?.data?.data);
+    if (rows.length > 0) {
       currencyListCache = rows;
       currencyListCacheAt = Date.now();
     }

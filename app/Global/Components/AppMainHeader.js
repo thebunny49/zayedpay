@@ -18,11 +18,7 @@ import {Colors} from '../Theme/Colors';
 import {useDirection} from '../../localization/DirectionProvider';
 
 const AppMainHeader = props => {
-  const {rowDirection, writingDirection, isRtl} = useDirection();
-  const flipBackIcon =
-    isRtl &&
-    !isEmpty(props.leftImage) &&
-    ['backMain', 'back', 'Staticback', 'Transferback'].includes(props.leftImage);
+  const {writingDirection} = useDirection();
   //theme config
   const theme = useContext(themeContext);
   const Background = !isEmpty(props?.backColor) ? props?.backColor : theme;
@@ -77,6 +73,9 @@ const AppMainHeader = props => {
       case 'add':
         navigation.navigate('CreateWallet');
         break;
+      case 'CreateBack':
+        navigation.navigate('CreateWallet2');
+        break;
       case 'AddTokens':
         navigation.navigate('AddCustomToken');
         break;
@@ -100,19 +99,23 @@ const AppMainHeader = props => {
     }
     return (
       <Pressable
-        onPress={() => navToPages(props.leftImage)}
+        onPress={() => {
+          if (typeof props.onLeftPress === 'function') {
+            props.onLeftPress();
+            return;
+          }
+          navToPages(props.leftImage);
+        }}
         disabled={delay}
         hitSlop={8}
         style={appBarStyle.iconPress}>
-        <View style={flipBackIcon ? {transform: [{scaleX: -1}]} : undefined}>
-          {displayImages(props.leftImage)}
-        </View>
+        <View>{displayImages(props.leftImage)}</View>
       </Pressable>
     );
   };
 
   const renderRightActions = () => (
-    <View style={[appBarStyle.actionsCluster, {flexDirection: rowDirection}]}>
+    <View style={appBarStyle.actionsCluster}>
       {!isEmpty(props.rightImage2) && (
         <Pressable
           onPress={() => navToPages(props.rightImage2)}
@@ -156,11 +159,11 @@ const AppMainHeader = props => {
         </View>
 
         <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotStart]}>
-          {!isRtl ? renderBack() : renderRightActions()}
+          {renderBack()}
         </View>
 
         <View style={[appBarStyle.sideSlot, appBarStyle.sideSlotEnd]}>
-          {!isRtl ? renderRightActions() : renderBack()}
+          {renderRightActions()}
         </View>
       </View>
     </Surface>
@@ -184,7 +187,6 @@ const styles = theme =>
       borderRadius: 14,
       paddingHorizontal: 6,
       flexDirection: 'row',
-      direction: 'ltr',
       alignItems: 'center',
       justifyContent: 'space-between',
       position: 'relative',

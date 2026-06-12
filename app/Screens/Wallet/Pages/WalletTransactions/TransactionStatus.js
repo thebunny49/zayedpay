@@ -11,6 +11,7 @@ import Toast from 'react-native-simple-toast';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {Linking} from 'react-native';
+import {useTranslation} from 'react-i18next';
 
 const shortAddress = value => {
   if (isEmpty(value)) {
@@ -27,6 +28,7 @@ const TransactionStatus = () => {
   const theme = useContext(themeContext);
   const navigation = useNavigation();
   const route = useRoute();
+  const {t} = useTranslation();
 
   const {
     hash = '',
@@ -46,12 +48,12 @@ const TransactionStatus = () => {
       return;
     }
     Clipboard.setString(hash);
-    Toast.show('Transaction hash copied');
+    Toast.show(t('transactionStatus.hashCopied'));
   };
 
   const onOpenExplorer = async () => {
     if (isEmpty(txUrl)) {
-      Toast.show('Explorer URL not available');
+      Toast.show(t('transactionStatus.explorerUnavailable'));
       return;
     }
     const canOpen = await Linking.canOpenURL(txUrl);
@@ -62,14 +64,14 @@ const TransactionStatus = () => {
 
   const onShare = async () => {
     const message = !isEmpty(txUrl)
-      ? `Transaction sent successfully.\n${txUrl}`
-      : `Transaction sent successfully.\nHash: ${hash}`;
+      ? `${t('transactionStatus.sentSuccess')}\n${txUrl}`
+      : `${t('transactionStatus.sentSuccess')}\n${t('transactionStatus.hashLabel')}: ${hash}`;
     await Share.share({message});
   };
 
   return (
       <View style={{flex: 1, backgroundColor: theme.background}}>
-        <AppMainHeader name={'Transaction Status'} leftImage={'backMain'} />
+        <AppMainHeader name={t('transactionStatus.title')} leftImage={'backMain'} />
 
         <View style={{flex: 1, paddingHorizontal: 12, paddingTop: 12}}>
           <View
@@ -104,7 +106,7 @@ const TransactionStatus = () => {
                 fontSize: 28 / 2,
                 color: '#11B95A',
               }}>
-              Transaction Sent!
+              {t('transactionStatus.sentTitle')}
             </Text>
             <Text
               style={{
@@ -115,7 +117,7 @@ const TransactionStatus = () => {
                 textAlign: 'center',
                 width: '80%',
               }}>
-              Your transaction has been successfully submitted to the network
+              {t('transactionStatus.sentSubtitle')}
             </Text>
           </View>
 
@@ -147,21 +149,27 @@ const TransactionStatus = () => {
               paddingVertical: 8,
             }}>
             <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
-              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>To</Text>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>
+                {t('transactionStatus.to')}
+              </Text>
               <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
                 {shortAddress(toAddress)}
               </Text>
             </View>
             <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
-              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>Network</Text>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>
+                {t('transactionStatus.network')}
+              </Text>
               <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
                 {network || tokenType}
               </Text>
             </View>
             <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
-              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>Network Fee</Text>
+              <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>
+                {t('transactionStatus.networkFee')}
+              </Text>
               <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: theme.text}}>
                 {!isEmpty(feeAmount) ? feeAmount : '--'}
               </Text>
@@ -169,7 +177,7 @@ const TransactionStatus = () => {
             <View style={{height: 1, backgroundColor: '#EEF2F6'}} />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9}}>
               <Text style={{fontFamily: Fonts.semiBold, fontSize: 12, color: Colors.GREY}}>
-                Transaction Hash
+                {t('transactionStatus.hashLabel')}
               </Text>
               <TouchableOpacity onPress={onCopyHash} style={{flexDirection: 'row', alignItems: 'center'}}>
                 <Text style={{fontFamily: Fonts.Medium, fontSize: 12, color: Colors.PRIMARY}}>
@@ -200,7 +208,9 @@ const TransactionStatus = () => {
                 alignItems: 'center',
                 marginRight: 6,
               }}>
-              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>View on Explorer</Text>
+              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>
+                {t('transactionStatus.viewOnExplorer')}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onShare}
@@ -215,7 +225,9 @@ const TransactionStatus = () => {
                 alignItems: 'center',
                 marginLeft: 6,
               }}>
-              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>Share</Text>
+              <Text style={{fontFamily: Fonts.Medium, color: theme.text, fontSize: 12}}>
+                {t('transactionStatus.share')}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -229,7 +241,7 @@ const TransactionStatus = () => {
               fontColor={Colors.WHITE}
               backgroundColor={theme.primary}
               fontFamily={Fonts.Bold}
-              value={'Done'}
+              value={t('transactionStatus.done')}
               onPress={() => {
                 navigation.navigate('WalletHome');
               }}

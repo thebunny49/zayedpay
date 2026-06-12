@@ -144,7 +144,7 @@ export const setHeaderImage = (imageName, theme) => {
       <Icon
         type={AppIcons.AntDesign}
         name={'plus'}
-        size={30}
+        size={20}
         color={theme.text}
         style={{
           alignSelf: 'center',

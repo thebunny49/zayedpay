@@ -1,32 +1,37 @@
-import React, {useContext, useState, useEffect, useMemo} from 'react';
-import {BackHandler, ScrollView, Text, View} from 'react-native';
-
+import React, {useContext, useState, useEffect, useCallback} from 'react';
+import {ScrollView, StyleSheet, Text, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import ReactNativeBiometrics, {
-  ReactNativeBiometricsLegacy,
-} from 'react-native-biometrics';
-import ToggleSwitch from 'toggle-switch-react-native';
+import {ReactNativeBiometricsLegacy} from 'react-native-biometrics';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import themeContext from '../../../Global/Theme/themeContext';
 import {Colors} from '../../../Global/Theme/Colors';
-//Components
-import AppHeader from '../../../Global/Components/AppHeader';
+import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDispatch, useSelector} from 'react-redux';
 import {setBiometric} from '../../../Redux/Actions/walletDetailsAction';
 import Toast from 'react-native-simple-toast';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import LinearGradient from 'react-native-linear-gradient';
+import SettingsSection from '../../Settings/Components/SettingsSection';
+import SecurityOptionRow from '../Components/SecurityOptionRow';
+
+const ICON_BACKGROUNDS = {
+  passcode: '#FEF3C7',
+  biometric: '#DBEAFE',
+};
 
 const SecurityHome = props => {
-  //theme config
   const theme = useContext(themeContext);
   const {t} = useTranslation();
-  const {rowDirection, textAlign, isRtl} = useDirection();
+  const {textAlign, writingDirection, isRtl, rowDirection} = useDirection();
   const dispatch = useDispatch();
+  const isDark = theme.theme === 'dark';
+
   const [passcodeStatus, setPasscodeStatus] = useState(false);
   const [biometricStatus, setBiometricStatus] = useState(false);
-  const [isbiometric, setbiometricState] = useState();
+  const [isBiometricAvailable, setIsBiometricAvailable] = useState(false);
+
   const biometricStatusRedux = useSelector(
     state => state.biometricReducer.biometricStatus,
   );
@@ -37,32 +42,22 @@ const SecurityHome = props => {
   useEffect(() => {
     ReactNativeBiometricsLegacy.isSensorAvailable().then(resultObject => {
       const {available, biometryType} = resultObject;
-      if (available && biometryType === ReactNativeBiometricsLegacy.TouchID) {
-      } else if (
+      const supported =
         available &&
-        biometryType === ReactNativeBiometricsLegacy.FaceID
-      ) {
-      } else if (available && biometryType === 'Biometrics') {
-        setbiometricState(1);
-      } else {
-        setbiometricState(0);
-      }
+        (biometryType === ReactNativeBiometricsLegacy.TouchID ||
+          biometryType === ReactNativeBiometricsLegacy.FaceID ||
+          biometryType === 'Biometrics');
+      setIsBiometricAvailable(supported);
     });
   }, []);
 
   useFocusEffect(
-    React.useCallback(() => {
-      getBiometricStatus();
-      return () => {};
-    }, [biometricStatusRedux]),
+    useCallback(() => {
+      setBiometricStatus(biometricStatusRedux);
+      setPasscodeStatus(Boolean(passcodeStatusRedux?.length));
+    }, [biometricStatusRedux, passcodeStatusRedux]),
   );
 
-  //get Notification status from db
-  const getBiometricStatus = () => {
-    setBiometricStatus(biometricStatusRedux);
-  };
-
-  //local db to save notification enable disable status
   const saveBiometricStatus = value => {
     dispatch(setBiometric(value));
     Toast.showWithGravity(
@@ -74,159 +69,161 @@ const SecurityHome = props => {
     );
   };
 
-  useFocusEffect(
-    React.useCallback(() => {
-      getPasscodeStatus();
-      return () => {};
-    }, [passcodeStatusRedux]),
-  );
-
-  //get passcode status
-  const getPasscodeStatus = () => {
-    if (passcodeStatusRedux?.length == 0) {
-      setPasscodeStatus(false);
+  const onPasscodeToggle = value => {
+    setPasscodeStatus(value);
+    if (value) {
+      props.navigation.navigate('SetPasscodeAfterCreate');
     } else {
-      setPasscodeStatus(true);
+      props.navigation.navigate('DisablePasscodeAfterCreate');
     }
   };
 
-  return (
-    <>
-      <AppHeader name={t('security.title')} leftImage={'back'} />
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-        }}>
-        <ScrollView>
-          <View style={{marginHorizontal: 10}}>
-            <View
-              style={{
-                marginTop: 20,
-                flexDirection: rowDirection,
-                alignItems: 'center',
-                backgroundColor: theme.PrimaryCardColor,
-                marginHorizontal: 10,
-                paddingHorizontal: 10,
-                paddingVertical: 10,
-                borderRadius: 10,
-                elevation: 5,
-                shadowColor: Colors.GREY,
-                shadowOffset: {width: 0, height: 2},
-              }}>
-              <View style={{flex: 0.15}}>
-                <View
-                  style={{
-                    backgroundColor: theme.PrimaryCardColor,
-                    borderRadius: 50,
-                    padding: 10,
-                    alignSelf: 'flex-start',
-                  }}>
-                  <Icon
-                    type={AppIcons.FontAwesome5}
-                    name={'lock'}
-                    color={theme.text}
-                    size={20}
-                  />
-                </View>
-              </View>
-              <View style={{flex: 0.75, marginHorizontal: 10}}>
-                <Text
-                  style={{
-                    fontFamily: Fonts.semiBold,
-                    color: theme.text,
-                    fontSize: 14,
-                    textAlign,
-                  }}>
-                  {t('security.passcode')}
-                </Text>
-              </View>
-              <View style={{flex: 0.1}}>
-                <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
-                  <ToggleSwitch
-                    isOn={passcodeStatus}
-                    onColor={theme.primary}
-                    offColor={Colors.GREY}
-                    circleColor={Colors.WHITE}
-                    size="medium"
-                    onToggle={value => {
-                      setPasscodeStatus(value);
-                      if (value == true) {
-                        props.navigation.navigate('SetPasscodeAfterCreate');
-                      } else {
-                        props.navigation.navigate('DisablePasscodeAfterCreate');
-                      }
-                    }}
-                  />
-                </View>
-              </View>
-            </View>
+  const screenBg = isDark ? theme.background : '#F5F7FA';
+  const cardBg = isDark ? theme.PrimaryCardColor : '#FFFFFF';
+  const sectionTitleColor = isDark ? theme.greenText : '#64748B';
+  const sectionBorderColor = isDark ? '#1F2937' : '#E5E7EB';
 
-            {isbiometric != 0 && (
-              <View
-                style={{
-                  marginTop: 20,
-                  flexDirection: rowDirection,
-                  alignItems: 'center',
-                  backgroundColor: theme.PrimaryCardColor,
-                  marginHorizontal: 10,
-                  paddingHorizontal: 10,
-                  paddingVertical: 10,
-                  borderRadius: 10,
-                  elevation: 5,
-                  shadowColor: Colors.GREY,
-                  shadowOffset: {width: 0, height: 2},
-                  bottom: 10,
-                }}>
-                <View style={{flex: 0.15}}>
-                  <View
-                    style={{
-                      backgroundColor: Colors.PRIMARY,
-                      borderRadius: 50,
-                      padding: 10,
-                      alignSelf: 'flex-start',
-                    }}>
-                    <Icon
-                      type={AppIcons.Entypo}
-                      name={'fingerprint'}
-                      color={Colors?.WHITE}
-                      size={20}
-                    />
-                  </View>
-                </View>
-                <View style={{flex: 0.75, marginHorizontal: 10}}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.semiBold,
-                      color: theme.text,
-                      fontSize: 14,
-                      textAlign,
-                    }}>
-                    {t('security.fingerprint')}
-                  </Text>
-                </View>
-                <View style={{flex: 0.1}}>
-                  <View style={{alignSelf: isRtl ? 'flex-start' : 'flex-end'}}>
-                    <ToggleSwitch
-                      isOn={biometricStatus}
-                      onColor={theme.primary}
-                      offColor={Colors.GREY}
-                      circleColor={Colors.WHITE}
-                      size="medium"
-                      onToggle={value => {
-                        setBiometricStatus(value);
-                        saveBiometricStatus(value);
-                      }}
-                    />
-                  </View>
-                </View>
-              </View>
-            )}
+  return (
+    <View style={[styles.screen, {backgroundColor: screenBg}]}>
+      <AppMainHeader name={t('security.title')} leftImage={'backMain'} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}>
+        <LinearGradient
+          colors={['#0133A0', '#0459BA', '#0774CC']}
+          start={{x: 0, y: 0.5}}
+          end={{x: 1, y: 0.5}}
+          style={[styles.hero, {flexDirection: rowDirection}]}>
+          <View style={styles.heroIconWrap}>
+            <Icon
+              type={AppIcons.FontAwesome5}
+              name="shield-alt"
+              color="#FFFFFF"
+              size={22}
+            />
           </View>
-        </ScrollView>
-      </View>
-    </>
+          <View style={styles.heroText}>
+            <Text style={[styles.heroTitle, {textAlign}]}>
+              {t('security.heroTitle')}
+            </Text>
+            <Text style={[styles.heroSubtitle, {textAlign, writingDirection}]}>
+              {t('security.securityIntro')}
+            </Text>
+          </View>
+        </LinearGradient>
+
+        <SettingsSection
+          title={t('security.authenticationSection')}
+          textAlign={textAlign}
+          writingDirection={writingDirection}
+          titleColor={sectionTitleColor}
+          cardColor={cardBg}
+          borderColor={sectionBorderColor}
+          style={styles.section}>
+          <SecurityOptionRow
+            isRtl={isRtl}
+            theme={theme}
+            title={t('security.passcode')}
+            subtitle={t('security.passcodeDescription')}
+            iconType={AppIcons.FontAwesome5}
+            iconName="lock"
+            iconBg={ICON_BACKGROUNDS.passcode}
+            iconColor="#B45309"
+            isOn={passcodeStatus}
+            onToggle={onPasscodeToggle}
+            inGroup
+            isLast={!isBiometricAvailable}
+          />
+          {isBiometricAvailable ? (
+            <SecurityOptionRow
+              isRtl={isRtl}
+              theme={theme}
+              title={t('security.fingerprint')}
+              subtitle={t('security.fingerprintDescription')}
+              iconType={AppIcons.Entypo}
+              iconName="fingerprint"
+              iconBg={ICON_BACKGROUNDS.biometric}
+              iconColor={Colors.PRIMARY}
+              isOn={biometricStatus}
+              onToggle={value => {
+                setBiometricStatus(value);
+                saveBiometricStatus(value);
+              }}
+              inGroup
+              isLast
+            />
+          ) : (
+            <View style={styles.unavailableWrap}>
+              <Text
+                style={[
+                  styles.unavailableText,
+                  {textAlign, writingDirection, color: sectionTitleColor},
+                ]}>
+                {t('security.biometricUnavailable')}
+              </Text>
+            </View>
+          )}
+        </SettingsSection>
+      </ScrollView>
+    </View>
   );
 };
 
 export default SecurityHome;
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
+  hero: {
+    marginTop: 12,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  heroIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginEnd: 14,
+  },
+  heroText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroTitle: {
+    fontFamily: Fonts.Bold,
+    fontSize: 17,
+    color: '#FFFFFF',
+  },
+  heroSubtitle: {
+    marginTop: 6,
+    fontFamily: Fonts.Medium,
+    fontSize: 13,
+    lineHeight: 19,
+    color: 'rgba(255,255,255,0.88)',
+  },
+  section: {
+    marginTop: 20,
+  },
+  unavailableWrap: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  unavailableText: {
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+});

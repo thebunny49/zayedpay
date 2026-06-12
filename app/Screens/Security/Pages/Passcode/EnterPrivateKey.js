@@ -15,11 +15,13 @@ import AppPasscode from '../../../../Global/Components/AppPasscode';
 import AppHeader from '../../../../Global/Components/AppHeader';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import {useSelector} from 'react-redux';
+import {useTranslation} from 'react-i18next';
 
 const EnterPrivateKey = props => {
   //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
+  const {t} = useTranslation();
   const [enteredPin, setEnteredPin] = useState('');
   const [yourPasscode, setYourPasscode] = useState('');
 
@@ -45,12 +47,12 @@ const EnterPrivateKey = props => {
     if (enteredPin.length == 6) {
       if (yourPasscode != enteredPin) {
         setEnteredPin('');
-        Toast.show('Passcode does not match!');
+        Toast.show(t('security.enterPasscode.mismatch'));
       } else if (yourPasscode == enteredPin) {
         props.navigation.navigate('ShowWalletPrivateKey');
       }
     }
-  }, [enteredPin]);
+  }, [enteredPin, t, yourPasscode]);
 
   //get passcode status
   const getPasscodeStatus = () => {
@@ -59,7 +61,7 @@ const EnterPrivateKey = props => {
 
   return (
     <>
-      <AppHeader name={'Enter Passcode'} leftImage={'exitApp'} />
+      <AppHeader name={t('security.enterPrivateKey.headerTitle')} leftImage={'exitApp'} />
       <View style={style.container}>
         <StatusBar
           barStyle={theme?.theme == 'light' ? 'dark-content' : 'light-content'}
@@ -75,15 +77,15 @@ const EnterPrivateKey = props => {
                 size={26}
               />
             </View>
-            <Text style={style.title}>Enter Passcode</Text>
-            <Text style={style.subtitle}>Verify your identity to view private key.</Text>
+            <Text style={style.title}>{t('security.enterPrivateKey.title')}</Text>
+            <Text style={style.subtitle}>{t('security.enterPrivateKey.subtitle')}</Text>
           </View>
 
           <View style={style.passcodeSection}>
             <Text style={style.progressLabel}>
-              Enter 6 digits {enteredPin?.length > 0 ? `(${enteredPin.length}/6)` : ''}
+              {t('security.enterPrivateKey.progress', {count: enteredPin?.length || 0})}
             </Text>
-            <Text style={style.helperText}>Never share your private key with anyone.</Text>
+            <Text style={style.helperText}>{t('security.enterPrivateKey.helper')}</Text>
             <View style={style.passcodeWrap}>
               <AppPasscode
                 setPin={setEnteredPin}

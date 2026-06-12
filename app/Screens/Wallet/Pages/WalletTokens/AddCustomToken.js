@@ -1,27 +1,29 @@
-import React, {useContext, useState, useRef, useEffect} from 'react';
+import React, {useContext, useState, useRef, useEffect, useMemo} from 'react';
 import {
   View,
   Text,
-  Image,
   TouchableOpacity,
   FlatList,
   Alert,
   Modal,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import {Colors} from '../../../../Global/Theme/Colors';
-import {Images} from '../../../../assets/Images/Images';
 import themeContext from '../../../../Global/Theme/themeContext';
 import Icon from 'react-native-vector-icons/AntDesign';
+import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import RBSheet from 'react-native-raw-bottom-sheet';
 import Search from '../../../../Global/Components/Search';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useDispatch, useSelector} from 'react-redux';
-import {RadioButton} from 'react-native-paper';
 import isEmpty from '../../../../Global/Helper/isEmpty';
 import AppButton from '../../../../Global/Components/AppButton';
 import AppInput from '../../../../Global/Components/AppInput';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
-import AppLoader from '../../../../Global/Components/AppLoader';
 import AppHeader from '../../../../Global/Components/AppHeader';
 import {
   fetchBalanceAndOtherDetails,
@@ -37,6 +39,9 @@ import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {saveCustomNetwork} from '../../../../BlockChainActions/NetworkStore';
 import {buildCustomNetworkEvmType} from '../../../../config/Wallet/networkResolver';
 import {getCapIdForSymbol} from '../../../../config/Wallet/CoinMarketCapIds';
+import {useTranslation} from 'react-i18next';
+
+const H_PADDING = 20;
 
 /** Network row icon — use chain symbol, not token capId from contract lookup. */
 const getNetworkIconSymbol = (selectedNet, evmType, tokenType) => {
@@ -55,33 +60,90 @@ const getNetworkIconSymbol = (selectedNet, evmType, tokenType) => {
   return '';
 };
 
+const shortenAddress = addr => {
+  const s = String(addr || '').trim();
+  if (s.length <= 14) {
+    return s;
+  }
+  return `${s.slice(0, 8)}...${s.slice(-6)}`;
+};
+
+/** Labeled field with optional status badge and right action. */
+const LabeledField = ({
+  label,
+  hint,
+  badge,
+  badgeTone = 'neutral',
+  rightAction,
+  children,
+  theme,
+  styles,
+}) => (
+  <View style={styles.fieldBlock}>
+    <View style={styles.fieldLabelRow}>
+      <Text style={[styles.fieldLabel, {color: theme.text}]}>{label}</Text>
+      {badge ? (
+        <View
+          style={[
+            styles.fieldBadge,
+            badgeTone === 'success' && styles.fieldBadgeSuccess,
+            badgeTone === 'warning' && styles.fieldBadgeWarning,
+            badgeTone === 'loading' && styles.fieldBadgeLoading,
+          ]}>
+          {badgeTone === 'loading' ? (
+            <ActivityIndicator size="small" color={Colors.PRIMARY} />
+          ) : null}
+          <Text
+            style={[
+              styles.fieldBadgeText,
+              badgeTone === 'success' && styles.fieldBadgeTextSuccess,
+              badgeTone === 'warning' && styles.fieldBadgeTextWarning,
+            ]}>
+            {badge}
+          </Text>
+        </View>
+      ) : null}
+      {rightAction || null}
+    </View>
+    {hint ? (
+      <Text style={styles.fieldHint}>{hint}</Text>
+    ) : null}
+    {children}
+  </View>
+);
+
 const AddCustomToken = props => {
-  //theme config
+  const {t} = useTranslation();
   const theme = useContext(themeContext);
-  const inputFieldBackground =
-    theme.theme === 'dark'
-      ? Colors.INPUT_SURFACE_DARK
-      : Colors.INPUT_SURFACE_LIGHT;
-  const inputFieldBorder =
-    theme.theme === 'dark'
-      ? Colors.INPUT_BORDER_DARK
-      : Colors.INPUT_BORDER_LIGHT;
-  const inputPlaceholderColor =
-    theme.theme === 'dark' ? '#7F8A9E' : Colors.TextGrey;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const isDark = theme.theme === 'dark';
+
+  const inputFieldBackground = isDark
+    ? Colors.INPUT_SURFACE_DARK
+    : Colors.INPUT_SURFACE_LIGHT;
+  const inputFieldBorder = isDark
+    ? Colors.INPUT_BORDER_DARK
+    : Colors.INPUT_BORDER_LIGHT;
+  const inputPlaceholderColor = isDark ? '#7F8A9E' : Colors.TextGrey;
   const premiumInputStyle = {
     paddingLeft: 16,
     paddingRight: 16,
     borderWidth: 1,
-    marginVertical: 8,
+    marginVertical: 0,
   };
+
   const refRBSheet = useRef();
   const dispatch = useDispatch();
+
   const [contractAddress, setContractAddress] = useState('');
   const [tokenName, setTokenName] = useState('');
   const [tokenSymbol, setTokenSymbol] = useState('');
   const [imgUrl, setImgUrl] = useState('');
   const [decimals, setDecimals] = useState('');
-  const [isLoading, setLoader] = useState('');
+  const [isFetchingToken, setIsFetchingToken] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [isSavingNetwork, setIsSavingNetwork] = useState(false);
+  const [tokenFetchStatus, setTokenFetchStatus] = useState('idle');
   const [walletType, setWalletType] = useState('');
   const [tokenType, setTokenType] = useState('');
   const [evmType, setEvmType] = useState('');
@@ -98,7 +160,6 @@ const AddCustomToken = props => {
   const [customNetworkTokenApi, setCustomNetworkTokenApi] = useState('');
   const [customNetworkType, setCustomNetworkType] = useState('ERC20');
 
-  // Refs: debounced fetch must use latest network (avoid stale tokenType/evmType after switching chain).
   const tokenTypeRef = useRef(tokenType);
   const netWorkNameRef = useRef(netWorkName);
   const evmTypeRef = useRef(evmType);
@@ -118,23 +179,30 @@ const AddCustomToken = props => {
   const selectedWalletIndex = useSelector(
     state => state.walletIndexReducer.index,
   );
-  //for search bar
-  const onChangeSearch = query => setSearchQuery(query);
-  //for search function
-  const [searchQuery, setSearchQuery] = useState('');
-  const [state, setState] = useState({
-    data: [],
-    loading: false,
-  }); // only one data source
-  const {data, loading} = state;
 
-  const filterdData = searchQuery // based on text, filter data and use filtered data
+  const onChangeSearch = query => setSearchQuery(query);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [state, setState] = useState({data: [], loading: false});
+  const {data} = state;
+
+  const filterdData = searchQuery
     ? data.filter(item => {
         const itemData = item.currencyName.toUpperCase();
         const textData = searchQuery.toUpperCase();
         return itemData.indexOf(textData) > -1;
       })
-    : data; // on on text, u can return all data
+    : data;
+
+  const canSwitchNetwork =
+    currencyListFromRedux[0]?.mnemonic != '' && walletType != 'SingleCoin';
+
+  const isFormComplete =
+    !isEmpty(contractAddress) &&
+    !isEmpty(tokenName) &&
+    !isEmpty(tokenSymbol) &&
+    !isEmpty(decimals);
+
+  const isBusy = isFetchingToken || isImporting || isSavingNetwork;
 
   useEffect(() => {
     network_list_func();
@@ -159,17 +227,25 @@ const AddCustomToken = props => {
       clearTimeout(fetchDebounceRef.current);
       fetchDebounceRef.current = null;
     }
-    clearState();
     const text = (await Clipboard.getString()).trim();
-    setContractAddress(text);
-    if (!isEmpty(text)) {
-      reterivecustomtokenApi(text);
+    if (isEmpty(text)) {
+      Toast.show(t('walletTokens.addCustomToken.clipboardEmpty'));
+      return;
     }
+    setContractAddress(text);
+    setTokenName('');
+    setTokenSymbol('');
+    setDecimals('');
+    setCapId('');
+    setAllowManualTokenInput(false);
+    setTokenFetchStatus('idle');
+    reterivecustomtokenApi(text);
   };
 
   const inputChanged = e => {
     const raw = typeof e === 'string' ? e : '';
     setContractAddress(raw);
+    setTokenFetchStatus('idle');
     if (fetchDebounceRef.current) {
       clearTimeout(fetchDebounceRef.current);
     }
@@ -179,183 +255,190 @@ const AddCustomToken = props => {
       if (!isEmpty(trimmed)) {
         reterivecustomtokenApi(trimmed);
       } else {
-        clearState();
+        clearTokenFields();
       }
-    }, 2000);
+    }, 1200);
   };
 
-  const clearState = () => {
-    setContractAddress('');
+  const clearTokenFields = () => {
     setTokenName('');
     setTokenSymbol('');
     setDecimals('');
     setCapId('');
-    setSearchQuery('');
     setAllowManualTokenInput(false);
+    setTokenFetchStatus('idle');
   };
 
-  //for getting token details by pasting contract address
+  const clearState = () => {
+    setContractAddress('');
+    clearTokenFields();
+    setSearchQuery('');
+  };
+
   const reterivecustomtokenApi = async text => {
     const trimmed = (text || '').trim();
     if (isEmpty(trimmed)) {
       return;
     }
-    const trxPrivKey = currencyListFromRedux?.filter((item, index) => {
+    const trxPrivKey = currencyListFromRedux?.filter(item => {
       return item.tokenType == 'TRC20';
     });
-    setLoader(true);
-    let params = {
+    setIsFetchingToken(true);
+    setTokenFetchStatus('fetching');
+    const selectedNet = selectedNetworkRef.current || {};
+    const params = {
       contractAddress: trimmed,
       tokenType: tokenTypeRef.current,
       privKey: trxPrivKey[0]?.privKey,
       currencyName: netWorkNameRef.current,
+      networkName: selectedNet.currencyName || netWorkNameRef.current,
       evmType: evmTypeRef.current,
+      chainId: selectedNet.chainId,
     };
-    const {status, tokenName, decimal, tokenSymbol, msg} = await getTokenInfo(
-      params,
-    );
-
+    const {status, tokenName: name, decimal, tokenSymbol: symbol, msg} =
+      await getTokenInfo(params);
     const {tokenId} = await getMarkCapId(trimmed);
-    setLoader(false);
+    setIsFetchingToken(false);
+
     if (status) {
-      console.log(tokenId, 'tokenId');
-      setTokenName(tokenName);
+      setTokenName(name);
       setDecimals(decimal);
-      setTokenSymbol(tokenSymbol);
+      setTokenSymbol(symbol);
       setCapId(tokenId);
       setAllowManualTokenInput(false);
+      setTokenFetchStatus('success');
     } else {
       setTokenName('');
       setTokenSymbol('');
       setDecimals('');
       setAllowManualTokenInput(true);
-      Toast.show(msg || 'Auto-fetch failed. Enter token details manually.');
-      setLoader(false);
+      setTokenFetchStatus('manual');
+      Toast.show(
+        msg || t('walletTokens.addCustomToken.autoFetchFailedManualEntry'),
+      );
     }
   };
 
   const importCustomToken = async () => {
-    let walletArr = walletList[selectedWalletIndex];
-    const normalizedContractAddress = String(contractAddress || '')
-      .trim()
-      .toLowerCase();
-
-    const filterParams = walletArr?.filter((item, index) => {
-      return item.tokenType == tokenType;
-    });
-    const walletAccountForNetwork = filterParams?.[0];
-
-    const selectedNet = selectedNetworkRef.current || {};
-    const isNativeOnNetwork = isEmpty(contractAddress);
-    const networkLabel = netWorkName || selectedNet?.currencyName || '';
-    const isTestnet =
-      selectedNet?.isTestnet === true || selectedNet?.isCustomNetwork === true;
-    const selectedChainId = selectedNet?.chainId;
-    const resolvedEvmType = !isEmpty(evmType) ? evmType : '';
-
-    if (
-      isEmpty(walletAccountForNetwork?.walletaddress) ||
-      isEmpty(walletAccountForNetwork?.privKey)
-    ) {
-      Toast.show(
-        'This wallet does not have an address for selected network. Please switch network or wallet.',
-      );
+    if (isImporting || !isFormComplete) {
       return;
     }
-
-    let params = {
-      _id: uuid.v4(),
-      walletName: walletArr[0]?.walletName,
-      walletType: walletArr[0]?.walletType,
-      walletaddress: walletAccountForNetwork?.walletaddress,
-      privKey: walletAccountForNetwork?.privKey,
-      mnemonic: !isEmpty(walletArr[0]?.mnemonic) ? walletArr[0]?.mnemonic : '',
-      path: !isEmpty(walletAccountForNetwork?.path)
-        ? walletAccountForNetwork?.path
-        : '',
-      publicKey: !isEmpty(walletAccountForNetwork?.publicKey)
-        ? walletAccountForNetwork?.publicKey
-        : '',
-      currencySymbol: tokenSymbol,
-      currencyName: isNativeOnNetwork ? networkLabel : tokenName,
-      networkName: networkLabel,
-      networkCurrencyName: networkLabel,
-      tokenType: tokenType,
-      evmType: resolvedEvmType,
-      chainId: selectedChainId,
-      isTestnet,
-      contractAddress: normalizedContractAddress,
-      enabledStatus: true,
-      isCustomToken: true,
-      decimal: decimals,
-      balance: 0,
-      accurateBal: 0,
-      fiatVal: 0,
-      change: 0,
-      imgUrl: '',
-      capId: capId,
-    };
-
-    var findAlreadyExistContractAddress = walletArr.findIndex(obj => {
-      const existingContract = String(obj?.contractAddress || '')
+    setIsImporting(true);
+    try {
+      const walletArr = walletList[selectedWalletIndex];
+      const normalizedContractAddress = String(contractAddress || '')
         .trim()
         .toLowerCase();
-      const existingChainId = obj?.chainId;
-      const existingEvmType = String(obj?.evmType || '');
-      return (
-        existingContract === normalizedContractAddress &&
-        String(existingChainId || '') === String(selectedChainId || '') &&
-        existingEvmType === resolvedEvmType
-      );
-    });
 
-    console.log(
-      findAlreadyExistContractAddress,
-      'findAlreadyExistContractAddress+++',
-    );
+      const filterParams = walletArr?.filter(item => {
+        return item.tokenType == tokenType;
+      });
+      const walletAccountForNetwork = filterParams?.[0];
 
-    if (walletArr[findAlreadyExistContractAddress] == undefined) {
-      //push into arr
-      let nextTokenRow = params;
+      const selectedNet = selectedNetworkRef.current || {};
+      const isNativeOnNetwork = isEmpty(contractAddress);
+      const networkLabel = netWorkName || selectedNet?.currencyName || '';
+      const isTestnet =
+        selectedNet?.isTestnet === true || selectedNet?.isCustomNetwork === true;
+      const selectedChainId = selectedNet?.chainId;
+      const resolvedEvmType = !isEmpty(evmType) ? evmType : '';
 
-      if (!isEmpty(capId)) {
-        try {
-          const {res} = await fetchBalanceAndOtherDetails(
-            [params],
-            defaultCurrencyRedux?.symbol,
-          );
-          if (!isEmpty(res?.[0])) {
-            nextTokenRow = res[0];
-          }
-        } catch (e) {
-          // If balance/price fetch fails, still import token locally.
-          console.log('importCustomToken balance fetch failed', e);
-        }
-      } else {
-        console.log('called`12+++');
+      if (
+        isEmpty(walletAccountForNetwork?.walletaddress) ||
+        isEmpty(walletAccountForNetwork?.privKey)
+      ) {
+        Toast.show(t('walletTokens.addCustomToken.walletMissingNetworkAddress'));
+        return;
       }
-      walletArr.push(nextTokenRow);
 
-      let newArrayofArrays = updateInnerArray(
-        walletList,
-        selectedWalletIndex,
-        walletArr,
-      );
+      const params = {
+        _id: uuid.v4(),
+        walletName: walletArr[0]?.walletName,
+        walletType: walletArr[0]?.walletType,
+        walletaddress: walletAccountForNetwork?.walletaddress,
+        privKey: walletAccountForNetwork?.privKey,
+        mnemonic: !isEmpty(walletArr[0]?.mnemonic) ? walletArr[0]?.mnemonic : '',
+        path: !isEmpty(walletAccountForNetwork?.path)
+          ? walletAccountForNetwork?.path
+          : '',
+        publicKey: !isEmpty(walletAccountForNetwork?.publicKey)
+          ? walletAccountForNetwork?.publicKey
+          : '',
+        currencySymbol: tokenSymbol,
+        currencyName: isNativeOnNetwork ? networkLabel : tokenName,
+        networkName: networkLabel,
+        networkCurrencyName: networkLabel,
+        tokenType: tokenType,
+        evmType: resolvedEvmType,
+        chainId: selectedChainId,
+        isTestnet,
+        contractAddress: normalizedContractAddress,
+        enabledStatus: true,
+        isCustomToken: true,
+        decimal: decimals,
+        balance: 0,
+        accurateBal: 0,
+        fiatVal: 0,
+        change: 0,
+        imgUrl: '',
+        capId: capId,
+      };
 
-      dispatch(addWallet(newArrayofArrays));
-      Toast.show('Token Imported');
-      props.navigation.navigate('WalletHome');
-    } else if (
-      walletArr[findAlreadyExistContractAddress].contractAddress ==
-      normalizedContractAddress
-    ) {
-      Alert.alert('Alert', 'Token already exist!', [
-        {text: 'OK', onPress: () => console.log('close')},
-      ]);
+      const findAlreadyExistContractAddress = walletArr.findIndex(obj => {
+        const existingContract = String(obj?.contractAddress || '')
+          .trim()
+          .toLowerCase();
+        const existingChainId = obj?.chainId;
+        const existingEvmType = String(obj?.evmType || '');
+        return (
+          existingContract === normalizedContractAddress &&
+          String(existingChainId || '') === String(selectedChainId || '') &&
+          existingEvmType === resolvedEvmType
+        );
+      });
+
+      if (walletArr[findAlreadyExistContractAddress] == undefined) {
+        let nextTokenRow = params;
+
+        if (!isEmpty(capId)) {
+          try {
+            const {res} = await fetchBalanceAndOtherDetails(
+              [params],
+              defaultCurrencyRedux?.symbol,
+            );
+            if (!isEmpty(res?.[0])) {
+              nextTokenRow = res[0];
+            }
+          } catch (e) {
+            console.log('importCustomToken balance fetch failed', e);
+          }
+        }
+        walletArr.push(nextTokenRow);
+
+        const newArrayofArrays = updateInnerArray(
+          walletList,
+          selectedWalletIndex,
+          walletArr,
+        );
+
+        dispatch(addWallet(newArrayofArrays));
+        Toast.show(t('walletTokens.addCustomToken.tokenImportedSuccess'));
+        props.navigation.navigate('WalletHome');
+      } else if (
+        walletArr[findAlreadyExistContractAddress].contractAddress ==
+        normalizedContractAddress
+      ) {
+        Alert.alert(
+          t('walletTokens.addCustomToken.alreadyAddedTitle'),
+          t('walletTokens.addCustomToken.alreadyAddedMessage'),
+          [{text: t('common.ok')}],
+        );
+      }
+    } finally {
+      setIsImporting(false);
     }
   };
 
-  //for network list
   const network_list_func = async () => {
     const walletData = walletList[selectedWalletIndex];
     const {networkList} = await getTokenList();
@@ -400,20 +483,14 @@ const AddCustomToken = props => {
       !isEmpty(walletData[0]?.mnemonic) &&
       walletData[0]?.walletType != 'singlecoin'
     ) {
-      setState({
-        data: networkList,
-        loading: false,
-      });
+      setState({data: networkList, loading: false});
     } else {
-      const filterArr = networkList?.filter((item, index) => {
+      const filterArr = networkList?.filter(item => {
         return item?.tokenType == walletData[0]?.tokenType;
       });
-      setState({
-        data: filterArr,
-        loading: false,
-      });
-      var arr = [];
-      networkList?.map((item, index) => {
+      setState({data: filterArr, loading: false});
+      const arr = [];
+      networkList?.map(item => {
         if (netWorkName == item.currencyName) {
           arr.push(item);
         }
@@ -457,38 +534,43 @@ const AddCustomToken = props => {
       chainId <= 0
     ) {
       Toast.show(
-        'Please fill network name, symbol, chain ID, and RPC URL',
+        t('walletTokens.addCustomToken.fillNetworkRequiredFields'),
       );
       return;
     }
 
-    const evmType = buildCustomNetworkEvmType(chainId);
-    const {status, msg, network} = await saveCustomNetwork({
-      currencyName: name,
-      currencySymbol: symbol,
-      tokenType: customNetworkType,
-      evmType,
-      chainId,
-      imgUrl: '',
-      rpcUrl,
-      explorerURL,
-      curApiUrl,
-      tokenApiUrl,
-      isTestnet: true,
-    });
-    if (!status) {
-      Toast.show(msg || 'Unable to add custom network');
-      return;
+    setIsSavingNetwork(true);
+    try {
+      const customEvmType = buildCustomNetworkEvmType(chainId);
+      const {status, msg, network} = await saveCustomNetwork({
+        currencyName: name,
+        currencySymbol: symbol,
+        tokenType: customNetworkType,
+        evmType: customEvmType,
+        chainId,
+        imgUrl: '',
+        rpcUrl,
+        explorerURL,
+        curApiUrl,
+        tokenApiUrl,
+        isTestnet: true,
+      });
+      if (!status) {
+        Toast.show(msg || t('walletTokens.addCustomToken.unableToAddNetwork'));
+        return;
+      }
+      selectedNetworkRef.current = network;
+      await setSelectedNetwork();
+      setTokenType(customNetworkType);
+      setNetWorkName(name);
+      setImgUrl('');
+      setEvmType(customEvmType);
+      setShowNetworkModal(false);
+      resetCustomNetworkForm();
+      Toast.show(t('walletTokens.addCustomToken.networkAddedSuccess'));
+    } finally {
+      setIsSavingNetwork(false);
     }
-    selectedNetworkRef.current = network;
-    await setSelectedNetwork();
-    setTokenType(customNetworkType);
-    setNetWorkName(name);
-    setImgUrl('');
-    setEvmType(evmType);
-    setShowNetworkModal(false);
-    resetCustomNetworkForm();
-    Toast.show('Testnet added. Import tokens on this network next.');
   };
 
   const selectedNet = selectedNetworkRef.current || {};
@@ -499,566 +581,593 @@ const AddCustomToken = props => {
   );
   const networkCapId = getCapIdForSymbol(networkIconSymbol);
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.background,
-      }}>
-      <AppHeader name={'Add Custom Token'} leftImage={'back'} />
-      <AppLoader loading={isLoading} />
-      <View>
-        <TouchableOpacity
-          style={{
-            marginTop: 20,
-            height: 45,
-            width: '80%',
-            borderRadius: 50,
-            paddingHorizontal: 20,
-            alignSelf: 'center',
-            marginBottom: 5,
-            borderRadius: 15,
-            backgroundColor: theme.primary,
-            justifyContent: 'center',
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}
-          onPress={() => {
-            if (
-              currencyListFromRedux[0]?.mnemonic != '' &&
-              walletType != 'SingleCoin'
-            ) {
-              refRBSheet.current.open();
-            } else {
-              console.log('imported by privatekey or single coin wallet');
-            }
-          }}>
-          <View style={{flex: 0.4}}>
-            <Text
-              style={{
-                fontSize: 12,
-                color: Colors.WHITE,
-                fontFamily: Fonts.Bold,
-              }}>
-              Network
+  const contractBadge = isFetchingToken
+    ? {text: t('walletTokens.addCustomToken.badges.lookingUp'), tone: 'loading'}
+    : tokenFetchStatus === 'success'
+    ? {text: t('walletTokens.addCustomToken.badges.detected'), tone: 'success'}
+    : tokenFetchStatus === 'manual'
+    ? {text: t('walletTokens.addCustomToken.badges.manualEntry'), tone: 'warning'}
+    : null;
+
+  const renderNetworkRow = ({item}) => {
+    const isSelected = item.currencyName === netWorkName;
+    return (
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => {
+          if (fetchDebounceRef.current) {
+            clearTimeout(fetchDebounceRef.current);
+            fetchDebounceRef.current = null;
+          }
+          clearState();
+          selectedNetworkRef.current = item;
+          setTokenType(item.tokenType);
+          setNetWorkName(item.currencyName);
+          setImgUrl(item.imgUrl);
+          setEvmType(item.evmType);
+          refRBSheet.current.close();
+        }}>
+        <View
+          style={[
+            styles.networkRow,
+            isSelected && styles.networkRowSelected,
+          ]}>
+          <View style={styles.networkRowIcon}>
+            {CurrencyImages(
+              item?.imgUrl,
+              item?.tokenType,
+              item?.currencySymbol,
+              item?.capId,
+            )}
+          </View>
+          <View style={styles.networkRowBody}>
+            <Text style={[styles.networkRowTitle, {color: theme.text}]}>
+              {item.currencyName}
+            </Text>
+            <Text style={styles.networkRowSub}>
+              {item.tokenType}
+              {item?.chainId ? ` · Chain ${item.chainId}` : ''}
             </Text>
           </View>
-          <View style={{flex: 0.6}}>
-            <View
-              style={{
-                alignSelf: 'flex-end',
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}>
-              {CurrencyImages(
-                imgUrl || selectedNet.imgUrl || '',
-                tokenType,
-                networkIconSymbol,
-                networkCapId,
-              )}
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: Colors.WHITE,
-                  fontFamily: Fonts.Bold,
-                  marginHorizontal: 5,
-                }}>
-                {!isEmpty(netWorkName) ? netWorkName : netWorkName}
-              </Text>
-
-              {currencyListFromRedux[0]?.mnemonic != '' &&
-                walletType != 'SingleCoin' && (
-                  <Icon
-                    name="right"
-                    type="antdesign"
-                    color={Colors.WHITE}
-                    size={18}
-                  />
-                )}
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={fetchCopiedText}>
-          <Text
-            style={{
-              marginHorizontal: 25,
-              fontFamily: Fonts.Bold,
-              fontSize: 14,
-              color: Colors.GREY,
-              alignSelf: 'flex-end',
-              marginTop: 5,
-            }}>
-            PASTE
-          </Text>
-        </TouchableOpacity>
-
-        <AppInput
-          style={premiumInputStyle}
-          backgroundColor={inputFieldBackground}
-          fontColor={theme.text}
-          fontSize={12}
-          placeholderTextColor={inputPlaceholderColor}
-          placeholder={'Contract Address'}
-          value={contractAddress}
-          onChangeText={val => {
-            inputChanged(val);
-          }}
-          borderColor={inputFieldBorder}
-          borderRadius={12}
-          height={55}
-          alignSelf={'center'}
-        />
-        <AppInput
-          style={premiumInputStyle}
-          backgroundColor={inputFieldBackground}
-          fontColor={theme.text}
-          fontSize={12}
-          placeholderTextColor={inputPlaceholderColor}
-          placeholder={'Name'}
-          value={tokenName}
-          onChangeText={tokenName => {
-            setTokenName(tokenName);
-          }}
-          editable={allowManualTokenInput}
-          borderColor={inputFieldBorder}
-          borderRadius={12}
-          height={55}
-          alignSelf={'center'}
-        />
-        <AppInput
-          style={premiumInputStyle}
-          backgroundColor={inputFieldBackground}
-          fontColor={theme.text}
-          fontSize={12}
-          placeholderTextColor={inputPlaceholderColor}
-          placeholder={'Symbol'}
-          value={tokenSymbol}
-          onChangeText={tokenSymbol => {
-            setTokenSymbol(tokenSymbol);
-          }}
-          editable={allowManualTokenInput}
-          borderColor={inputFieldBorder}
-          borderRadius={12}
-          height={55}
-          alignSelf={'center'}
-        />
-        <AppInput
-          style={premiumInputStyle}
-          backgroundColor={inputFieldBackground}
-          fontColor={theme.text}
-          fontSize={12}
-          placeholderTextColor={inputPlaceholderColor}
-          placeholder={'Decimals'}
-          value={decimals.toString()}
-          onChangeText={decimals => {
-            setDecimals(decimals);
-          }}
-          maxLength={6}
-          borderColor={inputFieldBorder}
-          editable={allowManualTokenInput}
-          borderRadius={12}
-          height={55}
-          alignSelf={'center'}
-        />
-
-        {contractAddress == '' ||
-        tokenName == '' ||
-        tokenSymbol == '' ||
-        decimals == '' ? (
-          <AppButton
-            disabled
-            borderRadius={25}
-            marginBottom={5}
-            marginTop={10}
-            alignSelf={'center'}
-            elevation={5}
-            fontSize={14}
-            fontColor={theme.background}
-            fontFamily={Fonts.Bold}
-            value={'IMPORT'}
-            width={'90%'}
-          />
-        ) : (
-          <AppButton
-            borderRadius={25}
-            marginBottom={5}
-            marginTop={10}
-            alignSelf={'center'}
-            elevation={5}
-            fontSize={14}
-            backgroundColor={theme.primary}
-            fontColor={Colors.WHITE}
-            fontFamily={Fonts.Bold}
-            loading={isLoading}
-            value={'IMPORT'}
-            onPress={() => importCustomToken()}
-            width={'90%'}
-          />
-        )}
-
-        <View
-          style={{
-            marginHorizontal: 20,
-            flexDirection: 'row',
-            marginTop: 10,
-            backgroundColor: theme.cardBackground,
-            alignItems: 'center',
-            padding: 5,
-          }}>
-          <View style={{flex: 0.1}}>
-            <Image
-              source={Images.Alert}
-              style={{marginTop: 5, width: 30, height: 30}}
+          {isSelected ? (
+            <MaterialIcon
+              name="check-circle"
+              size={22}
+              color={Colors.PRIMARY}
             />
-          </View>
-          <Text
-            style={{
-              flex: 0.9,
-              fontFamily: Fonts.Medium,
-              fontSize: 12,
-              color: Colors.GREY,
-              marginHorizontal: 5,
-            }}>
-            Anyone can create a token, including fake Versions of existing
-            tokens. Learn about scam and security risks.
-          </Text>
+          ) : (
+            <Icon name="right" size={14} color={Colors.GREY} />
+          )}
         </View>
-      </View>
+      </TouchableOpacity>
+    );
+  };
 
-      <RBSheet
-        ref={refRBSheet}
-        closeOnDragDown={true}
-        closeOnPressMask={true}
-        animationType="fade"
-        customStyles={{
-          container: {
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            height: 'auto',
-            backgroundColor: theme.background,
-          },
-          wrapper: {
-            backgroundColor: 'rgba(0,0,0,0.5)',
-          },
-          draggableIcon: {
-            backgroundColor: Colors.GREY,
-          },
-        }}>
-        <View>
-          <View
-            style={{
-              marginHorizontal: 20,
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                color: Colors.GREY,
-              }}>
-              Select Network
+  return (
+    <View style={[styles.screen, {backgroundColor: theme.background}]}>
+      <AppHeader
+        name={t('walletTokens.addCustomToken.importTokenButton')}
+        leftImage={'back'}
+      />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}>
+          <Text style={styles.pageSubtitle}>
+            {t('walletTokens.addCustomToken.pageSubtitle')}
+          </Text>
+
+          {/* Network */}
+          <View style={styles.sectionCard}>
+            <Text style={[styles.sectionTitle, {color: theme.text}]}>
+              {t('walletTokens.addCustomToken.network')}
             </Text>
             <TouchableOpacity
+              activeOpacity={canSwitchNetwork ? 0.7 : 1}
+              style={styles.networkSelector}
               onPress={() => {
-                refRBSheet.current.close();
-                setShowNetworkModal(true);
+                if (canSwitchNetwork) {
+                  refRBSheet.current.open();
+                }
               }}>
-              <Text
-                style={{
-                  fontFamily: Fonts.semiBold,
-                  color: Colors.PRIMARY,
-                  fontSize: 12,
-                }}>
-                + Add Custom Network
-              </Text>
+              <View style={styles.networkSelectorLeft}>
+                <View style={styles.networkIconWrap}>
+                  {CurrencyImages(
+                    imgUrl || selectedNet.imgUrl || '',
+                    tokenType,
+                    networkIconSymbol,
+                    networkCapId,
+                  )}
+                </View>
+                <View style={styles.networkSelectorText}>
+                  <Text style={[styles.networkName, {color: theme.text}]}>
+                    {netWorkName || t('walletTokens.addCustomToken.selectNetwork')}
+                  </Text>
+                  <Text style={styles.networkMeta}>
+                    {tokenType || t('walletTokens.addCustomToken.fallbackDash')}
+                    {selectedNet?.chainId
+                      ? t('walletTokens.addCustomToken.chainLabel', {
+                          chainId: selectedNet.chainId,
+                        })
+                      : ''}
+                  </Text>
+                </View>
+              </View>
+              {canSwitchNetwork ? (
+                <View style={styles.changeChip}>
+                  <Text style={styles.changeChipText}>
+                    {t('walletTokens.addCustomToken.change')}
+                  </Text>
+                  <Icon name="right" size={12} color={Colors.PRIMARY} />
+                </View>
+              ) : null}
             </TouchableOpacity>
           </View>
-          <View style={{marginTop: 10, marginHorizontal: 20}}>
-            <Search onChangeText={onChangeSearch} value={searchQuery} />
+
+          {/* Contract */}
+          <View style={styles.sectionCard}>
+            <LabeledField
+              label={t('walletTokens.addCustomToken.contractAddress')}
+              hint={t('walletTokens.addCustomToken.contractAddressHint')}
+              badge={contractBadge?.text}
+              badgeTone={contractBadge?.tone}
+              theme={theme}
+              styles={styles}
+              rightAction={
+                <TouchableOpacity
+                  style={styles.pasteBtn}
+                  activeOpacity={0.7}
+                  disabled={isFetchingToken}
+                  onPress={fetchCopiedText}>
+                  <MaterialIcon
+                    name="content-paste"
+                    size={14}
+                    color={Colors.PRIMARY}
+                  />
+                  <Text style={styles.pasteBtnText}>
+                    {t('walletTokens.addCustomToken.paste')}
+                  </Text>
+                </TouchableOpacity>
+              }>
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                fontColor={theme.text}
+                fontSize={13}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t('walletTokens.addCustomToken.contractPlaceholder')}
+                value={contractAddress}
+                onChangeText={inputChanged}
+                borderColor={
+                  tokenFetchStatus === 'success'
+                    ? Colors.GREEN
+                    : inputFieldBorder
+                }
+                borderRadius={12}
+                height={52}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+            </LabeledField>
+
+            {isFetchingToken ? (
+              <View style={styles.fetchingRow}>
+                <ActivityIndicator size="small" color={Colors.PRIMARY} />
+                <Text style={styles.fetchingText}>
+                  {t('walletTokens.addCustomToken.readingTokenMetadata')}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          <View style={{marginBottom: 100}}>
-            <FlatList
-              data={filterdData}
-              renderItem={({item, index}) => (
-                <View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      if (fetchDebounceRef.current) {
-                        clearTimeout(fetchDebounceRef.current);
-                        fetchDebounceRef.current = null;
-                      }
-                      clearState();
-                      selectedNetworkRef.current = item;
-                      setTokenType(item.tokenType);
-                      setNetWorkName(item.currencyName);
-                      setImgUrl(item.imgUrl);
-                      setEvmType(item.evmType);
-                      refRBSheet.current.close();
-                    }}>
-                    <View
-                      style={{
-                        backgroundColor: theme.cardBackground,
-                        borderRadius: 5,
-                        marginBottom: 10,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
-                        marginHorizontal: 20,
-                        marginTop: 10,
-                      }}>
-                      <View style={{flex: 0.15}}>
-                        {CurrencyImages(
-                          item?.imgUrl,
-                          item?.tokenType,
-                          item?.currencySymbol,
-                          item?.capId,
-                        )}
-                      </View>
-                      <View style={{flex: 0.85}}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                          }}>
-                          <Text
-                            style={{
-                              fontFamily: Fonts.semiBold,
-                              color: theme.text,
-                              fontSize: 14,
-                            }}>
-                            {item.currencyName}
-                          </Text>
+          {/* Token details */}
+          <View style={styles.sectionCard}>
+            <Text style={[styles.sectionTitle, {color: theme.text}]}>
+              {t('walletTokens.addCustomToken.tokenDetails')}
+            </Text>
 
-                          {item.currencyName == netWorkName && (
-                            <RadioButton
-                              value="first"
-                              status={'checked'}
-                              uncheckedColor={Colors.GREY}
-                              color={Colors.GREY}
-                            />
-                          )}
-                        </View>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
+            {tokenFetchStatus === 'success' && !isEmpty(tokenSymbol) ? (
+              <View style={styles.tokenPreview}>
+                <View style={styles.tokenPreviewIcon}>
+                  <Text style={styles.tokenPreviewSymbol}>
+                    {String(tokenSymbol).slice(0, 2).toUpperCase()}
+                  </Text>
                 </View>
-              )}
-              keyExtractor={(item, index) => index}
-            />
+                <View style={styles.tokenPreviewBody}>
+                  <Text style={[styles.tokenPreviewName, {color: theme.text}]}>
+                    {tokenName}
+                  </Text>
+                  <Text style={styles.tokenPreviewSub}>
+                    {t('walletTokens.addCustomToken.tokenPreviewSub', {
+                      tokenSymbol,
+                      decimals,
+                    })}
+                  </Text>
+                  {contractAddress ? (
+                    <Text style={styles.tokenPreviewAddr}>
+                      {shortenAddress(contractAddress)}
+                    </Text>
+                  ) : null}
+                </View>
+                <MaterialIcon
+                  name="check-decagram"
+                  size={22}
+                  color={Colors.GREEN}
+                />
+              </View>
+            ) : null}
+
+            <LabeledField
+              label="Name"
+              badge={
+                !allowManualTokenInput && !isEmpty(tokenName)
+                  ? t('walletTokens.addCustomToken.badges.auto')
+                  : allowManualTokenInput
+                  ? t('walletTokens.addCustomToken.badges.required')
+                  : null
+              }
+              badgeTone={allowManualTokenInput ? 'warning' : 'success'}
+              theme={theme}
+              styles={styles}>
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                fontColor={theme.text}
+                fontSize={13}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t('walletTokens.addCustomToken.tokenNamePlaceholder')}
+                value={tokenName}
+                onChangeText={setTokenName}
+                editable={allowManualTokenInput && !isFetchingToken}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={52}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+            </LabeledField>
+
+            <View style={styles.rowFields}>
+              <View style={styles.halfField}>
+                <LabeledField
+                  label={t('walletTokens.addCustomToken.symbol')}
+                  theme={theme}
+                  styles={styles}>
+                  <AppInput
+                    style={premiumInputStyle}
+                    backgroundColor={inputFieldBackground}
+                    fontColor={theme.text}
+                    fontSize={13}
+                    placeholderTextColor={inputPlaceholderColor}
+                    placeholder={t(
+                      'walletTokens.addCustomToken.symbolPlaceholder',
+                    )}
+                    value={tokenSymbol}
+                    onChangeText={setTokenSymbol}
+                    editable={allowManualTokenInput && !isFetchingToken}
+                    borderColor={inputFieldBorder}
+                    borderRadius={12}
+                    height={52}
+                    width={'100%'}
+                    alignSelf={'center'}
+                  />
+                </LabeledField>
+              </View>
+              <View style={styles.halfField}>
+                <LabeledField
+                  label={t('walletTokens.addCustomToken.decimals')}
+                  theme={theme}
+                  styles={styles}>
+                  <AppInput
+                    style={premiumInputStyle}
+                    backgroundColor={inputFieldBackground}
+                    fontColor={theme.text}
+                    fontSize={13}
+                    placeholderTextColor={inputPlaceholderColor}
+                    placeholder={t(
+                      'walletTokens.addCustomToken.decimalsPlaceholder',
+                    )}
+                    value={decimals.toString()}
+                    onChangeText={setDecimals}
+                    maxLength={6}
+                    keyboardType="numeric"
+                    editable={allowManualTokenInput && !isFetchingToken}
+                    borderColor={inputFieldBorder}
+                    borderRadius={12}
+                    height={52}
+                    width={'100%'}
+                    alignSelf={'center'}
+                  />
+                </LabeledField>
+              </View>
+            </View>
           </View>
+
+          {/* Security notice */}
+          <View style={styles.infoCard}>
+            <MaterialIcon
+              name="shield-alert-outline"
+              size={22}
+              color={Colors.Textyellow}
+            />
+            <Text style={styles.infoText}>
+              {t('walletTokens.addCustomToken.securityNotice')}
+            </Text>
+          </View>
+        </ScrollView>
+
+        {/* Sticky import bar */}
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: theme.background,
+              borderTopColor: inputFieldBorder,
+            },
+          ]}>
+          {!isFormComplete ? (
+            <Text style={styles.footerHint}>
+              {t('walletTokens.addCustomToken.footerHint')}
+            </Text>
+          ) : null}
+          <AppButton
+            disabled={!isFormComplete || isBusy}
+            borderRadius={14}
+            height={52}
+            alignSelf={'center'}
+            fontSize={15}
+            fontColor={Colors.WHITE}
+            fontFamily={Fonts.Bold}
+            loading={isImporting}
+            value={
+              isImporting
+                ? t('walletTokens.addCustomToken.importing')
+                : t('walletTokens.addCustomToken.importTokenButton')
+            }
+            onPress={importCustomToken}
+            width={'100%'}
+          />
         </View>
+      </KeyboardAvoidingView>
+
+      {/* Network sheet */}
+      <RBSheet
+        ref={refRBSheet}
+        closeOnDragDown
+        closeOnPressMask
+        height={480}
+        customStyles={{
+          container: {
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            backgroundColor: theme.background,
+          },
+          wrapper: {backgroundColor: 'rgba(0,0,0,0.5)'},
+          draggableIcon: {backgroundColor: inputFieldBorder, width: 40},
+        }}>
+        <View style={styles.sheetHeader}>
+          <Text style={[styles.sheetTitle, {color: theme.text}]}>
+            {t('walletTokens.addCustomToken.selectNetwork')}
+          </Text>
+          <TouchableOpacity
+            style={styles.addNetworkBtn}
+            onPress={() => {
+              refRBSheet.current.close();
+              setShowNetworkModal(true);
+            }}>
+            <MaterialIcon name="plus" size={16} color={Colors.PRIMARY} />
+            <Text style={styles.addNetworkText}>
+              {t('walletTokens.addCustomToken.custom')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.sheetSearch}>
+          <Search onChangeText={onChangeSearch} value={searchQuery} />
+        </View>
+        <FlatList
+          data={filterdData}
+          renderItem={renderNetworkRow}
+          keyExtractor={(item, index) =>
+            `${item?.currencyName}_${index}`
+          }
+          contentContainerStyle={styles.sheetList}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyNetworks}>
+              <Text style={styles.emptyNetworksText}>
+                {t('walletTokens.addCustomToken.noNetworksFound')}
+              </Text>
+            </View>
+          }
+        />
       </RBSheet>
 
+      {/* Custom network modal */}
       <Modal
         transparent
         visible={showNetworkModal}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setShowNetworkModal(false)}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.45)',
-            justifyContent: 'center',
-            paddingHorizontal: 16,
-          }}>
+        <View style={styles.modalOverlay}>
           <View
-            style={{
-              borderRadius: 16,
-              backgroundColor: theme.background,
-              paddingHorizontal: 14,
-              paddingVertical: 16,
-            }}>
-            <Text
-              style={{
-                fontFamily: Fonts.semiBold,
-                color: theme.text,
-                fontSize: 16,
-                marginBottom: 8,
-              }}>
-              Add testnet / custom network
+            style={[
+              styles.modalCard,
+              {backgroundColor: theme.background},
+            ]}>
+            <View style={styles.modalHandle} />
+            <Text style={[styles.modalTitle, {color: theme.text}]}>
+              {t('walletTokens.addCustomToken.addCustomNetwork')}
             </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.Medium,
-                color: Colors.GREY,
-                fontSize: 12,
-                marginBottom: 10,
-              }}>
-              Mainnet coins use built-in settings. Enter RPC, chain ID, and
-              explorer details for testnets (e.g. Sepolia).
+            <Text style={styles.modalSubtitle}>
+              {t('walletTokens.addCustomToken.customNetworkSubtitle')}
             </Text>
 
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'Network Name (e.g. Polygon)'}
-              value={customNetworkName}
-              onChangeText={setCustomNetworkName}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'Symbol (e.g. MATIC)'}
-              value={customNetworkSymbol}
-              onChangeText={setCustomNetworkSymbol}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'RPC URL'}
-              value={customNetworkRpc}
-              onChangeText={setCustomNetworkRpc}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'Chain ID (e.g. 11155111 for Sepolia)'}
-              value={customNetworkChainId}
-              onChangeText={setCustomNetworkChainId}
-              keyboardType="numeric"
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'Explorer tx URL (optional)'}
-              value={customNetworkExplorer}
-              onChangeText={setCustomNetworkExplorer}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'History API — native txs (optional)'}
-              value={customNetworkCurApi}
-              onChangeText={setCustomNetworkCurApi}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
-            <AppInput
-              style={premiumInputStyle}
-              backgroundColor={inputFieldBackground}
-              placeholderTextColor={inputPlaceholderColor}
-              placeholder={'History API — token txs (optional)'}
-              value={customNetworkTokenApi}
-              onChangeText={setCustomNetworkTokenApi}
-              borderColor={inputFieldBorder}
-              borderRadius={12}
-              height={50}
-              width={'100%'}
-              alignSelf={'center'}
-            />
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}>
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t(
+                  'walletTokens.addCustomToken.networkNamePlaceholder',
+                )}
+                value={customNetworkName}
+                onChangeText={setCustomNetworkName}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t(
+                  'walletTokens.addCustomToken.networkSymbolPlaceholder',
+                )}
+                value={customNetworkSymbol}
+                onChangeText={setCustomNetworkSymbol}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t('walletTokens.addCustomToken.rpcUrlPlaceholder')}
+                value={customNetworkRpc}
+                onChangeText={setCustomNetworkRpc}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t('walletTokens.addCustomToken.chainIdPlaceholder')}
+                value={customNetworkChainId}
+                onChangeText={setCustomNetworkChainId}
+                keyboardType="numeric"
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t(
+                  'walletTokens.addCustomToken.explorerUrlOptionalPlaceholder',
+                )}
+                value={customNetworkExplorer}
+                onChangeText={setCustomNetworkExplorer}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t(
+                  'walletTokens.addCustomToken.historyApiNativeOptionalPlaceholder',
+                )}
+                value={customNetworkCurApi}
+                onChangeText={setCustomNetworkCurApi}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
+              <AppInput
+                style={premiumInputStyle}
+                backgroundColor={inputFieldBackground}
+                placeholderTextColor={inputPlaceholderColor}
+                placeholder={t(
+                  'walletTokens.addCustomToken.historyApiTokenOptionalPlaceholder',
+                )}
+                value={customNetworkTokenApi}
+                onChangeText={setCustomNetworkTokenApi}
+                borderColor={inputFieldBorder}
+                borderRadius={12}
+                height={50}
+                width={'100%'}
+                alignSelf={'center'}
+              />
 
-            <View
-              style={{
-                flexDirection: 'row',
-                marginTop: 4,
-                marginBottom: 8,
-              }}>
-              <TouchableOpacity
-                onPress={() => setCustomNetworkType('ERC20')}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 8,
-                  marginRight: 8,
-                  backgroundColor:
-                    customNetworkType === 'ERC20'
-                      ? Colors.PRIMARY
-                      : theme.cardBackground,
-                }}>
-                <Text
-                  style={{
-                    color:
-                      customNetworkType === 'ERC20' ? Colors.WHITE : theme.text,
-                    fontFamily: Fonts.semiBold,
-                    fontSize: 12,
-                  }}>
-                  EVM (ERC20 style)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setCustomNetworkType('BEP20')}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 8,
-                  backgroundColor:
-                    customNetworkType === 'BEP20'
-                      ? Colors.PRIMARY
-                      : theme.cardBackground,
-                }}>
-                <Text
-                  style={{
-                    color:
-                      customNetworkType === 'BEP20' ? Colors.WHITE : theme.text,
-                    fontFamily: Fonts.semiBold,
-                    fontSize: 12,
-                  }}>
-                  EVM (BEP20 style)
-                </Text>
-              </TouchableOpacity>
-            </View>
+              <Text style={styles.modalFieldLabel}>
+                {t('walletTokens.addCustomToken.tokenStandard')}
+              </Text>
+              <View style={styles.typePills}>
+                {['ERC20', 'BEP20'].map(type => {
+                  const active = customNetworkType === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      style={[
+                        styles.typePill,
+                        active && styles.typePillActive,
+                      ]}
+                      onPress={() => setCustomNetworkType(type)}>
+                      <Text
+                        style={[
+                          styles.typePillText,
+                          active && styles.typePillTextActive,
+                        ]}>
+                        {type}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
 
-            <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+            <View style={styles.modalActions}>
               <AppButton
-                value={'Cancel'}
-                width={'48%'}
-                height={44}
-                borderRadius={10}
-                backgroundColor={theme.cardBackground}
+                value={t('common.cancel')}
+                width="48%"
+                height={48}
+                borderRadius={12}
+                backgroundColor={inputFieldBackground}
                 fontColor={theme.text}
                 fontFamily={Fonts.semiBold}
+                disabled={isSavingNetwork}
                 onPress={() => {
                   setShowNetworkModal(false);
                   resetCustomNetworkForm();
                 }}
               />
               <AppButton
-                value={'Save'}
-                width={'48%'}
-                height={44}
-                borderRadius={10}
-                backgroundColor={Colors.PRIMARY}
+                value={
+                  isSavingNetwork
+                    ? t('walletTokens.addCustomToken.saving')
+                    : t('walletTokens.addCustomToken.saveNetwork')
+                }
+                width="48%"
+                height={48}
+                borderRadius={12}
                 fontColor={Colors.WHITE}
                 fontFamily={Fonts.semiBold}
+                loading={isSavingNetwork}
+                disabled={isSavingNetwork}
                 onPress={handleAddCustomNetwork}
               />
             </View>
@@ -1067,6 +1176,384 @@ const AddCustomToken = props => {
       </Modal>
     </View>
   );
+};
+
+const createStyles = theme => {
+  const isDark = theme.theme === 'dark';
+  const cardBg = isDark ? theme.cardBackground : Colors.WHITE;
+  const cardBorder = isDark ? Colors.INPUT_BORDER_DARK : Colors.INPUT_BORDER_LIGHT;
+  const muted = isDark ? '#8B95A8' : Colors.GREY;
+
+  return StyleSheet.create({
+    screen: {flex: 1},
+    flex: {flex: 1},
+    scrollContent: {
+      paddingHorizontal: H_PADDING,
+      paddingBottom: 24,
+    },
+    pageSubtitle: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: muted,
+      marginTop: 4,
+      marginBottom: 16,
+      lineHeight: 20,
+    },
+    sectionCard: {
+      backgroundColor: cardBg,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: cardBorder,
+      padding: 16,
+      marginBottom: 14,
+    },
+    sectionTitle: {
+      fontFamily: Fonts.Bold,
+      fontSize: 15,
+      marginBottom: 12,
+    },
+    networkSelector: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: isDark
+        ? Colors.INPUT_SURFACE_DARK
+        : Colors.INPUT_SURFACE_LIGHT,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: cardBorder,
+      padding: 12,
+    },
+    networkSelectorLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+    },
+    networkIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: isDark ? '#1A2230' : Colors.WHITE,
+    },
+    networkSelectorText: {marginLeft: 12, flex: 1},
+    networkName: {
+      fontFamily: Fonts.Bold,
+      fontSize: 15,
+    },
+    networkMeta: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+      marginTop: 2,
+    },
+    changeChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#1A2230' : '#EEF2F7',
+      gap: 4,
+    },
+    changeChipText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+    },
+    fieldBlock: {marginBottom: 14},
+    fieldLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    fieldLabel: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 13,
+    },
+    fieldHint: {
+      fontFamily: Fonts.Medium,
+      fontSize: 11,
+      color: muted,
+      marginBottom: 8,
+      lineHeight: 16,
+    },
+    fieldBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+      backgroundColor: isDark ? '#1A2230' : '#EEF2F7',
+    },
+    fieldBadgeSuccess: {
+      backgroundColor: isDark ? '#152929' : Colors.LIGHTGREEN,
+    },
+    fieldBadgeWarning: {
+      backgroundColor: isDark ? '#2A1A27' : Colors.LIGHTRED,
+    },
+    fieldBadgeLoading: {
+      backgroundColor: isDark ? '#1A2230' : '#EEF2F7',
+    },
+    fieldBadgeText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 10,
+      color: muted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    fieldBadgeTextSuccess: {color: Colors.GREEN},
+    fieldBadgeTextWarning: {color: Colors.RED},
+    pasteBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      backgroundColor: isDark ? '#1A2230' : '#EEF2F7',
+    },
+    pasteBtnText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+    },
+    fetchingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 4,
+      paddingVertical: 6,
+    },
+    fetchingText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+    },
+    tokenPreview: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 12,
+      borderRadius: 14,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: isDark ? '#1F3D32' : '#C8EBD8',
+      backgroundColor: isDark ? '#0F1F1A' : Colors.LIGHTGREEN,
+    },
+    tokenPreviewIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: isDark ? '#1A2230' : Colors.WHITE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tokenPreviewSymbol: {
+      fontFamily: Fonts.Bold,
+      fontSize: 14,
+      color: Colors.PRIMARY,
+    },
+    tokenPreviewBody: {flex: 1, marginHorizontal: 12},
+    tokenPreviewName: {
+      fontFamily: Fonts.Bold,
+      fontSize: 15,
+    },
+    tokenPreviewSub: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+      marginTop: 2,
+    },
+    tokenPreviewAddr: {
+      fontFamily: Fonts.Medium,
+      fontSize: 11,
+      color: muted,
+      marginTop: 4,
+    },
+    rowFields: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    halfField: {flex: 1},
+    infoCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      padding: 14,
+      borderRadius: 14,
+      marginBottom: 8,
+      backgroundColor: isDark ? '#1F1A12' : '#FFF9E8',
+      borderWidth: 1,
+      borderColor: isDark ? '#3D3420' : '#F5E6B8',
+    },
+    infoText: {
+      flex: 1,
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+      lineHeight: 18,
+    },
+    footer: {
+      paddingHorizontal: H_PADDING,
+      paddingTop: 12,
+      paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+      borderTopWidth: 1,
+    },
+    footerHint: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+      textAlign: 'center',
+      marginBottom: 10,
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: H_PADDING,
+      paddingTop: 4,
+      paddingBottom: 12,
+    },
+    sheetTitle: {
+      fontFamily: Fonts.Bold,
+      fontSize: 17,
+    },
+    addNetworkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#1A2230' : '#EEF2F7',
+    },
+    addNetworkText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 12,
+      color: Colors.PRIMARY,
+    },
+    sheetSearch: {
+      paddingHorizontal: H_PADDING,
+      marginBottom: 8,
+    },
+    sheetList: {
+      paddingHorizontal: H_PADDING,
+      paddingBottom: 32,
+    },
+    networkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 12,
+      borderRadius: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: cardBorder,
+      backgroundColor: isDark
+        ? Colors.INPUT_SURFACE_DARK
+        : Colors.INPUT_SURFACE_LIGHT,
+    },
+    networkRowSelected: {
+      borderColor: Colors.PRIMARY,
+      backgroundColor: isDark ? '#0F1A2E' : '#E8F1FF',
+    },
+    networkRowIcon: {marginRight: 12},
+    networkRowBody: {flex: 1},
+    networkRowTitle: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 14,
+    },
+    networkRowSub: {
+      fontFamily: Fonts.Medium,
+      fontSize: 11,
+      color: muted,
+      marginTop: 2,
+    },
+    emptyNetworks: {
+      alignItems: 'center',
+      paddingVertical: 32,
+    },
+    emptyNetworksText: {
+      fontFamily: Fonts.Medium,
+      fontSize: 13,
+      color: muted,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      justifyContent: 'flex-end',
+    },
+    modalCard: {
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: H_PADDING,
+      paddingBottom: Platform.OS === 'ios' ? 32 : 20,
+      maxHeight: '88%',
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: Colors.INPUT_BORDER_LIGHT,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 16,
+    },
+    modalTitle: {
+      fontFamily: Fonts.Bold,
+      fontSize: 18,
+      marginBottom: 6,
+    },
+    modalSubtitle: {
+      fontFamily: Fonts.Medium,
+      fontSize: 12,
+      color: muted,
+      marginBottom: 14,
+      lineHeight: 18,
+    },
+    modalScroll: {paddingBottom: 8},
+    modalFieldLabel: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 13,
+      color: muted,
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    typePills: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 8,
+    },
+    typePill: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: cardBorder,
+      backgroundColor: isDark
+        ? Colors.INPUT_SURFACE_DARK
+        : Colors.INPUT_SURFACE_LIGHT,
+    },
+    typePillActive: {
+      borderColor: Colors.PRIMARY,
+      backgroundColor: isDark ? '#0F1A2E' : '#E8F1FF',
+    },
+    typePillText: {
+      fontFamily: Fonts.semiBold,
+      fontSize: 13,
+      color: muted,
+    },
+    typePillTextActive: {
+      color: Colors.PRIMARY,
+    },
+    modalActions: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 12,
+    },
+  });
 };
 
 export default AddCustomToken;

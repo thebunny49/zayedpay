@@ -5,11 +5,24 @@ import NumberSkeleton, {
   NumberSkeletonGroup,
 } from '../../../Global/Components/NumberSkeleton';
 
-const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
+const ROWS = [0, 1, 2, 3, 4, 5, 6];
 
 const MarketListSkeleton = () => {
   return (
     <View style={styles.wrap}>
+      <SkeletonPlaceholder
+        backgroundColor="#E2E8F0"
+        highlightColor="#F8FAFC"
+        speed={1300}
+        borderRadius={16}>
+        <SkeletonPlaceholder.Item
+          width="100%"
+          height={88}
+          borderRadius={16}
+          marginHorizontal={16}
+        />
+      </SkeletonPlaceholder>
+
       {ROWS.map(index => (
         <View key={index} style={styles.row}>
           <View style={styles.left}>
@@ -17,8 +30,8 @@ const MarketListSkeleton = () => {
               backgroundColor="#E2E8F0"
               highlightColor="#F8FAFC"
               speed={1300}
-              borderRadius={12}>
-              <SkeletonPlaceholder.Item width={40} height={40} borderRadius={12} />
+              borderRadius={18}>
+              <SkeletonPlaceholder.Item width={36} height={36} borderRadius={18} />
             </SkeletonPlaceholder>
             <View style={styles.nameBlock}>
               <SkeletonPlaceholder
@@ -39,8 +52,8 @@ const MarketListSkeleton = () => {
             </View>
           </View>
           <NumberSkeletonGroup style={styles.right}>
-            <NumberSkeleton size="medium" width={84} />
-            <NumberSkeleton size="small" width={56} style={styles.priceGap} />
+            <NumberSkeleton size="medium" width={72} />
+            <NumberSkeleton size="small" width={52} style={styles.priceGap} />
           </NumberSkeletonGroup>
         </View>
       ))}
@@ -52,7 +65,7 @@ export default memo(MarketListSkeleton);
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: 12,
+    flex: 1,
     paddingTop: 4,
   },
   row: {
@@ -61,10 +74,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 12,
+    marginHorizontal: 16,
     marginBottom: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
   left: {

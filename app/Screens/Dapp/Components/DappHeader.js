@@ -16,10 +16,12 @@ import {Colors} from '../../../Global/Theme/Colors';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDirection} from '../../../localization/DirectionProvider';
+import {useTranslation} from 'react-i18next';
 
 const DappHeader = props => {
   //theme config
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
   const {rowDirection, textAlign, isRtl} = useDirection();
   const style = styles(theme);
 
@@ -45,16 +47,16 @@ const DappHeader = props => {
     setTimeout(() => {
       pressButton(false);
     }, 1500);
-    Alert.alert('Alert', 'Are you sure you want to exit ?', [
+    Alert.alert(t('dapps.header.exitAlertTitle'), t('dapps.header.exitAlertBody'), [
       {
-        text: 'Cancel',
+        text: t('dapps.header.cancel'),
         onPress: () => {
           //callSubscribeFunc(hash);
           pressButton(false);
         },
       },
       {
-        text: 'OK',
+        text: t('common.ok'),
         onPress: () => {
           backFunc();
         },
@@ -201,7 +203,7 @@ const DappHeader = props => {
                       fontSize: 12,
                       marginHorizontal: 5,
                     }}>
-                    Reload
+                    {t('dapps.header.reload')}
                   </Text>
                 </View>
               </MenuItem>
@@ -229,7 +231,7 @@ const DappHeader = props => {
                       fontSize: 12,
                       marginHorizontal: 5,
                     }}>
-                    Share
+                    {t('dapps.header.share')}
                   </Text>
                 </View>
               </MenuItem>

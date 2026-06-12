@@ -58,6 +58,29 @@ const STAKE_POOLS = [
 ];
 
 const FILTER_IDS = ['All', 'Flexible', 'Locked'];
+const STAKED_POSITIONS = [
+  {
+    id: 'pos-eth-1',
+    symbol: 'ETH',
+    stakedAmount: 0.35,
+    rewards: 0.0124,
+    apy: 4.8,
+  },
+  {
+    id: 'pos-bnb-1',
+    symbol: 'BNB',
+    stakedAmount: 1.1,
+    rewards: 0.034,
+    apy: 6.2,
+  },
+  {
+    id: 'pos-matic-1',
+    symbol: 'MATIC',
+    stakedAmount: 140,
+    rewards: 3.45,
+    apy: 5.5,
+  },
+];
 
 const Staking = () => {
   const theme = useContext(themeContext);
@@ -100,6 +123,60 @@ const Staking = () => {
     }
     return STAKE_POOLS.filter(p => p.lockup.toLowerCase() !== 'flexible');
   }, [activeFilter]);
+
+  const groupedPositions = useMemo(() => {
+    return STAKED_POSITIONS.reduce((acc, row) => {
+      const key = row.symbol;
+      if (!acc[key]) {
+        acc[key] = {
+          symbol: key,
+          stakedAmount: 0,
+          rewards: 0,
+          apyWeighted: 0,
+        };
+      }
+      acc[key].stakedAmount += Number(row.stakedAmount || 0);
+      acc[key].rewards += Number(row.rewards || 0);
+      acc[key].apyWeighted +=
+        Number(row.apy || 0) * Number(row.stakedAmount || 0);
+      return acc;
+    }, {});
+  }, []);
+
+  const positionsByToken = useMemo(() => {
+    return Object.values(groupedPositions).map(pos => {
+      const amount = pos.stakedAmount || 0;
+      const avgApy = amount > 0 ? pos.apyWeighted / amount : 0;
+      return {
+        ...pos,
+        avgApy,
+      };
+    });
+  }, [groupedPositions]);
+
+  const hasPositions = positionsByToken.length > 0;
+  const totalStakedAmount = useMemo(
+    () =>
+      positionsByToken.reduce(
+        (sum, item) => sum + Number(item.stakedAmount || 0),
+        0,
+      ),
+    [positionsByToken],
+  );
+  const totalRewards = useMemo(
+    () => positionsByToken.reduce((sum, item) => sum + Number(item.rewards || 0), 0),
+    [positionsByToken],
+  );
+  const avgApy = useMemo(() => {
+    if (totalStakedAmount <= 0) {
+      return 0;
+    }
+    const weighted = positionsByToken.reduce(
+      (sum, item) => sum + Number(item.avgApy || 0) * Number(item.stakedAmount || 0),
+      0,
+    );
+    return weighted / totalStakedAmount;
+  }, [positionsByToken, totalStakedAmount]);
 
   const renderPool = pool => (
     <View key={pool.id} style={styles.poolCard}>
@@ -170,8 +247,13 @@ const Staking = () => {
           <View style={[styles.heroTop, {flexDirection: rowDirection}]}>
             <View>
               <Text style={styles.heroLabel}>{t('staking.totalStaked')}</Text>
-              <Text style={styles.heroValue}>$0.00</Text>
-              <Text style={styles.heroSub}>{t('staking.heroSub', {amount: 0, count: 0})}</Text>
+              <Text style={styles.heroValue}>${totalStakedAmount.toFixed(2)}</Text>
+              <Text style={styles.heroSub}>
+                {t('staking.heroSub', {
+                  amount: totalStakedAmount.toFixed(2),
+                  count: positionsByToken.length,
+                })}
+              </Text>
             </View>
             <View style={styles.heroIconWrap}>
               <Icon
@@ -186,15 +268,84 @@ const Staking = () => {
           <View style={[styles.heroStatsRow, {flexDirection: rowDirection}]}>
             <View style={styles.heroStat}>
               <Text style={styles.heroStatLabel}>{t('staking.rewardsEarned')}</Text>
-              <Text style={styles.heroStatValue}>$0.00</Text>
+              <Text style={styles.heroStatValue}>${totalRewards.toFixed(2)}</Text>
             </View>
             <View style={styles.heroStatDivider} />
             <View style={styles.heroStat}>
               <Text style={styles.heroStatLabel}>{t('staking.avgApy')}</Text>
-              <Text style={styles.heroStatValue}>5.9%</Text>
+              <Text style={styles.heroStatValue}>{avgApy.toFixed(1)}%</Text>
             </View>
           </View>
         </View>
+
+        <View style={[styles.sectionHeader, {flexDirection: rowDirection}]}>
+          <Text style={styles.sectionTitle}>{t('tokenStaking.myPositions')}</Text>
+          <Text style={styles.sectionMetaText}>{positionsByToken.length}</Text>
+        </View>
+        {!hasPositions ? (
+          <View style={styles.emptyWrap}>
+            <Icon
+              type={AppIcons.Feather}
+              name={'inbox'}
+              size={32}
+              color={'#9CA3AF'}
+            />
+            <Text style={styles.emptyText}>{t('tokenStaking.noPositions')}</Text>
+          </View>
+        ) : (
+          positionsByToken.map(position => {
+            const linkedPool = STAKE_POOLS.find(
+              p => p.symbol === position.symbol,
+            );
+            const accent = linkedPool?.accent || '#2563EB';
+            return (
+              <View key={`token-pos-${position.symbol}`} style={styles.positionCard}>
+                <View style={[styles.positionRow, {flexDirection: rowDirection}]}>
+                  <View
+                    style={[
+                      styles.positionBadge,
+                      {borderColor: accent, backgroundColor: `${accent}20`},
+                    ]}>
+                    <Text style={[styles.positionBadgeText, {color: accent}]}>
+                      {position.symbol}
+                    </Text>
+                  </View>
+                  <View style={styles.positionMain}>
+                    <Text style={styles.positionAmount}>
+                      {position.stakedAmount.toFixed(4)} {position.symbol}
+                    </Text>
+                    <Text style={styles.positionSub}>
+                      {t('tokenStaking.reward')}: {position.rewards.toFixed(4)}{' '}
+                      {position.symbol}
+                    </Text>
+                  </View>
+                  <View style={styles.positionApyWrap}>
+                    <Text style={styles.positionApy}>{position.avgApy.toFixed(1)}%</Text>
+                    <Text style={styles.positionApyLabel}>{t('staking.apyLabel')}</Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  style={[styles.positionManageBtn, {flexDirection: rowDirection}]}
+                  onPress={() => {
+                    navigation.navigate('StakingOverview', {
+                      pool: linkedPool || STAKE_POOLS[0],
+                    });
+                  }}>
+                  <Text style={styles.positionManageBtnText}>
+                    {t('tokenStaking.viewPositions')}
+                  </Text>
+                  <Icon
+                    type={AppIcons.Feather}
+                    name={isRtl ? 'arrow-left' : 'arrow-right'}
+                    size={14}
+                    color={'#0459BA'}
+                  />
+                </TouchableOpacity>
+              </View>
+            );
+          })
+        )}
 
         <View style={[styles.sectionHeader, {flexDirection: rowDirection}]}>
           <Text style={styles.sectionTitle}>{t('staking.availablePools')}</Text>
@@ -344,6 +495,81 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.Bold,
     fontSize: 16,
     color: '#111827',
+  },
+  sectionMetaText: {
+    fontFamily: Fonts.Bold,
+    fontSize: 14,
+    color: '#64748B',
+  },
+  positionCard: {
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+  },
+  positionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  positionBadge: {
+    minWidth: 44,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  positionBadgeText: {
+    fontFamily: Fonts.Bold,
+    fontSize: 12,
+  },
+  positionMain: {
+    flex: 1,
+    marginStart: 10,
+    minWidth: 0,
+  },
+  positionAmount: {
+    fontFamily: Fonts.Bold,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  positionSub: {
+    marginTop: 2,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  positionApyWrap: {
+    alignItems: 'flex-end',
+  },
+  positionApy: {
+    fontFamily: Fonts.Bold,
+    fontSize: 16,
+    color: '#16A34A',
+  },
+  positionApyLabel: {
+    fontFamily: Fonts.Medium,
+    fontSize: 11,
+    color: '#6B7280',
+  },
+  positionManageBtn: {
+    marginTop: 10,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#BEDDDF',
+    backgroundColor: '#E8F1FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  positionManageBtnText: {
+    fontFamily: Fonts.Bold,
+    fontSize: 12,
+    color: '#0459BA',
   },
   filterRow: {
     flexDirection: 'row',

@@ -20,7 +20,7 @@ import {DappLists, DappTabLists} from '../../../BlockChainActions/WalletDatas';
 import {Fonts} from '../../../assets/Fonts/Fonts';
 import {Colors} from '../../../Global/Theme/Colors';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
-import {SvgUri} from 'react-native-svg';
+import DappIcon from '../../../Global/Components/DappIcon';
 import {useDispatch, useSelector} from 'react-redux';
 import {
   BNBContent,
@@ -30,9 +30,7 @@ import {
 import {Images} from '../../../assets/Images/Images';
 import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import AppTouchable from '../../../Global/Components/AppTouchable';
-import {DappListApi, DappcategoryApi} from '../../../api/Actions';
 import {useFocusEffect} from '@react-navigation/native';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import isEmpty from '../../../Global/Helper/isEmpty';
 import Toast from 'react-native-simple-toast';
 import {loadDappScripts} from '../../../Global/Helper/loadDappScripts';
@@ -41,14 +39,13 @@ import {Searchbar} from 'react-native-paper';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../localization/DirectionProvider';
+import {CACHE_TTL, isCacheFresh} from '../../../Global/Helper/appCacheHelpers';
 import {
-  setDappCategoriesCache,
-  setDappListCache,
-} from '../../../Redux/Actions/appCacheAction';
-import {
-  CACHE_TTL,
-  isCacheFresh,
-} from '../../../Global/Helper/appCacheHelpers';
+  ALL_CATEGORY_ID,
+  fetchDappScreenData,
+  toDappCategoryKey,
+} from '../../../Global/Helper/dappDataHelpers';
+import {setupStore} from '../../../Redux/store';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {getTabBarClearance} from '../../../Navigations/BottomTab/tabBarLayout';
 
@@ -83,21 +80,6 @@ const translateDappDescription = (title, description, t) => {
   return mapKey ? t(mapKey) : description;
 };
 
-/** Backend id for the "All" DApp category tab */
-const ALL_CATEGORY_ID = '65fbbdb17a697dd0f7d4efc5';
-
-const findAllCategoryIndex = categories => {
-  if (!Array.isArray(categories) || categories.length === 0) {
-    return 0;
-  }
-  const idx = categories.findIndex(
-    c =>
-      c?._id === ALL_CATEGORY_ID ||
-      String(c?.categoryName || '').trim().toLowerCase() === 'all',
-  );
-  return idx >= 0 ? idx : 0;
-};
-
 const Dapp = props => {
   const insets = useSafeAreaInsets();
   const isInBottomTab =
@@ -107,20 +89,43 @@ const Dapp = props => {
   const {rowDirection, textAlign, isRtl} = useDirection();
   const style = styles(theme);
   const dispatch = useDispatch();
-  const [category, setCategries] = useState([]);
+  const dappCategories = useSelector(
+    state => state.appCacheReducer.dapp.categories,
+  );
+  const dappCategoriesFetchedAt = useSelector(
+    state => state.appCacheReducer.dapp.categoriesFetchedAt,
+  );
+  const dappListsByCategory = useSelector(
+    state => state.appCacheReducer.dapp.listsByCategory,
+  );
+  const initialCategoryKey = 'All';
+  const initialListEntry = useSelector(
+    state => state.appCacheReducer.dapp.listsByCategory[initialCategoryKey],
+  );
+  const hasInitialListCache =
+    isCacheFresh(initialListEntry?.fetchedAt, CACHE_TTL.DAPP_LIST) &&
+    initialListEntry?.data;
+  const hasInitialCategoriesCache =
+    isCacheFresh(dappCategoriesFetchedAt, CACHE_TTL.DAPP_CATEGORIES) &&
+    dappCategories.length > 0;
+
+  const [category, setCategries] = useState(() =>
+    hasInitialCategoriesCache ? dappCategories : [],
+  );
   const [curencyID, setCurrencyID] = useState('All');
-  const [Dapplist, setDappList] = useState([]);
+  const [Dapplist, setDappList] = useState(() =>
+    hasInitialListCache ? [initialListEntry.data] : [],
+  );
   const [tabIndex, setTabIndex] = useState({
     index: 0,
     label: 'All',
   });
-  const [listLoading, setListLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(!hasInitialListCache);
   const [searchQuery, setSearchQuery] = useState('');
   const [redirecturl, setUrl] = useState('');
   const [web3JsContent, setWeb3JsContent] = useState('');
   const [ethersJsContent, setEtherJsContent] = useState('');
   const scriptsReadyRef = useRef(false);
-  const dappCache = useSelector(state => state.appCacheReducer.dapp);
 
   useEffect(() => {
     loadWeb3ScriptInBackground();
@@ -129,10 +134,10 @@ const Dapp = props => {
   useFocusEffect(
     React.useCallback(() => {
       let cancelled = false;
-      const categoryKey = String(curencyID ?? 'All');
-      const cachedListEntry = dappCache.listsByCategory[categoryKey];
+      const categoryKey = toDappCategoryKey(curencyID);
+      const cachedListEntry = dappListsByCategory[categoryKey];
       const hasFreshCategories = isCacheFresh(
-        dappCache.categoriesFetchedAt,
+        dappCategoriesFetchedAt,
         CACHE_TTL.DAPP_CATEGORIES,
       );
       const hasFreshList = isCacheFresh(
@@ -140,8 +145,9 @@ const Dapp = props => {
         CACHE_TTL.DAPP_LIST,
       );
 
-      if (hasFreshCategories && dappCache.categories.length > 0) {
-        setCategries(dappCache.categories);
+      // Paint immediately from Redux cache (prefetched on tab navigator mount).
+      if (hasFreshCategories && dappCategories.length > 0) {
+        setCategries(dappCategories);
       }
       if (hasFreshList && cachedListEntry?.data) {
         setDappList([cachedListEntry.data]);
@@ -150,10 +156,7 @@ const Dapp = props => {
         setListLoading(true);
       }
 
-      const needsCategoryFetch = !hasFreshCategories;
-      const needsListFetch = !hasFreshList;
-
-      if (!needsCategoryFetch && !needsListFetch) {
+      if (hasFreshCategories && hasFreshList) {
         return () => {
           cancelled = true;
         };
@@ -161,27 +164,21 @@ const Dapp = props => {
 
       const loadDappData = async () => {
         try {
-          const listParams = {categoryId: curencyID};
-          const [categoryRes, listRes] = await Promise.all([
-            needsCategoryFetch ? DappcategoryApi() : Promise.resolve(null),
-            needsListFetch ? DappListApi(listParams) : Promise.resolve(null),
-          ]);
+          const result = await fetchDappScreenData({
+            dispatch,
+            getState: setupStore.getState,
+            categoryId: curencyID,
+          });
 
           if (cancelled) {
             return;
           }
 
-          if (categoryRes?.status && Array.isArray(categoryRes.data)) {
-            dispatch(setDappCategoriesCache(categoryRes.data));
-            setCategries(categoryRes.data);
-            if (curencyID === 'All') {
-              selectAllTab(categoryRes.data);
-            }
+          if (result.categories?.length) {
+            setCategries(result.categories);
           }
-
-          if (listRes?.status) {
-            dispatch(setDappListCache(categoryKey, listRes.data));
-            setDappList([listRes.data]);
+          if (result.listData) {
+            setDappList([result.listData]);
           }
         } catch (e) {
           console.log(e, 'err on loadDappData');
@@ -196,20 +193,14 @@ const Dapp = props => {
       return () => {
         cancelled = true;
       };
-    }, [curencyID, dappCache, dispatch]),
+    }, [
+      curencyID,
+      dappCategories,
+      dappCategoriesFetchedAt,
+      dappListsByCategory,
+      dispatch,
+    ]),
   );
-
-  const selectAllTab = categories => {
-    const allIndex = findAllCategoryIndex(categories);
-    const allCategory = categories[allIndex];
-    setTabIndex({
-      index: allIndex,
-      label: allCategory?.categoryName || 'All',
-    });
-    setCurrencyID(
-      allCategory?._id === ALL_CATEGORY_ID ? 'All' : allCategory?._id,
-    );
-  };
 
   async function loadWeb3ScriptInBackground() {
     if (scriptsReadyRef.current) {
@@ -227,11 +218,11 @@ const Dapp = props => {
 
   const openDappInBrowser = item => {
     if (isEmpty(web3JsContent) || isEmpty(ethersJsContent)) {
-      Toast.show('Loading DApp browser, please wait...');
+      Toast.show(t('dapps.browser.loadingBrowser'));
       return;
     }
     if (isEmpty(item?.url)) {
-      Toast.show('This DApp has no URL configured');
+      Toast.show(t('dapps.browser.missingUrlConfig'));
       return;
     }
     dispatch(
@@ -245,24 +236,6 @@ const Dapp = props => {
       ethersJsContent,
     });
   };
-  const formSvgUrl = (urls, item) => {
-    const baseUrl = urls || WalletConstants?.apiURl || '';
-    const url = baseUrl + '/images/' + item;
-    return item?.appimage?.includes('.svg') ? (
-      <>
-        <SvgUri width="24" height="24" uri={url} />
-      </>
-    ) : (
-      <Image
-        resizeMode="stretch"
-        style={{width: 40, height: 40, borderRadius: 30}}
-        source={{
-          uri: url,
-        }}
-      />
-    );
-  };
-
   const redirecttoBrowser = () => {
     let saveUrl = '';
     if (
@@ -319,7 +292,7 @@ const Dapp = props => {
         onPress={() => openDappInBrowser(item)}
         style={[style.dappCard, {flexDirection: rowDirection, overflow: 'hidden'}]}>
         <View style={style.dappIconWrap}>
-          {formSvgUrl(WalletConstants.apiURl, item?.appimage)}
+          <DappIcon appimage={item?.appimage} size={40} iconSize={22} />
         </View>
         <View
           style={[

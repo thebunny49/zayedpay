@@ -22,6 +22,7 @@ import RNScreenshotPrevent, {
   addListener,
 } from 'react-native-screenshot-prevent';
 import {useDirection} from '../../../../localization/DirectionProvider';
+import {useTranslation} from 'react-i18next';
 
 const ShowWalletPhrase = props => {
   const [selectedMnemonic, setSelectedMnemonic] = useState([]);
@@ -40,6 +41,7 @@ const ShowWalletPhrase = props => {
   }, [selectedWalletNameDetails]);
 
   const theme = useContext(themeContext);
+  const {t} = useTranslation();
   const {textAlign, rowDirection} = useDirection();
   const style = styles(theme);
 
@@ -66,9 +68,9 @@ const ShowWalletPhrase = props => {
     const subscription = addListener(() => {
       console.log('Screenshot taken');
       Alert.alert(
-        'Warning',
-        'You have taken a screenshot of the app. This is prohibited due to security reasons.',
-        [{text: 'I understand'}],
+        t('walletPhrase.screenshotAlertTitle'),
+        t('walletPhrase.screenshotAlertBody'),
+        [{text: t('walletPhrase.screenshotAlertButton')}],
       );
     });
 
@@ -102,12 +104,12 @@ const ShowWalletPhrase = props => {
 
   const copyToClipboard = () => {
     Clipboard.setString(copyVal);
-    Toast.show('Phrase Copied!');
+    Toast.show(t('walletPhrase.copied'));
   };
 
   return (
       <View style={style.container}>
-        <AppMainHeader name="Recovery phrase" leftImage="walletDetails" />
+        <AppMainHeader name={t('walletPhrase.title')} leftImage="walletDetails" />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -122,10 +124,10 @@ const ShowWalletPhrase = props => {
               />
             </View>
             <Text style={[style.title, {color: theme.text, textAlign}]}>
-              Your recovery phrase
+              {t('walletPhrase.heroTitle')}
             </Text>
             <Text style={[style.subtitle, {textAlign}]}>
-              Copy these words in the same order and store them in a safe place.
+              {t('walletPhrase.heroSubtitle')}
             </Text>
           </View>
 
@@ -151,7 +153,7 @@ const ShowWalletPhrase = props => {
             backgroundColor={theme.primary || Colors.PRIMARY}
             fontColor={Colors.WHITE}
             fontFamily={Fonts.semiBold}
-            value="Copy phrase"
+            value={t('walletPhrase.copyPhrase')}
             onPress={() => copyToClipboard()}
           />
 
@@ -175,13 +177,12 @@ const ShowWalletPhrase = props => {
               color={Colors.RED}
             />
             <Text style={[style.warningText, {textAlign}]}>
-              If someone has your secret phrase, they will have full control of
-              your wallet.
+              {t('walletPhrase.warningBody')}
             </Text>
           </View>
 
           <Text style={[style.qrSectionLabel, {color: Colors.GREY, textAlign}]}>
-            QR code
+            {t('walletPhrase.qrLabel')}
           </Text>
           <View
             style={[

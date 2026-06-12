@@ -12,7 +12,6 @@ import {
   Dimensions,
   StyleSheet,
   ScrollView,
-  Image,
 } from 'react-native';
 import themeContext from '../../../Global/Theme/themeContext';
 import {DappLists} from '../../../BlockChainActions/WalletDatas';
@@ -23,31 +22,13 @@ import AppHeader from '../../../Global/Components/AppHeader';
 import AppTouchable from '../../../Global/Components/AppTouchable';
 import {dappWeb} from '../../../Redux/Actions/dappWebAction';
 import {useDispatch} from 'react-redux';
-import {SvgUri} from 'react-native-svg';
-import {WalletConstants} from '../../../config/Wallet/WalletConstants';
+import DappIcon from '../../../Global/Components/DappIcon';
 
 const ShowCatagory = props => {
   const theme = useContext(themeContext);
   const style = styles(theme);
   const dispatch = useDispatch();
   const {categoryId, Dapplist} = props?.route?.params;
-
-  const formSvgUrl = (urls, item) => {
-    const url = urls + '/images/' + item;
-    return item?.appimage?.includes('.svg') ? (
-      <>
-        <SvgUri width="24" height="24" uri={url} />
-      </>
-    ) : (
-      <Image
-        resizeMode="stretch"
-        style={{width: 40, height: 40, borderRadius: 30}}
-        source={{
-          uri: url,
-        }}
-      />
-    );
-  };
 
   const renderItem = ({item, index}) => {
     return (
@@ -77,7 +58,7 @@ const ShowCatagory = props => {
                 alignItems: 'center',
                 marginTop: 10,
               }}>
-              {formSvgUrl(WalletConstants.apiURl, item?.appimage)}
+              <DappIcon appimage={item?.appimage} size={40} iconSize={22} />
               <View style={{marginHorizontal: 10}}>
                 <Text
                   style={{

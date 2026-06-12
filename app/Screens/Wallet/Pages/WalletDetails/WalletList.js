@@ -1,11 +1,12 @@
-import React, {useContext, useState} from 'react';
+import React, {useCallback, useContext, useState} from 'react';
 import {
   Text,
   View,
   StyleSheet,
-  FlatList,
+  ScrollView,
   TouchableOpacity,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import {useFocusEffect} from '@react-navigation/native';
@@ -16,8 +17,17 @@ import {Fonts} from '../../../../assets/Fonts/Fonts';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import AppLoader from '../../../../Global/Components/AppLoader';
 import AppTouchable from '../../../../Global/Components/AppTouchable';
-import {setWalletIndex} from '../../../../Redux/Actions/walletDetailsAction';
+import {
+  addWallet,
+  setWalletIndex,
+} from '../../../../Redux/Actions/walletDetailsAction';
 import isEmpty from '../../../../Global/Helper/isEmpty';
+import {updateObjectProperty} from '../../../../Global/Helper/HelperJSFunc';
+import {
+  countVisibleWallets,
+  isWalletHidden,
+  isWalletLocked,
+} from '../../../../Global/Helper/walletVisibilityHelpers';
 import {selectedCurrencyList} from '../../../../Redux/Actions/selectedcurrencyListAction';
 import {
   clearFiatPriceCache,
@@ -26,12 +36,35 @@ import {
 } from '../../../../Global/Helper/walletBalanceFetch';
 import {useTranslation} from 'react-i18next';
 import {useDirection} from '../../../../localization/DirectionProvider';
+import Toast from 'react-native-simple-toast';
+
+const AVATAR_COLORS = [
+  '#3B82F6',
+  '#8B5CF6',
+  '#EC4899',
+  '#F59E0B',
+  '#10B981',
+  '#06B6D4',
+];
+
+const getInitials = (name = '') => {
+  const trimmed = String(name).trim();
+  if (!trimmed) {
+    return '?';
+  }
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return trimmed.slice(0, 2).toUpperCase();
+};
 
 const WalletList = props => {
   const dispatch = useDispatch();
   const setSelectedWalletDetails = item => dispatch(addWalletName(item));
   const {t} = useTranslation();
-  const {rowDirection, textAlign} = useDirection();
+  const {rowDirection, textAlign, writingDirection, isRtl} = useDirection();
+  const insets = useSafeAreaInsets();
 
   const walletList = useSelector(state => state.walletReducer.walletList);
   const selectedWalletIndex = useSelector(
@@ -42,10 +75,16 @@ const WalletList = props => {
   );
 
   const theme = useContext(themeContext);
-  const style = styles(theme);
+  const isDark = theme.theme === 'dark';
+
   const [walletDetails, setWalletDetails] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isLoading, setLoading] = useState(false);
+
+  const screenBg = isDark ? theme.background : '#F5F7FA';
+  const cardBg = isDark ? theme.PrimaryCardColor : '#FFFFFF';
+  const borderColor = isDark ? '#1F2937' : '#E2E8F0';
+  const subtitleColor = isDark ? theme.greenText : '#64748B';
 
   useFocusEffect(
     React.useCallback(() => {
@@ -72,6 +111,13 @@ const WalletList = props => {
   };
 
   const nav = async index => {
+    if (index === selectedIndex) {
+      return;
+    }
+    if (isWalletLocked(walletList[index])) {
+      Toast.show(t('walletList.lockedSwitchBlocked'));
+      return;
+    }
     saveSelectedWalletIndex(index);
     clearFiatPriceCache();
     const filteredDisabledData = getEnabledWalletTokens(walletDetails, index);
@@ -86,216 +132,371 @@ const WalletList = props => {
       setLoading(false);
       props.navigation.navigate('WalletHome');
     } catch (e) {
+      setLoading(false);
       props.navigation.navigate('WalletHome');
       console.log('e on WalletHome', e);
     }
   };
 
-  const shortWalletName = (name = '') =>
-    name?.length > 20 ? `${name.slice(0, 20)}...` : name;
-  const shortAddress = (addr = '') =>
-    addr?.length > 20 ? `${addr.slice(0, 10)}...${addr.slice(-10)}` : addr;
+  const openWalletDetails = useCallback(
+    (index, walletMeta) => {
+      setSelectedWalletDetails({
+        selectedIndexForEditName: index,
+        item: walletMeta,
+      });
+      props.navigation.navigate('ShowWalletDetails');
+    },
+    [props.navigation, setSelectedWalletDetails],
+  );
 
-  const renderWalletCard = ({item, index}) => {
+  const unhideWallet = index => {
+    const newArray = updateObjectProperty(
+      walletList,
+      index,
+      0,
+      'isHidden',
+      false,
+    );
+    dispatch(addWallet(newArray));
+  };
+
+  const visibleWalletCount = countVisibleWallets(walletDetails);
+  const hiddenWalletEntries = walletDetails
+    .map((item, index) => ({item, index}))
+    .filter(({item}) => isWalletHidden(item));
+
+  const shortAddress = (addr = '') =>
+    addr?.length > 20 ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : addr;
+
+  const renderWalletRow = (item, index, {hidden = false} = {}) => {
     const walletMeta = item?.[0] || {};
     const isMultiCoin = walletMeta.walletType != 'SingleCoin';
-    const isSelected = selectedIndex == index;
+    const isSelected = !hidden && selectedIndex === index;
+    const isLast = false;
+    const displayName =
+      walletMeta.walletName?.trim() ||
+      `${t('walletHome.header.accountPrefix')} ${index + 1}`;
+    const subtitle = isMultiCoin
+      ? t('walletHome.header.multiCoin')
+      : shortAddress(walletMeta.walletaddress);
+    const locked = isWalletLocked(item);
+
     return (
-      <AppTouchable
-        onPress={() => nav(index)}
+      <View
+        key={`account-${index}`}
         style={[
-          style.walletCard,
-          {
-            flexDirection: rowDirection,
-            backgroundColor: theme.PrimaryCardColor,
-            borderColor: isSelected
-              ? Colors.PRIMARY
-              : theme.theme === 'dark'
-              ? '#2D3440'
-              : '#E8ECF2',
-            overflow: 'hidden',
-          },
+          styles.row,
+          {flexDirection: rowDirection, backgroundColor: cardBg},
+          !isLast && styles.rowDivider,
+          isSelected && styles.rowSelected,
         ]}>
-        <View style={[style.leftWrap, {flexDirection: rowDirection}]}>
-          <Icon
-            type={AppIcons.MaterialIcons}
-            name={isSelected ? 'radio-button-checked' : 'radio-button-off'}
-            size={22}
-            color={isSelected ? Colors.PRIMARY : Colors.GREY}
-          />
+        <AppTouchable
+          onPress={() => (hidden ? unhideWallet(index) : nav(index))}
+          activeOpacity={0.7}
+          style={[styles.rowMain, {flexDirection: rowDirection}]}>
           <View
             style={[
-              style.walletIconWrap,
+              styles.avatar,
               {
-                backgroundColor:
-                  theme.theme === 'dark'
-                    ? 'rgba(4, 89, 186, 0.22)'
-                    : Colors.CARDCOLOR,
+                backgroundColor: hidden
+                  ? '#94A3B8'
+                  : AVATAR_COLORS[index % AVATAR_COLORS.length],
               },
             ]}>
-            <Icon
-              type={AppIcons.MaterialIcons}
-              name="account-balance-wallet"
-              size={20}
-              color={Colors.PRIMARY}
-            />
+            <Text style={styles.avatarText}>{getInitials(displayName)}</Text>
           </View>
-          <View style={style.walletTextWrap}>
-            <Text
-              style={[style.walletName, {color: theme.text, textAlign}]}
-              numberOfLines={1}>
-              {shortWalletName(walletMeta.walletName)}
-            </Text>
-            <Text style={[style.walletSubText, {textAlign}]}>
-              {isMultiCoin
-                ? t('walletHome.header.multiCoin')
-                : shortAddress(walletMeta.walletaddress)}
-            </Text>
-          </View>
-        </View>
 
-        <TouchableOpacity
-          onPress={() => {
-            setSelectedWalletDetails({
-              selectedIndexForEditName: index,
-              item: walletMeta,
-            });
-            props.navigation.navigate('ShowWalletDetails');
-          }}
-          hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
-          activeOpacity={0.7}
-          style={style.menuBtn}>
-          <Icon
-            type={AppIcons.Entypo}
-            name={'dots-three-vertical'}
-            size={18}
-            color={theme.text}
-          />
-        </TouchableOpacity>
-      </AppTouchable>
+          <View style={styles.textBlock}>
+            <Text
+              style={[styles.accountName, {color: theme.text, textAlign}]}
+              numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text
+              style={[
+                styles.accountSubText,
+                {color: subtitleColor, textAlign, writingDirection},
+              ]}
+              numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </View>
+
+          {hidden ? (
+            <View style={styles.hiddenBadge}>
+              <Text style={styles.hiddenBadgeText}>
+                {t('walletList.unhideWallet')}
+              </Text>
+            </View>
+          ) : isSelected ? (
+            <View style={styles.activeBadge}>
+              <Text style={styles.activeBadgeText}>
+                {t('walletList.activeLabel')}
+              </Text>
+            </View>
+          ) : locked ? (
+            <View style={styles.lockedBadge}>
+              <Icon
+                type={AppIcons.Feather}
+                name="lock"
+                size={12}
+                color="#64748B"
+              />
+              <Text style={styles.lockedBadgeText}>
+                {t('walletList.lockedLabel')}
+              </Text>
+            </View>
+          ) : null}
+        </AppTouchable>
+
+        {!hidden ? (
+          <TouchableOpacity
+            onPress={() => openWalletDetails(index, walletMeta)}
+            hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+            activeOpacity={0.7}
+            style={styles.detailsBtn}>
+            <Icon
+              type={AppIcons.Feather}
+              name={isRtl ? 'chevron-left' : 'chevron-right'}
+              size={20}
+              color={subtitleColor}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
     );
   };
 
-  const listEmpty = () => (
-    <View style={style.emptyWrap}>
-      <Text style={[style.emptyText, {color: theme.text, textAlign}]}>
-        {t('walletHome.header.noWalletsFound')}
-      </Text>
-    </View>
-  );
-
   return (
-      <View style={style.screen}>
-        <AppMainHeader
-          name={t('walletList.title')}
-          leftImage={'backMain'}
-          rightImage={'add'}
-        />
-        <AppLoader loading={isLoading} msg={t('walletList.switchingWallet')} />
-        <View style={style.scrollPad}>
-          <Text style={[style.hint, {color: Colors.GREY, textAlign}]}>
+    <View style={[styles.screen, {backgroundColor: screenBg}]}>
+      <AppMainHeader
+        name={t('walletList.title')}
+        leftImage={'backMain'}
+        rightImage={'add'}
+      />
+      <AppLoader loading={isLoading} msg={t('walletList.switchingWallet')} />
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{paddingBottom: insets.bottom + 24}}>
+        {visibleWalletCount > 0 ? (
+          <Text
+            style={[
+              styles.meta,
+              {color: subtitleColor, textAlign, writingDirection},
+            ]}>
+            {t('walletList.accountCount', {count: visibleWalletCount})}
+          </Text>
+        ) : null}
+
+        {visibleWalletCount === 0 ? (
+          <View
+            style={[styles.emptyCard, {backgroundColor: cardBg, borderColor}]}>
+            <Text
+              style={[
+                styles.emptyText,
+                {color: subtitleColor, textAlign, writingDirection},
+              ]}>
+              {t('walletHome.header.noWalletsFound')}
+            </Text>
+          </View>
+        ) : (
+          <View
+            style={[styles.listCard, {backgroundColor: cardBg, borderColor}]}>
+            {walletDetails.map((item, index) =>
+              isWalletHidden(item)
+                ? null
+                : renderWalletRow(item, index),
+            )}
+          </View>
+        )}
+
+        {hiddenWalletEntries.length > 0 ? (
+          <>
+            <Text
+              style={[
+                styles.meta,
+                styles.hiddenSectionLabel,
+                {color: subtitleColor, textAlign, writingDirection},
+              ]}>
+              {t('walletList.hiddenWalletsSection')}
+            </Text>
+            <View
+              style={[styles.listCard, {backgroundColor: cardBg, borderColor}]}>
+              {hiddenWalletEntries.map(({item, index}) =>
+                renderWalletRow(item, index, {hidden: true}),
+              )}
+            </View>
+            <Text
+              style={[
+                styles.hint,
+                {color: subtitleColor, textAlign, writingDirection},
+              ]}>
+              {t('walletList.hiddenWalletsHint')}
+            </Text>
+          </>
+        ) : null}
+
+        {visibleWalletCount > 0 ? (
+          <Text
+            style={[
+              styles.hint,
+              {color: subtitleColor, textAlign, writingDirection},
+            ]}>
             {t('walletList.hint')}
           </Text>
-          <FlatList
-            showsVerticalScrollIndicator={false}
-            data={walletDetails}
-            keyExtractor={(_, index) => `wallet-${index}`}
-            contentContainerStyle={
-              walletDetails.length === 0
-                ? style.listContentEmpty
-                : style.listContent
-            }
-            ListEmptyComponent={listEmpty}
-            renderItem={renderWalletCard}
-          />
-        </View>
-      </View>
-    );
+        ) : null}
+      </ScrollView>
+    </View>
+  );
 };
 
 export default WalletList;
 
-const styles = theme =>
-  StyleSheet.create({
-    topInset: {
-      flex: 0,
-      backgroundColor: Colors.PRIMARY,
-    },
-    screen: {
-      flex: 1,
-      backgroundColor: theme.background,
-    },
-    scrollPad: {
-      flex: 1,
-      paddingHorizontal: 14,
-      paddingTop: 8,
-    },
-    hint: {
-      fontFamily: Fonts.Medium,
-      fontSize: 12,
-      lineHeight: 18,
-      marginBottom: 12,
-      paddingHorizontal: 2,
-    },
-    listContent: {
-      paddingBottom: 28,
-    },
-    listContentEmpty: {
-      flexGrow: 1,
-      paddingBottom: 28,
-    },
-    emptyWrap: {
-      flex: 1,
-      paddingTop: 40,
-      alignItems: 'center',
-    },
-    emptyText: {
-      fontFamily: Fonts.Medium,
-      fontSize: 14,
-    },
-    walletCard: {
-      marginBottom: 10,
-      borderRadius: 14,
-      borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      elevation: 1,
-      shadowColor: Colors.GREY,
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.12,
-      shadowRadius: 4,
-    },
-    leftWrap: {
-      alignItems: 'center',
-      flex: 1,
-      marginEnd: 8,
-    },
-    walletIconWrap: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      marginStart: 10,
-      marginEnd: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    walletTextWrap: {
-      flex: 1,
-      minWidth: 0,
-    },
-    walletName: {
-      fontFamily: Fonts.semiBold,
-      fontSize: 15,
-    },
-    walletSubText: {
-      marginTop: 4,
-      color: Colors.GREY,
-      fontFamily: Fonts.Medium,
-      fontSize: 12,
-    },
-    menuBtn: {
-      padding: 4,
-    },
-  });
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  meta: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+  },
+  listCard: {
+    marginHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  row: {
+    alignItems: 'center',
+    paddingStart: 14,
+    paddingEnd: 8,
+    paddingVertical: 4,
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  rowSelected: {
+    backgroundColor: '#F0F7FF',
+  },
+  rowMain: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    minWidth: 0,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginEnd: 12,
+    flexShrink: 0,
+  },
+  avatarText: {
+    fontFamily: Fonts.Bold,
+    fontSize: 15,
+    color: '#FFFFFF',
+    writingDirection: 'ltr',
+  },
+  textBlock: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  accountName: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+  },
+  accountSubText: {
+    marginTop: 2,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    lineHeight: 16,
+    includeFontPadding: false,
+    writingDirection: 'ltr',
+  },
+  activeBadge: {
+    marginStart: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: '#DBEAFE',
+    flexShrink: 0,
+  },
+  activeBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
+    color: Colors.PRIMARY,
+    includeFontPadding: false,
+  },
+  hiddenBadge: {
+    marginStart: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: '#E2E8F0',
+    flexShrink: 0,
+  },
+  hiddenBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
+    color: '#475569',
+    includeFontPadding: false,
+  },
+  lockedBadge: {
+    marginStart: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+  },
+  lockedBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
+    color: '#64748B',
+    includeFontPadding: false,
+  },
+  hiddenSectionLabel: {
+    marginTop: 20,
+  },
+  detailsBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  emptyCard: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontFamily: Fonts.Medium,
+    fontSize: 14,
+  },
+  hint: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+});

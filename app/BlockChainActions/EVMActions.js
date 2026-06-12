@@ -17,6 +17,17 @@ import {
 
 export const EVMTYPES = ['ERC20', 'BEP20'];
 
+/** Static chainId avoids JsonRpcProvider network auto-detect (unreliable on RN). */
+export function createEvmJsonRpcProvider(rpcUrl, chainId) {
+  if (isEmpty(rpcUrl)) {
+    return null;
+  }
+  if (chainId != null && Number.isFinite(Number(chainId))) {
+    return new ethers.JsonRpcProvider(rpcUrl, Number(chainId));
+  }
+  return new ethers.JsonRpcProvider(rpcUrl);
+}
+
 export function resolveChainId(params, customNetworks = []) {
   return resolveChainIdForToken(
     {
@@ -165,9 +176,9 @@ export async function getEvmRpcURls(params) {
 }
 
 export async function getMaxGasFee(params) {
-  const {rpcUrl} = await getEvmRpcURls(params);
+  const {rpcUrl, chainId} = await getEvmRpcURls(params);
 
-  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const provider = createEvmJsonRpcProvider(rpcUrl, chainId);
 
   const wallet = new ethers.Wallet(params?.privKey, provider);
 
@@ -231,13 +242,13 @@ export async function transferEvmCrypto(params, currencyDetails) {
   try {
     let tokenContract;
     const networkName = getNetworkLookupName(currencyDetails || params);
-    const {rpcUrl, explorerURL} = await getEvmRpcURls({
+    const {rpcUrl, explorerURL, chainId} = await getEvmRpcURls({
       ...currencyDetails,
       ...params,
       currencyName: networkName,
       networkName,
     });
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const provider = createEvmJsonRpcProvider(rpcUrl, chainId);
 
     const wallet = new ethers.Wallet(privKey, provider);
 
@@ -1062,9 +1073,15 @@ export const getTransactionType = async (
 
 export const getEvmTokenInfoByContract = async params => {
   const {contractAddress} = params;
-  const {rpcUrl} = await getEvmRpcURls(params);
+  const {rpcUrl, chainId} = await getEvmRpcURls(params);
   try {
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const provider = createEvmJsonRpcProvider(rpcUrl, chainId);
+    if (!provider) {
+      return {
+        status: false,
+        msg: 'Network RPC is not configured for this chain.',
+      };
+    }
     const byteCode = await provider.getCode(contractAddress);
     if (isEmpty(byteCode) || byteCode === '0x') {
       return {

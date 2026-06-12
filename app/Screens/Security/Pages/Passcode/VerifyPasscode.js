@@ -8,12 +8,14 @@ import AppPasscode from '../../../../Global/Components/AppPasscode';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 import {useDispatch} from 'react-redux';
 import {setPasscode} from '../../../../Redux/Actions/walletDetailsAction';
+import {useTranslation} from 'react-i18next';
 
 const VerifyPasscode = props => {
   //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
   const dispatch = useDispatch();
+  const {t} = useTranslation();
 
   //for pinview component
   const [enteredPin, setEnteredPin] = useState('');
@@ -28,12 +30,12 @@ const VerifyPasscode = props => {
     if (enteredPin.length == 6) {
       if (enteredPin != prevPin) {
         setEnteredPin('');
-        Toast.show('Confirm passcode does not match!');
+        Toast.show(t('security.verifyPasscode.mismatch'));
       } else {
         saveUserPasscode();
       }
     }
-  }, [enteredPin]);
+  }, [enteredPin, prevPin, t]);
 
   //local db to save passcode
   const saveUserPasscode = () => {
@@ -43,7 +45,7 @@ const VerifyPasscode = props => {
     } else if (prevRoute?.name == 'Onboarding') {
       props.navigation.navigate(prevPage);
     } else {
-      Toast.show('Passcode Enabled Successfully!');
+      Toast.show(t('security.verifyPasscode.enabledSuccess'));
       props.navigation.navigate('SecurityHome');
     }
   };
@@ -64,17 +66,19 @@ const VerifyPasscode = props => {
               size={28}
             />
           </View>
-          <Text style={style.title}>Confirm Passcode</Text>
+          <Text style={style.title}>{t('security.verifyPasscode.title')}</Text>
           <Text style={style.subtitle}>
-            Re-enter the same 6-digit code to complete setup.
+            {t('security.verifyPasscode.subtitle')}
           </Text>
         </View>
 
         <View style={style.passcodeSection}>
           <Text style={style.progressLabel}>
-            Confirm 6 digits {enteredPin?.length > 0 ? `(${enteredPin.length}/6)` : ''}
+            {t('security.verifyPasscode.progress', {count: enteredPin?.length || 0})}
           </Text>
-          <Text style={style.helperText}>Must match the passcode from previous step.</Text>
+          <Text style={style.helperText}>
+            {t('security.verifyPasscode.helper')}
+          </Text>
           <View style={style.passcodeWrap}>
             <AppPasscode
               setPin={setEnteredPin}

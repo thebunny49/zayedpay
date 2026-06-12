@@ -26,8 +26,14 @@ import LinearGradient from 'react-native-linear-gradient';
 import Market from '../../Screens/Market';
 import {useDirection} from '../../localization/DirectionProvider';
 import {preloadDappScripts} from '../../Global/Helper/loadDappScripts';
-
-const EmptyScreen = () => null;
+import {prefetchDappData} from '../../Global/Helper/dappDataHelpers';
+import {prefetchMarketList} from '../../Screens/Market/marketDataHelpers';
+import {setupStore} from '../../Redux/store';
+import {
+  TAB_BAR_HEIGHT,
+  TAB_BAR_BOTTOM_MARGIN,
+  TAB_BAR_HORIZONTAL_MARGIN,
+} from './tabBarLayout';
 
 const OptionLists = [
   {
@@ -46,11 +52,10 @@ const OptionLists = [
   },
   {
     route: 'SwapHome',
-    labelKey: 'tabs.swap',
+    // labelKey: 'tabs.swap',
     selectedimage: Images?.SwapSelect,
     nonimage: Images?.SwapNon,
     component: SwapHome,
-    // component: EmptyScreen,
   },
   {
     route: 'Market',
@@ -65,7 +70,6 @@ const OptionLists = [
     selectedimage: Images?.settingSelect,
     nonimage: Images?.settingNon,
     component: SettingsHome,
-    // component: EmptyScreen,
   },
 ];
 
@@ -87,10 +91,8 @@ const OptionLists2 = [
 ];
 
 const Tab = createBottomTabNavigator();
-const TAB_BAR_HEIGHT = 84;
-const TAB_BAR_BOTTOM_MARGIN = 8;
-const TAB_BAR_TOP_PADDING = 8;
-const TAB_BAR_BOTTOM_PADDING = 8;
+const TAB_BAR_TOP_PADDING = 10;
+const TAB_BAR_BOTTOM_PADDING = 10;
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -107,12 +109,44 @@ const TabButton = props => {
   }));
 
   const onPressIn = () => {
-    scale.value = withSpring(0.9, {damping: 18, stiffness: 420});
+    scale.value = withSpring(0.92, {damping: 18, stiffness: 420});
   };
 
   const onPressOut = () => {
     scale.value = withSpring(1, {damping: 14, stiffness: 360});
   };
+
+  if (isCenterTab) {
+    return (
+      <AnimatedTouchable
+        onPress={onPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        activeOpacity={1}
+        style={[styles.container, styles.centerWrap, animatedStyle]}>
+        <View style={styles.centerOuterRing}>
+          <LinearGradient
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            colors={['#0133A0', '#0459BA', '#0774CC', '#5BC4EB']}
+            style={styles.centerButton}>
+            <Image
+              style={styles.centerIcon}
+              source={focused ? Images?.SwapSelect : Images?.SwapNon}
+            />
+          </LinearGradient>
+        </View>
+        <Text
+          style={[
+            styles.centerLabel,
+            focused ? styles.tabLabelFocused : null,
+            {writingDirection},
+          ]}>
+          {t(item.labelKey)}
+        </Text>
+      </AnimatedTouchable>
+    );
+  }
 
   return (
     <AnimatedTouchable
@@ -120,35 +154,34 @@ const TabButton = props => {
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       activeOpacity={1}
-      style={[
-        styles.container,
-        isCenterTab ? styles.centerWrap : styles.normalWrap,
-        animatedStyle,
-      ]}>
-      {isCenterTab ? (
-        <LinearGradient
-          start={{x: 0, y: 0}}
-          end={{x: 1, y: 1}}
-          colors={['#0133A0', '#0459BA', '#0774CC', '#5BC4EB']}
-          style={styles.centerButton}>
-          <Image style={styles.centerIcon} source={focused ? Images?.SwapSelect : Images?.SwapNon} />
-        </LinearGradient>
-      ) : (
+      style={[styles.container, styles.normalWrap, animatedStyle]}>
+      <View style={styles.tabSlot}>
+        {focused ? (
+          <LinearGradient
+            colors={['#E8F2FF', '#F0F7FF']}
+            start={{x: 0, y: 0.5}}
+            end={{x: 1, y: 0.5}}
+            style={styles.activePill}
+          />
+        ) : null}
         <View style={styles.btn}>
           <Image
             style={[
               styles.icon,
-              {
-                tintColor: focused ? '#111827' : '#9CA3AF',
-              },
+              {tintColor: focused ? Colors.PRIMARY : '#94A3B8'},
             ]}
             source={focused ? item.selectedimage : item.nonimage}
           />
-          <Text style={[styles.tabLabel, focused ? styles.tabLabelFocused : null, {writingDirection}]}>
+          <Text
+            style={[
+              styles.tabLabel,
+              focused ? styles.tabLabelFocused : null,
+              {writingDirection},
+            ]}>
             {t(item.labelKey)}
           </Text>
         </View>
-      )}
+      </View>
     </AnimatedTouchable>
   );
 };
@@ -176,6 +209,8 @@ export default function BottomTab() {
 
   useEffect(() => {
     preloadDappScripts();
+    prefetchDappData(setupStore.dispatch, setupStore.getState);
+    prefetchMarketList(setupStore.dispatch, setupStore.getState);
   }, []);
 
   return (
@@ -190,39 +225,38 @@ export default function BottomTab() {
           animationDuration: Platform.OS === 'ios' ? 200 : 180,
           sceneContainerStyle: styles.sceneContainer,
           tabBarStyle: {
+            position: 'absolute',
             height: TAB_BAR_HEIGHT,
-            backgroundColor: '#F4F6FA',
+            backgroundColor: '#FFFFFF',
             borderTopWidth: 0,
-            paddingHorizontal: 14,
+            paddingHorizontal: TAB_BAR_HORIZONTAL_MARGIN,
             paddingTop: TAB_BAR_TOP_PADDING,
             paddingBottom: TAB_BAR_BOTTOM_PADDING,
-            marginHorizontal: 14,
+            marginHorizontal: TAB_BAR_HORIZONTAL_MARGIN,
             marginBottom: TAB_BAR_BOTTOM_MARGIN,
-            borderRadius: 26,
+            borderRadius: 28,
             borderWidth: 1,
-            borderColor: '#E6E9EF',
-            shadowColor: '#1F2937',
-            shadowOpacity: 0.06,
-            shadowRadius: 10,
-            shadowOffset: {width: 0, height: 6},
-            elevation: 4,
+            borderColor: '#E2E8F0',
+            shadowColor: '#0F172A',
+            shadowOpacity: 0.08,
+            shadowRadius: 16,
+            shadowOffset: {width: 0, height: 8},
+            elevation: 8,
           },
         }}>
-        {TabArr.map((item, index) => {
-          return (
-            <Tab.Screen
-              key={index}
-              name={item.route}
-              component={item.component}
-              options={{
-                tabBarShowLabel: false,
-                tabBarButton: props => (
-                  <TabButton {...props} item={item} index={index} />
-                ),
-              }}
-            />
-          );
-        })}
+        {TabArr.map((item, index) => (
+          <Tab.Screen
+            key={item.route}
+            name={item.route}
+            component={item.component}
+            options={{
+              tabBarShowLabel: false,
+              tabBarButton: props => (
+                <TabButton {...props} item={item} index={index} />
+              ),
+            }}
+          />
+        ))}
       </Tab.Navigator>
     </View>
   );
@@ -245,43 +279,71 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   centerWrap: {
-    marginTop: -28,
+    marginTop: -22,
+  },
+  tabSlot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 56,
+    minHeight: 52,
+  },
+  activePill: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 14,
   },
   btn: {
     alignItems: 'center',
-    alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   icon: {
-    height: 20,
-    width: 20,
+    height: 22,
+    width: 22,
     resizeMode: 'contain',
   },
   tabLabel: {
-    marginTop: 3,
+    marginTop: 4,
     fontFamily: Fonts.Medium,
     fontSize: 10,
-    color: '#9CA3AF',
+    color: '#94A3B8',
   },
   tabLabelFocused: {
-    color: '#111827',
+    color: Colors.PRIMARY,
+    fontFamily: Fonts.semiBold,
   },
-  centerButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+  centerOuterRing: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1F2937',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#0459BA',
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
     shadowOffset: {width: 0, height: 4},
-    elevation: 4,
+    elevation: 6,
+  },
+  centerButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centerIcon: {
-    width: 20,
-    height: 20,
+    width: 22,
+    height: 22,
     resizeMode: 'contain',
     tintColor: Colors.WHITE,
+  },
+  centerLabel: {
+    marginTop: 4,
+    fontFamily: Fonts.Medium,
+    fontSize: 10,
+    color: '#94A3B8',
   },
 });
