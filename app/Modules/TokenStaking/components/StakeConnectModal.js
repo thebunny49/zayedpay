@@ -20,9 +20,9 @@ import AppTouchable from '../../../Global/Components/AppTouchable';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDirection} from '../../../localization/DirectionProvider';
 import {
-  getEvmWalletEntry,
-} from '../../../Global/Helper/activateWalletForConnect';
-import {resolveEvmConnectAddress} from '../../../Global/Helper/resolveEvmConnectAddress';
+  getWalletSignEntry,
+  walletSlotCanStake,
+} from '../helpers/stakingWalletCredentials';
 import {useStakingConnection} from '../context/StakingConnectionContext';
 
 const shortAddr = addr =>
@@ -84,12 +84,12 @@ const StakeConnectModal = ({visible, onClose, onConnected}) => {
               <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
                 {walletList.map((wallet, index) => {
                   const w0 = wallet?.[0];
-                  const evm = getEvmWalletEntry(wallet);
-                  const addr = evm?.walletaddress || w0?.walletaddress;
+                  const signEntry = getWalletSignEntry(wallet);
+                  const addr = signEntry?.walletaddress || w0?.walletaddress;
                   const name =
                     w0?.walletName?.slice(0, 24) ||
                     `${t('walletHome.header.accountPrefix')} ${index + 1}`;
-                  const canUse = Boolean(evm?.privKey && addr);
+                  const canUse = walletSlotCanStake(wallet);
                   const isStaged = stagedIndex === index;
 
                   return (
@@ -132,8 +132,7 @@ const StakeConnectModal = ({visible, onClose, onConnected}) => {
                 fontSize={14}
                 value={t('tokenStaking.connect.proceed')}
                 onPress={() => {
-                  const evm = getEvmWalletEntry(walletList?.[stagedIndex]);
-                  if (!evm?.privKey) {
+                  if (!walletSlotCanStake(walletList?.[stagedIndex])) {
                     Toast.show(t('tokenStaking.connect.selectFirst'));
                     return;
                   }
@@ -147,7 +146,8 @@ const StakeConnectModal = ({visible, onClose, onConnected}) => {
                 {t('tokenStaking.connect.confirmTitle')}
               </Text>
               <Text style={[styles.confirmAddr, {textAlign}]}>
-                {resolveEvmConnectAddress(walletList, pickedIndex) || '—'}
+                {getWalletSignEntry(walletList?.[pickedIndex])?.walletaddress ||
+                  '—'}
               </Text>
               <View style={[styles.actions, {flexDirection: rowDirection}]}>
                 <TouchableOpacity

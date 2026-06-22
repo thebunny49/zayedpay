@@ -5,6 +5,103 @@ import TronWeb from 'tronweb';
 import axios from 'axios';
 import {getBalance} from './getBalance';
 
+function normalizeTronPrivateKey(privateKey) {
+  const raw = String(privateKey || '').trim();
+  if (!raw) {
+    return '';
+  }
+  return raw.startsWith('0x') ? raw.slice(2) : raw;
+}
+
+function getTronRpcCandidates() {
+  const defaults = [
+    WalletConstants.TRX_RPC,
+    'https://tron-rpc.publicnode.com',
+    'https://rpc.ankr.com/http/tron',
+  ];
+  const seen = new Set();
+  return defaults.filter(url => {
+    const key = String(url || '').trim();
+    if (!key || seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+const KNOWN_TRC20_TOKENS = {
+  tr7nhqjekqxgtci8q8zy4pl8otszgjlj6t: {
+    tokenName: 'Tether USDT',
+    tokenSymbol: 'USDT',
+    decimal: 6,
+  },
+};
+
+function getKnownTrc20TokenMeta(contractAddress) {
+  const key = String(contractAddress || '').trim().toLowerCase();
+  return KNOWN_TRC20_TOKENS[key] || null;
+}
+
+function buildTokenMetaResult(name, symbol, decimals) {
+  const decimalVal = Number(decimals);
+  if (!name || !symbol || !Number.isFinite(decimalVal)) {
+    return null;
+  }
+  let normalizedName = String(name);
+  const normalizedSymbol = String(symbol).toUpperCase();
+  if (normalizedSymbol === 'USDT' && normalizedName.trim().toUpperCase() === 'TETHER USD') {
+    normalizedName = 'Tether USDT';
+  }
+  return {
+    tokenName: normalizedName,
+    tokenSymbol: String(symbol),
+    decimal: decimalVal,
+    status: true,
+  };
+}
+
+function extractTronscanTokenMeta(payload) {
+  const topRows = payload?.trc20_tokens;
+  const row = Array.isArray(topRows) && topRows.length > 0 ? topRows[0] : payload;
+  if (!row || typeof row !== 'object') {
+    return null;
+  }
+
+  return (
+    buildTokenMetaResult(row?.tokenName, row?.tokenAbbr, row?.tokenDecimal) ||
+    buildTokenMetaResult(row?.name, row?.symbol, row?.decimals) ||
+    buildTokenMetaResult(row?.name, row?.abbr, row?.precision)
+  );
+}
+
+async function fetchTrc20MetaFromPublicApis(contractAddress) {
+  const address = String(contractAddress || '').trim();
+  if (!address) {
+    return null;
+  }
+
+  const urls = [
+    `https://apilist.tronscanapi.com/api/token_trc20?contract=${address}`,
+    `https://apilist.tronscan.org/api/token_trc20?contract=${address}`,
+  ];
+
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const res = await axios.get(urls[i], {timeout: 5000});
+      const meta = extractTronscanTokenMeta(res?.data);
+      if (meta) {
+        return meta;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
 export async function getTronBasedDetails(params) {
   const {phrase, privateKey} = params;
   let address;
@@ -25,8 +122,8 @@ export async function getTronBasedDetails(params) {
         eventServer: WalletConstants.TRX_RPC,
       });
       let wallet = await tronWeb.fromMnemonic(phrase);
-      // Remove "0x" prefix
-      wallet.privateKey = wallet?.privateKey.slice(2);
+      // Some tronweb versions already return key without 0x prefix.
+      wallet.privateKey = normalizeTronPrivateKey(wallet?.privateKey);
       result = wallet;
     }
     return {
@@ -39,32 +136,78 @@ export async function getTronBasedDetails(params) {
 }
 
 export const getTrxTokenInfoByContract = async params => {
-  const {contractAddress, privKey} = params;
-  try {
-    let tronWeb = new TronWeb({
-      fullNode: WalletConstants.TRX_RPC,
-      solidityNode: WalletConstants.TRX_RPC,
-      eventServer: WalletConstants.TRX_RPC,
-      privateKey: privKey,
-    });
-    // Assuming you have the correct contract address and ABI:
-    const contract = await tronWeb.contract().at(contractAddress);
-    let name = await contract.name().call();
-    let symbol = await contract.symbol().call();
-    let decimals = await contract.decimals().call();
-    return {
-      tokenName: name,
-      decimal: parseInt(decimals),
-      tokenSymbol: symbol,
-      status: true,
-    };
-  } catch (e) {
-    console.log('getTrxTokenInfoByContract e', e);
+  const {contractAddress} = params;
+  const normalizedAddress = String(contractAddress || '').trim();
+  const rpcList = getTronRpcCandidates();
+  let lastErr = null;
+  const knownMeta = getKnownTrc20TokenMeta(normalizedAddress);
+
+  if (!normalizedAddress) {
     return {
       status: false,
       msg: 'Invalid Contract Address. Check your network type.',
     };
   }
+
+  // Common TRC20 contracts (ex: USDT) should still autofill even when RPC is rate-limited/blocked.
+  if (knownMeta) {
+    return {
+      ...knownMeta,
+      status: true,
+    };
+  }
+
+  for (let i = 0; i < rpcList.length; i++) {
+    const rpcUrl = rpcList[i];
+    let tronWeb = new TronWeb({
+      fullNode: rpcUrl,
+      solidityNode: rpcUrl,
+      eventServer: rpcUrl,
+    });
+
+    // Handle transient TronGrid throttling (429) with short backoff.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const contract = await tronWeb.contract().at(normalizedAddress);
+        let name = await contract.name().call();
+        let symbol = await contract.symbol().call();
+        let decimals = await contract.decimals().call();
+        return {
+          tokenName: name,
+          decimal: parseInt(decimals),
+          tokenSymbol: symbol,
+          status: true,
+        };
+      } catch (e) {
+        lastErr = e;
+        const statusCode = e?.response?.status;
+        const isRateLimited = statusCode === 429;
+        const canRetryThisRpc = isRateLimited && attempt === 0;
+        if (canRetryThisRpc) {
+          await sleep(350);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  // RPCs may return 403/429 in some regions; fallback to public token metadata APIs.
+  const publicMeta = await fetchTrc20MetaFromPublicApis(normalizedAddress);
+  if (publicMeta) {
+    return publicMeta;
+  }
+
+  console.log('getTrxTokenInfoByContract e', lastErr);
+  const isRateLimited = lastErr?.response?.status === 429;
+  const isForbidden = lastErr?.response?.status === 403;
+  return {
+    status: false,
+    msg:
+      isRateLimited || isForbidden
+        ? 'TRON RPC temporarily unavailable. Please retry in a few seconds.'
+        : 'Invalid Contract Address. Check your network type.',
+  };
 };
 
 export async function validateTrxAddress(address) {

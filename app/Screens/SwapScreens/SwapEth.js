@@ -1047,14 +1047,13 @@ const SwapEth = props => {
   //check allowance for token for next process-------->
   async function allowance(contractAddr) {
     try {
-      const provider = ethers.getDefaultProvider(WalletConstants.ETH_RPC);
+      const provider = new ethers.JsonRpcProvider(WalletConstants.ETH_RPC);
       var abi = BEP20;
       var owner = walletArr.length != 0 && walletArr[0].walletaddress;
       var contract = new ethers.Contract(contractAddr, abi, provider);
       var result = await contract.allowance(owner, WalletConstants.ETHRouter);
-      var parseResult = JSON.parse(result);
-      var decimals = await contract.decimals();
-      var bal = parseResult;
+      var bal =
+        typeof result === 'bigint' ? result.toString() : String(result);
       return {
         value: bal,
         status: true,
@@ -1105,7 +1104,7 @@ const SwapEth = props => {
 
   async function approveSwap(contractAddr, router) {
     try {
-      const provider = ethers.getDefaultProvider(WalletConstants.ETH_RPC);
+      const provider = new ethers.JsonRpcProvider(WalletConstants.ETH_RPC);
       var abi = BEP20;
       let privateKey = walletArr.length != 0 && walletArr[0].privKey;
       let myWalletAddress = walletArr.length != 0 && walletArr[0].walletaddress;

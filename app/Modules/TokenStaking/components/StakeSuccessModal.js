@@ -45,10 +45,16 @@ const StakeSuccessModal = ({
     return null;
   }
 
-  const symbol = tokenConfig?.symbol || 'SRN';
+  const symbol = tokenConfig?.symbol || 'TOKEN';
   const plan = stakeInfo?.plan;
   const planLabel = plan
-    ? `${plan.months} ${t('tokenStaking.months')} · ${plan.apyLabel} APY`
+    ? plan.isBundle || plan.durationYears === 0
+      ? `${t('tokenStaking.api.bundlePlan')} · ${plan.apyLabel} APY`
+      : plan.durationYears
+        ? `${t('tokenStaking.api.yearsLock', {count: plan.durationYears})} · ${plan.apyLabel} APY`
+        : plan.months
+          ? `${plan.months} ${t('tokenStaking.months')} · ${plan.apyLabel} APY`
+          : `${plan.apyLabel} APY`
     : '—';
 
   return (

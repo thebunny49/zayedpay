@@ -102,6 +102,7 @@ const Dapp = props => {
   const initialListEntry = useSelector(
     state => state.appCacheReducer.dapp.listsByCategory[initialCategoryKey],
   );
+  const hasAnyInitialListCache = Boolean(initialListEntry?.data);
   const hasInitialListCache =
     isCacheFresh(initialListEntry?.fetchedAt, CACHE_TTL.DAPP_LIST) &&
     initialListEntry?.data;
@@ -110,17 +111,17 @@ const Dapp = props => {
     dappCategories.length > 0;
 
   const [category, setCategries] = useState(() =>
-    hasInitialCategoriesCache ? dappCategories : [],
+    dappCategories?.length > 0 ? dappCategories : [],
   );
   const [curencyID, setCurrencyID] = useState('All');
   const [Dapplist, setDappList] = useState(() =>
-    hasInitialListCache ? [initialListEntry.data] : [],
+    hasAnyInitialListCache ? [initialListEntry.data] : [],
   );
   const [tabIndex, setTabIndex] = useState({
     index: 0,
     label: 'All',
   });
-  const [listLoading, setListLoading] = useState(!hasInitialListCache);
+  const [listLoading, setListLoading] = useState(!hasAnyInitialListCache);
   const [searchQuery, setSearchQuery] = useState('');
   const [redirecturl, setUrl] = useState('');
   const [web3JsContent, setWeb3JsContent] = useState('');
@@ -144,15 +145,16 @@ const Dapp = props => {
         cachedListEntry?.fetchedAt,
         CACHE_TTL.DAPP_LIST,
       );
+      const hasAnyCachedList = Boolean(cachedListEntry?.data);
 
       // Paint immediately from Redux cache (prefetched on tab navigator mount).
       if (hasFreshCategories && dappCategories.length > 0) {
         setCategries(dappCategories);
       }
-      if (hasFreshList && cachedListEntry?.data) {
+      if (hasAnyCachedList) {
         setDappList([cachedListEntry.data]);
         setListLoading(false);
-      } else if (!cachedListEntry?.data) {
+      } else {
         setListLoading(true);
       }
 

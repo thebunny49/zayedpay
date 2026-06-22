@@ -34,18 +34,17 @@ import {
   BNB_SWAP_NETWORK_KEYS,
 } from '../../config/Swap/bnbSwapConfig';
 import {
-  getRangoSwapNetworks,
+  getLegacySwapNetworks,
   getSwapNetworkChainId,
 } from '../../config/Swap/swapWalletNetworks';
-import SwapRango from './SwapRango';
-import {rangoVerifyApiKey} from '../../api/rangoActions';
-import {isRangoDocsTestKey} from '../../config/Swap/rangoConfig';
+import Swap from './Swap';
+import SwapEth from './SwapEth';
 import {setSwapNetworksCache} from '../../Redux/Actions/appCacheAction';
 import {buildWalletCacheKey} from '../../Global/Helper/appCacheHelpers';
 import {getWalletTokensFingerprint} from '../../Global/Helper/walletBalanceFetch';
 
 const INPUT_BG = '#F3F5F9';
-const RANGO_SWAP_NETWORKS = ['ETH', BNB_SWAP_NETWORK_KEYS.MAINNET];
+
 const SwapHome = () => {
   const dispatch = useDispatch();
   const {t} = useTranslation();
@@ -69,7 +68,6 @@ const SwapHome = () => {
     chainId: '',
   });
   const [percentDecimailRetrict, setPercentDecimailRetrict] = useState(false);
-  const [rangoKeyError, setRangoKeyError] = useState('');
   const [networkPickerVisible, setNetworkPickerVisible] = useState(false);
 
   const walletList = useSelector(state => state.walletReducer.walletList);
@@ -88,6 +86,9 @@ const SwapHome = () => {
       }
       if (key === BNB_SWAP_NETWORK_KEYS.MAINNET) {
         return t('swapScreen.networkBnbMainnet');
+      }
+      if (key === BNB_SWAP_NETWORK_KEYS.TESTNET) {
+        return t('swapScreen.networkBnbTestnet');
       }
       return key;
     },
@@ -141,7 +142,6 @@ const SwapHome = () => {
       getWalletTokensFingerprint(walletDetails, selectedWalletIndex),
     );
 
-    // Restore from Redux so tab switches feel instant.
     if (
       swapCache.walletKey === walletKey &&
       swapCache.networks?.length > 0
@@ -161,22 +161,19 @@ const SwapHome = () => {
 
     let cancelled = false;
     (async () => {
-      const {networks} = await getRangoSwapNetworks(walletDetails);
-      const ethBnbNetworks = networks.filter(n =>
-        RANGO_SWAP_NETWORKS.includes(n),
-      );
+      const {networks} = await getLegacySwapNetworks(walletDetails);
       if (cancelled) {
         return;
       }
-      setnetworkLists(ethBnbNetworks);
-      if (!ethBnbNetworks.length) {
+      setnetworkLists(networks);
+      if (!networks.length) {
         setNetworkName('');
         return;
       }
       const nextNetwork =
-        networkName && ethBnbNetworks.includes(networkName)
+        networkName && networks.includes(networkName)
           ? networkName
-          : ethBnbNetworks[0];
+          : networks[0];
       setNetworkName(nextNetwork);
       if (isBnbSwapNetworkKey(nextNetwork)) {
         setActiveBnbSwapNetwork(nextNetwork);
@@ -184,7 +181,7 @@ const SwapHome = () => {
       dispatch(
         setSwapNetworksCache({
           walletKey,
-          networks: ethBnbNetworks,
+          networks,
           selectedNetwork: nextNetwork,
         }),
       );
@@ -223,26 +220,6 @@ const SwapHome = () => {
     }
   }, [networkName]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const check = await rangoVerifyApiKey();
-      if (cancelled) {
-        return;
-      }
-      if (!check.status) {
-        setRangoKeyError(check.msg || '');
-      } else if (isRangoDocsTestKey()) {
-        setRangoKeyError(t('swapScreen.rangoTestKeyWarning'));
-      } else {
-        setRangoKeyError('');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [t]);
-
   const getNetworkLogo = key =>
     key === 'ETH' ? Images.ethLogo : Images.bscLogo;
 
@@ -257,6 +234,31 @@ const SwapHome = () => {
     toggleModal3('Close');
     setPercentDecimailRetrict(false);
   };
+
+  const swapBody =
+    networkName === 'ETH' ? (
+      <SwapEth
+        isModalVisible3={isModalVisible3}
+        setModalVisible3={setModalVisible3}
+        adminFeeData={adminFeeData}
+        networkName={networkName}
+        loader={loader}
+        setLoader={setLoader}
+        percentDecimailRetrict={percentDecimailRetrict}
+        setPercentDecimailRetrict={setPercentDecimailRetrict}
+      />
+    ) : isBnbSwapNetworkKey(networkName) ? (
+      <Swap
+        isModalVisible3={isModalVisible3}
+        setModalVisible3={setModalVisible3}
+        adminFeeData={adminFeeData}
+        networkName={networkName}
+        loader={loader}
+        setLoader={setLoader}
+        percentDecimailRetrict={percentDecimailRetrict}
+        setPercentDecimailRetrict={setPercentDecimailRetrict}
+      />
+    ) : null;
 
   const networkBar = (
     <View style={[styles.networkCard, {backgroundColor: inputBg}]}>
@@ -335,12 +337,6 @@ const SwapHome = () => {
 
         {networkBar}
 
-        {rangoKeyError ? (
-          <View style={styles.keyWarn}>
-            <Text style={styles.keyWarnText}>{rangoKeyError}</Text>
-          </View>
-        ) : null}
-
         {networkLists.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Icon
@@ -349,20 +345,10 @@ const SwapHome = () => {
               size={40}
               color={Colors.GREY}
             />
-            <Text style={styles.emptyText}>{t('swapScreen.noRangoNetwork')}</Text>
+            <Text style={styles.emptyText}>{t('swapScreen.noSwapNetwork')}</Text>
           </View>
         ) : (
-          <SwapRango
-            networkName={networkName}
-            setLoader={setLoader}
-            loader={loader}
-            adminFeeData={adminFeeData}
-            isModalVisible3={isModalVisible3}
-            setModalVisible3={setModalVisible3}
-            percentDecimailRetrict={percentDecimailRetrict}
-            setPercentDecimailRetrict={setPercentDecimailRetrict}
-            footerBottomPadding={isInBottomTab ? 8 : 0}
-          />
+          swapBody
         )}
       </ScrollView>
 
@@ -440,22 +426,6 @@ function createStyles(theme, isDark, textAlign, rowDirection) {
     },
     scrollContent: {
       flexGrow: 1,
-    },
-    keyWarn: {
-      marginTop: 4,
-      marginBottom: 8,
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: isDark ? '#3D2E12' : '#FFF4E5',
-      borderWidth: 1,
-      borderColor: isDark ? '#5C4A1A' : '#FFE0B2',
-    },
-    keyWarnText: {
-      fontFamily: Fonts.Regular,
-      fontSize: 12,
-      lineHeight: 18,
-      color: isDark ? '#FCD34D' : '#7A4F01',
-      textAlign,
     },
     networkCard: {
       flexDirection: rowDirection,

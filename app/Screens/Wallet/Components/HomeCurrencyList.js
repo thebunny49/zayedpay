@@ -24,11 +24,27 @@ import NumberSkeleton, {
   NumberSkeletonGroup,
 } from '../../../Global/Components/NumberSkeleton';
 import AppTouchable from '../../../Global/Components/AppTouchable';
-import {parseTokenFiatPrice} from '../../../Global/Helper/walletBalanceFetch';
+import {
+  parseTokenFiatPrice,
+  parseTokenChangePercent,
+  formatToken24hChange,
+} from '../../../Global/Helper/walletBalanceFetch';
 import {isTestnetToken} from '../../../config/Wallet/networkResolver';
 
 /** LTR row box — child order is explicit and stable. */
 const ROW_LTR = {flexDirection: 'row'};
+
+const getNetworkCapsuleLabel = item => {
+  const tokenType = String(item?.tokenType || '').trim().toUpperCase();
+  if (
+    tokenType === 'ERC20' ||
+    tokenType === 'BEP20' ||
+    tokenType === 'TRC20'
+  ) {
+    return tokenType;
+  }
+  return '';
+};
 
 const HomeCurrencyList = props => {
   const {t} = useTranslation();
@@ -92,9 +108,14 @@ const HomeCurrencyList = props => {
         : item.balance?.toFixed(2)
       : '0.00';
 
-    const changeText = !isEmpty(item.change)
-      ? `${item.change > 0 ? '+~' : '-~'} ${Math.abs(item.change)}%`
-      : '~ 0%';
+    const changeValue = parseTokenChangePercent(item?.change);
+    const changeText = formatToken24hChange(changeValue);
+    const changeColor =
+      changeValue == null || Math.abs(changeValue) < 0.005
+        ? Colors.GREY
+        : changeValue > 0
+        ? Colors.GREEN
+        : Colors.RED;
 
     const iconCol = (
       <View style={styles.assetIconWrap}>
@@ -108,6 +129,7 @@ const HomeCurrencyList = props => {
     );
 
     const showTestnetBadge = isTestnetToken(item);
+    const networkCapsule = getNetworkCapsuleLabel(item);
 
     const infoCol = (
       <View style={styles.assetInfo}>
@@ -117,6 +139,11 @@ const HomeCurrencyList = props => {
             numberOfLines={1}>
             {item.currencyName || item.currencySymbol}
           </Text>
+          {networkCapsule ? (
+            <View style={styles.networkBadge}>
+              <Text style={styles.networkBadgeText}>{networkCapsule}</Text>
+            </View>
+          ) : null}
           {showTestnetBadge ? (
             <View style={styles.testnetBadge}>
               <Text style={styles.testnetBadgeText}>{t('walletHome.testnetBadge')}</Text>
@@ -167,10 +194,7 @@ const HomeCurrencyList = props => {
                 {
                   textAlign: valueTextAlign,
                   writingDirection: numericWritingDirection,
-                  color:
-                    !isEmpty(item.change) && item.change > 0
-                      ? Colors.GREEN
-                      : Colors.RED,
+                  color: changeColor,
                 },
               ]}
               numberOfLines={1}>
@@ -300,6 +324,18 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semiBold,
     fontSize: 10,
     color: '#92400E',
+  },
+  networkBadge: {
+    marginStart: 4,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: Colors.PRIMARY,
+  },
+  networkBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 10,
+    color: Colors.WHITE,
   },
   assetSub: {marginTop: 2, fontFamily: Fonts.Medium, color: '#6B7280', fontSize: 13},
   assetSubSkeleton: {marginTop: 4},

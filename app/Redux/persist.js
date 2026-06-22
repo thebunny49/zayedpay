@@ -39,6 +39,11 @@ const persistTokenSearchHistory = {
   key: 'tokenSearchHistory',
   storage: EncryptedStorage,
 };
+const persistAppCache = {
+  key: 'appCache',
+  storage: EncryptedStorage,
+  whitelist: ['walletActivity'],
+};
 
 export {
   persistWallet,
@@ -51,4 +56,5 @@ export {
   persistPasscodeWrongAttempt,
   persistSelectedCurrencyList,
   persistTokenSearchHistory,
+  persistAppCache,
 };

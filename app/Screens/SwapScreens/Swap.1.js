@@ -96,6 +96,7 @@ export const Swap = props => {
 
   const [isnoteModel, setNoteModel] = useState({
     visible: false,
+    title: '',
     content: '',
     hash: '',
   });
@@ -1137,10 +1138,15 @@ export const Swap = props => {
     setTimeout(function () {
       getuserbnb();
     }, 5000);
+    const fromAmt = fromValue?.showamount || fromValue?.value || '';
+    const toAmt = toValue?.showamount || toValue?.value || '';
+    const fromSym = fromValue?.symbol || '';
+    const toSym = toValue?.symbol || '';
     setNoteModel(prevState => ({
       ...prevState,
       ['visible']: true,
-      ['content']: 'Swap Done Successfully',
+      ['title']: 'Swap Successful',
+      ['content']: `${fromAmt} ${fromSym} swapped for ${toAmt} ${toSym}`.trim(),
       ['hash']: resp?.value?.transactionHash,
     }));
     return true;
@@ -2760,6 +2766,7 @@ export const Swap = props => {
             setNoteModel(prevState => ({
               ...prevState,
               ['visible']: false,
+              ['title']: '',
               ['content']: '',
               ['hash']: '',
             }));
@@ -2768,6 +2775,7 @@ export const Swap = props => {
             setNoteModel(prevState => ({
               ...prevState,
               ['visible']: false,
+              ['title']: '',
               ['content']: '',
               ['hash']: '',
             }));
@@ -2784,23 +2792,47 @@ export const Swap = props => {
             {/* <ScrollView> */}
             <View style={{alignItems: 'center'}}>
               {!isEmpty(isnoteModel?.hash) && (
-                <Icon
-                  type={AppIcons.AntDesign}
-                  name={'checkcircle'}
-                  color={Colors.GREEN}
-                  size={35}
-                  style={{marginTop: 5}}
-                />
+                <View
+                  style={{
+                    height: 64,
+                    width: 64,
+                    borderRadius: 32,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: theme?.theme === 'dark' ? '#123326' : '#E8FFF3',
+                    marginTop: 5,
+                  }}>
+                  <Icon
+                    type={AppIcons.AntDesign}
+                    name={'checkcircle'}
+                    color={Colors.GREEN}
+                    size={34}
+                  />
+                </View>
+              )}
+
+              {!isEmpty(isnoteModel?.title) && (
+                <Text
+                  style={{
+                    fontFamily: Fonts.Bold,
+                    color: theme.text,
+                    fontSize: 20,
+                    marginTop: 18,
+                  }}>
+                  {isnoteModel?.title}
+                </Text>
               )}
 
               <Text
                 style={
                   !isEmpty(isnoteModel?.hash)
                     ? {
-                        fontFamily: Fonts.semiBold,
+                        fontFamily: Fonts.Medium,
                         color: theme.text,
-                        fontSize: 16,
-                        marginTop: 20,
+                        fontSize: 14,
+                        marginTop: 10,
+                        textAlign: 'center',
+                        lineHeight: 20,
                       }
                     : styles.txt3
                 }>
@@ -2816,9 +2848,9 @@ export const Swap = props => {
                   <Text
                     style={{
                       fontFamily: Fonts.Medium,
-                      color: theme?.text, // Colors.GREY,
+                      color: theme?.greenText || Colors.PRIMARY,
                       fontSize: 14,
-                      marginTop: 20,
+                      marginTop: 14,
                       textDecorationColor: Colors.PRIMARY,
                       textDecorationLine: 'underline',
                     }}>
@@ -2828,6 +2860,35 @@ export const Swap = props => {
                   </Text>
                 </TouchableOpacity>
               )}
+
+              <TouchableOpacity
+                onPress={() =>
+                  setNoteModel(prevState => ({
+                    ...prevState,
+                    ['visible']: false,
+                    ['title']: '',
+                    ['content']: '',
+                    ['hash']: '',
+                  }))
+                }
+                style={{
+                  marginTop: 20,
+                  backgroundColor: theme.primary,
+                  borderRadius: 24,
+                  paddingVertical: 12,
+                  paddingHorizontal: 28,
+                  minWidth: 140,
+                }}>
+                <Text
+                  style={{
+                    color: Colors.WHITE,
+                    fontFamily: Fonts.Bold,
+                    textAlign: 'center',
+                    fontSize: 14,
+                  }}>
+                  Done
+                </Text>
+              </TouchableOpacity>
             </View>
             {/* </ScrollView> */}
           </View>

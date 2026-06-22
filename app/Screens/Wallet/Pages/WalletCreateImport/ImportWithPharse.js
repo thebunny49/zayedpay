@@ -2,11 +2,12 @@ import React, {useEffect, useContext, useState} from 'react';
 import {
   Text,
   View,
-  TouchableWithoutFeedback,
   StyleSheet,
   ScrollView,
   Keyboard,
   TouchableOpacity,
+  Pressable,
+  Dimensions,
 } from 'react-native';
 import themeContext from '../../../../Global/Theme/themeContext';
 import Clipboard from '@react-native-clipboard/clipboard';
@@ -29,10 +30,18 @@ import {sleep} from '../../../../Global/Helper/Sleep';
 import {getWalletDetailsWithPhrase} from '../../../../BlockChainActions/Wallet';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
 
+const {width: WIN_W} = Dimensions.get('window');
+const INPUT_INNER_W = WIN_W - 60;
+
 const ImportWithPharse = props => {
   //theme config
   const theme = useContext(themeContext);
   const style = styles(theme);
+  const isDark = theme?.theme === 'dark';
+  const inputBg = isDark ? theme.PrimaryCardColor : '#FFFFFF';
+  const borderC = isDark ? 'rgba(255,255,255,0.12)' : '#E5E7EB';
+  const subtextC = isDark ? theme.greenText : '#6B7280';
+  const titleC = isDark ? theme.text : '#111827';
   const walletList = useSelector(state => state.walletReducer.walletList);
   const [name, setName] = useState('');
   const [phrase, setPhrase] = useState('');
@@ -155,94 +164,100 @@ const ImportWithPharse = props => {
 
   return (
     <View style={style.container}>
-      <ScrollView>
-        <View style={style.viewStyle}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={style.scrollContent}>
+        <View
+          style={[
+            style.formCard,
+            {backgroundColor: inputBg, borderColor: borderC},
+          ]}>
+          <Text style={[style.label, {color: subtextC}]}>Wallet name</Text>
           <AppInput
-            backgroundColor={
-              theme.theme != 'dark'
-                ? theme.cardBackground
-                : theme.PrimaryCardColor
-            }
+            backgroundColor="transparent"
             fontColor={theme.text}
-            fontSize={12}
-            placeholderTextColor={Colors.GREY}
-            placeholder={'Wallet Name'}
+            fontSize={15}
+            placeholderTextColor={isDark ? Colors.LIGHTGREY : '#9CA3AF'}
+            placeholder={'Wallet name'}
             value={name}
-            onChangeText={name => {
-              setName(name);
-            }}
-            error={nameErr}
-            borderWidth={0.4}
+            onChangeText={n => setName(n)}
+            error={false}
             style={{borderColor: 'transparent'}}
+            borderWidth={0}
             borderRadius={8}
             height={50}
-            alignSelf={'center'}
+            alignSelf="center"
+            width={INPUT_INNER_W}
           />
-          {nameErr == true && name.length == 0 && (
-            <Text style={style.invalidPhraseTxt}>field required</Text>
+          {nameErr && name.length == 0 && (
+            <Text style={style.err}>Name is required</Text>
           )}
         </View>
 
-        <View style={style.viewStyle2}>
-          <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-            <Text
-              style={{
-                color: theme.text,
-                fontSize: 16,
-                fontFamily: Fonts.Medium,
-              }}>
-              Recovery Phrase
+        <View
+          style={[
+            style.formCard,
+            {backgroundColor: inputBg, borderColor: borderC, marginTop: 12},
+          ]}>
+          <View style={style.phraseHeader}>
+            <Text style={[style.label, {color: titleC, marginBottom: 0}]}>
+              Recovery phrase
             </Text>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <View style={style.phraseActions}>
               <TouchableOpacity
-                onPress={() => {
-                  navigation.navigate('AppScanner');
-                }}>
+                style={style.iconBtn}
+                onPress={() => navigation.navigate('AppScanner')}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
                 <Icon
                   type={AppIcons.AntDesign}
-                  name={'scan1'}
-                  color={theme.text}
-                  size={20}
+                  name="scan1"
+                  color={isDark ? theme.text : '#111827'}
+                  size={22}
                 />
               </TouchableOpacity>
-              <TouchableWithoutFeedback onPress={fetchCopiedText}>
-                <Text style={style.paste}> PASTE</Text>
-              </TouchableWithoutFeedback>
+              <Pressable onPress={fetchCopiedText} style={style.pasteBtn}>
+                <Text style={style.pasteTxt}>Paste</Text>
+              </Pressable>
             </View>
           </View>
 
           <AppInput
-            isMultiLine={true}
-            textAlignVertical={'top'}
-            backgroundColor={
-              theme.theme != 'dark'
-                ? theme.cardBackground
-                : theme.PrimaryCardColor
-            }
+            isMultiLine
+            numberOfLines={6}
+            textAlignVertical="top"
+            backgroundColor="transparent"
             fontColor={theme.text}
-            fontSize={12}
-            placeholderTextColor={Colors.GREY}
-            placeholder={'Phrase'}
+            fontSize={15}
+            placeholderTextColor={isDark ? Colors.LIGHTGREY : '#9CA3AF'}
+            placeholder="word1 word2 word3 ... (12 words)"
             value={phrase}
-            onChangeText={phrase => {
-              const cleanedPhrase = removeExtraSpaces(phrase);
+            onChangeText={p => {
+              const cleanedPhrase = removeExtraSpaces(p);
               setPhrase(cleanedPhrase);
             }}
-            error={phraseErr}
-            style={{borderColor: 'transparent'}}
+            error={false}
+            style={{
+              borderColor: 'transparent',
+              marginTop: 8,
+              marginVertical: 0,
+            }}
+            borderWidth={0}
             borderRadius={8}
             height={200}
-            alignSelf={'center'}
+            alignSelf="center"
+            width={INPUT_INNER_W}
           />
-          {phraseErr == true && phrase.length != 0 && (
-            <Text style={style.invalidPhraseTxt}>Invalid mnemonic phrase</Text>
+          {phraseErr && phrase.length != 0 && (
+            <Text style={style.err}>Invalid mnemonic phrase (need 12 words)</Text>
           )}
-          {phraseErr == true && phrase.length == 0 && (
-            <Text style={style.invalidPhraseTxt}>field required</Text>
+          {phraseErr && phrase.length == 0 && (
+            <Text style={style.err}>Recovery phrase is required</Text>
           )}
         </View>
-        <Text style={style.des}>
-          Typically 12 words seperated by single spaces.
+
+        <Text style={[style.des, {color: subtextC}]}>
+          Typically 12 words, separated by single spaces. Lowercase is fine.
         </Text>
       </ScrollView>
 
@@ -292,27 +307,62 @@ const styles = theme =>
     des: {
       fontFamily: Fonts.Medium,
       fontSize: 12,
-      marginHorizontal: 20,
-      color: Colors.GREY,
+      marginHorizontal: 16,
+      marginTop: 12,
     },
-    paste: {
+    scrollContent: {
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 20,
+    },
+    formCard: {
+      borderWidth: 1,
+      borderRadius: 16,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    label: {
       fontFamily: Fonts.Bold,
-      fontSize: 14,
-      color: Colors.GREY,
-      alignSelf: 'flex-end',
+      fontSize: 12,
+      letterSpacing: 0.3,
+      textTransform: 'uppercase',
+      marginBottom: 6,
     },
-    invalidPhraseTxt: {
+    phraseHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    phraseActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor:
+        theme?.theme === 'dark' ? 'rgba(255,255,255,0.06)' : '#F3F4F6',
+    },
+    pasteBtn: {
+      marginLeft: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      backgroundColor:
+        theme?.theme === 'dark' ? 'rgba(4, 89, 186, 0.25)' : '#E8F5FA',
+    },
+    pasteTxt: {
+      fontFamily: Fonts.Bold,
+      fontSize: 13,
+      color: '#0459BA',
+    },
+    err: {
       fontFamily: Fonts.Medium,
       fontSize: 12,
-      color: 'red',
-      alignSelf: 'flex-start',
-    },
-    viewStyle: {
-      marginHorizontal: 20,
-      marginTop: '2%',
-    },
-    viewStyle2: {
-      marginHorizontal: 20,
-      marginTop: '5%',
+      color: '#DC2626',
+      marginTop: 8,
     },
   });

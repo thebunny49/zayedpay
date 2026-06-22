@@ -1,6 +1,7 @@
 import React, {createContext, useCallback, useContext, useMemo, useState} from 'react';
 import {useDispatch} from 'react-redux';
 import {activateWalletForConnect} from '../../../Global/Helper/activateWalletForConnect';
+import {getWalletSignEntry} from '../helpers/stakingWalletCredentials';
 
 const StakingConnectionContext = createContext(null);
 
@@ -13,18 +14,15 @@ export function StakingConnectionProvider({children}) {
 
   const connectWallet = useCallback(
     (walletList, walletIndex) => {
-      const {ok, address} = activateWalletForConnect(
-        walletList,
-        walletIndex,
-        dispatch,
-      );
-      if (!ok || !address) {
+      const entry = getWalletSignEntry(walletList?.[walletIndex]);
+      if (!entry?.walletaddress || !entry?.privKey) {
         return {ok: false};
       }
-      const next = {address, walletIndex};
+      activateWalletForConnect(walletList, walletIndex, dispatch);
+      const next = {address: entry.walletaddress, walletIndex};
       stakingSession.connected = next;
       setConnected(next);
-      return {ok: true, address};
+      return {ok: true, address: entry.walletaddress};
     },
     [dispatch],
   );

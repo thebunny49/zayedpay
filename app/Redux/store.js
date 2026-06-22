@@ -35,6 +35,7 @@ import {
   persistDefaultFiat,
   persistSelectedCurrencyList,
   persistTokenSearchHistory,
+  persistAppCache,
 } from './persist';
 import tokenSearchHistoryReducer from './Reducers/tokenSearchHistoryReducer';
 import {
@@ -91,7 +92,7 @@ const appReducer = combineReducers({
     persistTokenSearchHistory,
     tokenSearchHistoryReducer,
   ),
-  appCacheReducer,
+  appCacheReducer: persistReducer(persistAppCache, appCacheReducer),
 });
 
 const initialState = appReducer({}, {});

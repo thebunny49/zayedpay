@@ -71,8 +71,8 @@ import Staking from '../Screens/Staking/Staking';
 import StakingOverview from '../Screens/Staking/StakingOverview';
 import {
   TokenStakingHome,
-  TokenStake,
-  TokenStakePositions,
+  ApiStake,
+  ApiStakePositions,
 } from '../Modules/TokenStaking';
 
 const RootStack = createNativeStackNavigator();
@@ -193,8 +193,8 @@ const StackNavigator = () => {
       {stackScreen('Staking', Staking)}
       {stackScreen('StakingOverview', StakingOverview)}
       {stackScreen('TokenStakingHome', TokenStakingHome)}
-      {stackScreen('TokenStake', TokenStake)}
-      {stackScreen('TokenStakePositions', TokenStakePositions)}
+      {stackScreen('ApiStake', ApiStake)}
+      {stackScreen('ApiStakePositions', ApiStakePositions)}
     </RootStack.Navigator>
   );
 };

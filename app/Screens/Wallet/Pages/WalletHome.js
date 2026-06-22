@@ -43,7 +43,9 @@ import {
   getWalletTokensFingerprint,
   isWalletListCacheValid,
   parseTokenFiatPrice,
+  prefetchAdminFundList,
 } from '../../../Global/Helper/walletBalanceFetch';
+import {prefetchWalletActivityIfNeeded} from '../../../Global/Helper/walletActivityFetch';
 import {
   findFirstVisibleWalletIndex,
   isWalletHidden,
@@ -97,6 +99,9 @@ const WalletHome = props => {
   const walletDetailsFromRedux = useSelector(
     state => state.walletDetailReducer.currencyList,
   );
+  const activityCache = useSelector(
+    state => state.appCacheReducer.walletActivity,
+  );
   //theme config
   const theme = useContext(themeContext);
   //for handling app state
@@ -105,6 +110,7 @@ const WalletHome = props => {
       index: 0,
       label: t('walletHome.tabs.tokens'),
     });
+    prefetchAdminFundList();
 
     const subscription = AppState.addEventListener('change', nextAppState => {
       _handleAppStateChange(nextAppState);
@@ -265,10 +271,29 @@ const WalletHome = props => {
         const res = await fetchWalletBalances(
           filteredDisabledData,
           defaultCurrencyRedux?.symbol,
-          {forcePriceRefresh},
+          {
+            forcePriceRefresh,
+            onPartialUpdate: partial => {
+              global.homeListLoader = false;
+              dispatch(selectedCurrencyList(partial));
+              if (shouldShowLoader) {
+                setLoader(false);
+              }
+              if (!shouldShowLoader) {
+                // Pull-to-refresh spinner should stop once partial data is painted.
+                setRefreshing(false);
+              }
+            },
+          },
         );
         global.homeListLoader = false;
         dispatch(selectedCurrencyList(res));
+        prefetchWalletActivityIfNeeded({
+          dispatch,
+          walletList: walletDetails,
+          walletIndex: selectedWalletIndex,
+          activityCache,
+        });
       } catch (e) {
         console.log(e, 'getWalletData');
       } finally {
@@ -277,7 +302,7 @@ const WalletHome = props => {
       }
     };
 
-    if (fetchInFlightRef.current) {
+    if (fetchInFlightRef.current && !forcePriceRefresh) {
       return fetchInFlightRef.current;
     }
 

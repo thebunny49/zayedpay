@@ -221,6 +221,13 @@ const SendList = props => {
         try {
           const list = await fetchWalletBalances(tokens, fiatSymbol, {
             forcePriceRefresh,
+            onPartialUpdate: partial => {
+              if (cancelled) {
+                return;
+              }
+              dispatch(selectedCurrencyList(partial));
+              setState({data: partial, loading: false});
+            },
           });
           if (cancelled) {
             return;

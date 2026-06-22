@@ -4,6 +4,7 @@ import axios from 'axios';
 const CURRENCY_LIST_CACHE_MS = 5 * 60 * 1000;
 let currencyListCache = null;
 let currencyListCacheAt = 0;
+const tokenListInFlight = new Map();
 
 export function clearTokenListCache() {
   currencyListCache = null;
@@ -49,24 +50,36 @@ export const getTokenListApi = async ({forceRefresh = false} = {}) => {
     return {status: true, data: currencyListCache, fromCache: true};
   }
 
-  const url = `${WalletConstants.apiURl}/app_v1/currencylist`;
-  try {
-    const result = await axios({
-      method: 'post',
-      url,
-      data: {},
-    });
-    const rows = normalizeCatalogList(result?.data?.data);
-    if (rows.length > 0) {
-      currencyListCache = rows;
-      currencyListCacheAt = Date.now();
-    }
-    return {status: true, data: rows};
-  } catch (e) {
-    console.log('e getTokenListApi', e?.response);
-    return {
-      status: false,
-      err: e?.toString(),
-    };
+  const requestKey = forceRefresh ? 'force' : 'cached';
+  if (tokenListInFlight.has(requestKey)) {
+    return tokenListInFlight.get(requestKey);
   }
+
+  const url = `${WalletConstants.apiURl}/app_v1/currencylist`;
+  const task = (async () => {
+    try {
+      const result = await axios({
+        method: 'post',
+        url,
+        data: {},
+      });
+      const rows = normalizeCatalogList(result?.data?.data);
+      if (rows.length > 0) {
+        currencyListCache = rows;
+        currencyListCacheAt = Date.now();
+      }
+      return {status: true, data: rows};
+    } catch (e) {
+      console.log('e getTokenListApi', e?.response);
+      return {
+        status: false,
+        err: e?.toString(),
+      };
+    }
+  })().finally(() => {
+    tokenListInFlight.delete(requestKey);
+  });
+
+  tokenListInFlight.set(requestKey, task);
+  return task;
 };

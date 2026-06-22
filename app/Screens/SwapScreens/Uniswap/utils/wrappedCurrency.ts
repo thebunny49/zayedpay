@@ -1,7 +1,11 @@
 import { ChainId, Currency, CurrencyAmount, ETHER, Token, TokenAmount, WETH } from '@pancakeswap/sdk'
 
+function isTokenCurrency(currency: Currency | undefined): currency is Token {
+  return Boolean(currency && (currency as any).address)
+}
+
 export function wrappedCurrency(currency: Currency | undefined, chainId: ChainId | undefined): Token | undefined {
-  return chainId && currency === ETHER ? WETH[chainId] : currency instanceof Token ? currency : undefined
+  return chainId && currency === ETHER ? WETH[chainId] : isTokenCurrency(currency) ? currency : undefined
 }
 
 export function wrappedCurrencyAmount(

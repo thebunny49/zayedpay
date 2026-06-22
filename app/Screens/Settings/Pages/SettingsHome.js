@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     borderRadius: 18,
     overflow: 'hidden',
-    marginBottom:10
+    marginBottom: 10,
   },
   walletHero: {
     paddingHorizontal: 16,

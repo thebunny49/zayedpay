@@ -88,11 +88,19 @@ function walletRowToSwapToken(row, activeChainId, nativeWbnb) {
 }
 
 function tokenMatchesChain(item, activeChainId) {
-  if (item?.tokenType !== 'BEP20' && item?.tokenType != null) {
+  const tokenType = String(item?.tokenType || '').toUpperCase();
+  if (tokenType && tokenType !== 'BEP20') {
     return false;
   }
-  const tokenChain =
-    item.chainId != null ? parseInt(item.chainId, 10) : WalletConstants.BnbNetwork;
+  // Skip ambiguous entries: without chainId and without BEP20 type metadata.
+  // These often belong to another chain and create false "insufficient liquidity".
+  if (item?.chainId == null && tokenType !== 'BEP20') {
+    return false;
+  }
+  const tokenChain = parseInt(item.chainId, 10);
+  if (!Number.isFinite(tokenChain)) {
+    return false;
+  }
   return tokenChain === activeChainId;
 }
 

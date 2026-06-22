@@ -194,6 +194,33 @@ export const stakingStyles = StyleSheet.create({
     backgroundColor: STAKING_COLORS.border,
     marginHorizontal: 6,
   },
+  planListWrap: {
+    marginTop: 12,
+    gap: 8,
+  },
+  planChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: STAKING_COLORS.border,
+    backgroundColor: '#F8FAFC',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  planChipLockup: {
+    flex: 1,
+    fontFamily: Fonts.Medium,
+    fontSize: 12,
+    color: STAKING_COLORS.text,
+  },
+  planChipApy: {
+    fontFamily: Fonts.Bold,
+    fontSize: 13,
+    color: STAKING_COLORS.green,
+    marginStart: 8,
+  },
   stakeBtn: {
     marginTop: 14,
     height: 44,

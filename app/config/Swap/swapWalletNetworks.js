@@ -98,6 +98,22 @@ export async function getRangoSwapNetworks(walletDetails) {
   };
 }
 
+/** Classic Pancake / Uniswap swap (ETH + BNB mainnet + BNB testnet). */
+export async function getLegacySwapNetworks(walletDetails) {
+  const {networks, customNetworks} = await getAvailableSwapNetworks(
+    walletDetails,
+  );
+  return {
+    networks: networks.filter(
+      n =>
+        n === 'ETH' ||
+        n === BNB_SWAP_NETWORK_KEYS.MAINNET ||
+        n === BNB_SWAP_NETWORK_KEYS.TESTNET,
+    ),
+    customNetworks,
+  };
+}
+
 /** EVM address used for on-chain reads (same key on all EVM rows). */
 export function resolveBnbSwapWalletAddress(walletRows = [], fullWalletSlice = []) {
   const pick = rows => {

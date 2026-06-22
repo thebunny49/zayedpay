@@ -266,6 +266,7 @@ const Swap = props => {
 
   async function loadPairs(from, to) {
     setisPair(false);
+    let loadedPairs = [];
     try {
       var allList = alltokenList;
       const params = {
@@ -273,7 +274,27 @@ const Swap = props => {
           getSwapWallet() || '',
       };
       if (allList && allList.length == 0) {
-        var allList = tokenLists;
+        allList = tokenList;
+      }
+      if (allList && allList.length == 0) {
+        const customNetworks = await getCustomNetworks();
+        const slice = walletList[selectedWalletIndex] || [];
+        const enabledOnChain = slice.filter(
+          row =>
+            row?.enabledStatus !== false &&
+            walletRowMatchesBnbSwapNetwork(row, networkName, customNetworks),
+        );
+        allList = buildBnbSwapTokenList({
+          tokenLists: tokenLists || [],
+          walletRows: enabledOnChain,
+          activeChainId: bnbSwap().chainId,
+          nativeWbnb: bnbSwap().wbnb,
+          customNetworks,
+        });
+        if (allList?.length) {
+          setTokenList(allList);
+          setalltokenList(allList);
+        }
       }
 
       let index2 = allList.findIndex(
@@ -299,13 +320,16 @@ const Swap = props => {
           resp ?? undefined,
         );
         // console.log(getPairs, 'getPairsgetPairsgetPairs');
-        setpairs(getPairs);
-        dispatch(allowedPairs(getPairs));
+        loadedPairs = getPairs || [];
+        setpairs(loadedPairs);
+        dispatch(allowedPairs(loadedPairs));
         // dispatch(setPairs({ pairs: getPairs }));
       }
-    } catch (err) {}
+    } catch (err) {
+      loadedPairs = [];
+    }
     setisPair(true);
-    return true;
+    return loadedPairs;
   }
 
   /********************** */
@@ -668,7 +692,8 @@ const Swap = props => {
     setinsufficientliqerror(false);
     // console.log(value, 'valuevaluevaluevaluevaluevalue');
     // console.log('calculateAmount');
-    var pairs = allowList.pairs;
+    let pairList =
+      Array.isArray(pairs) && pairs.length > 0 ? pairs : allowList?.pairs || [];
     //console.log("pairspairspairs", pairs);
     setswapcurrent(id);
     var str = value.toString();
@@ -683,12 +708,16 @@ const Swap = props => {
       settoValue({...toData, ...{amount: value, showamount: value, value}});
     }
     if (res !== '.' && parseFloat(value) > 0) {
+      try {
       var isExactIn = id === 'from' ? true : false;
       var singleHopOnly = false;
       var typedValue = value.toString();
+      const feePer = Number.isFinite(Number(adminFeeData?.feePer))
+        ? Number(adminFeeData?.feePer)
+        : 0;
       var perCen = 0;
       if (id == 'from') {
-        var perCen = (parseFloat(typedValue) * adminFeeData?.feePer) / 100;
+        perCen = (parseFloat(typedValue) * feePer) / 100;
         typedValue = typedValue - perCen;
         typedValue = typedValue.toFixed(fromData.decimals);
         typedValue = typedValue.toString();
@@ -696,14 +725,28 @@ const Swap = props => {
       }
       var from = fromData.address;
       var to = toData.address;
-      let index = alltokenList.findIndex(
+      if ((!pairList || pairList.length === 0) && from && to) {
+        pairList = (await loadPairs(from, to)) || [];
+      }
+      const activeTokenList =
+        Array.isArray(alltokenList) && alltokenList.length > 0
+          ? alltokenList
+          : tokenList || [];
+      let index = activeTokenList.findIndex(
         val => val.address.toLowerCase() === from.toLowerCase(),
       );
-      let index1 = alltokenList.findIndex(
+      let index1 = activeTokenList.findIndex(
         val => val.address.toLowerCase() === to.toLowerCase(),
       );
-      let inputToken = alltokenList[index];
-      let outputToken = alltokenList[index1];
+      let inputToken = index >= 0 ? activeTokenList[index] : fromData;
+      let outputToken = index1 >= 0 ? activeTokenList[index1] : toData;
+
+      if (!inputToken?.address || !outputToken?.address) {
+        setshowswap(false);
+        setinsufficientliqerror(true);
+        setswaploading(false);
+        return;
+      }
 
       Object.assign(inputToken, {chainId: bnbSwap().chainId});
       Object.assign(outputToken, {chainId: bnbSwap().chainId});
@@ -714,22 +757,41 @@ const Swap = props => {
         typedValue,
         (isExactIn ? inputCurrency : outputCurrency) ?? undefined,
       );
+      console.log('[SwapQuoteInput]', {
+        from,
+        to,
+        pairCount: pairList?.length || 0,
+        isExactIn,
+        typedValue,
+        parsed: !!parsedAmount,
+      });
+      if (!parsedAmount) {
+        setshowswap(false);
+        setinsufficientliqerror(true);
+        settoValue({...toData, ...{amount: '', showamount: '', value: ''}});
+        setswaploading(false);
+        return;
+      }
       var trade = null;
       if (isExactIn) {
         trade = await SwapTradeExactIn(
           isExactIn ? parsedAmount : undefined,
           outputCurrency ?? undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       } else {
         trade = await swapTradeExactOut(
           inputCurrency ?? undefined,
           !isExactIn ? parsedAmount : undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       }
+      console.log('[SwapQuoteTrade]', {
+        hasTrade: !!trade,
+        pairCount: pairList?.length || 0,
+      });
 
       if (trade) {
         let pairAddr =
@@ -761,8 +823,14 @@ const Swap = props => {
         var priceper = '0';
         var priceperinvert = '0';
         if (trade && trade) {
-          priceper = formatExecutionPrice(trade, true);
-          priceperinvert = formatExecutionPrice(trade, false);
+          try {
+            priceper = formatExecutionPrice(trade, true);
+            priceperinvert = formatExecutionPrice(trade, false);
+          } catch (priceErr) {
+            console.log('[SwapQuotePriceError]', priceErr?.message || priceErr);
+            priceper = '0';
+            priceperinvert = '0';
+          }
         }
 
         var bestpath = [];
@@ -773,11 +841,26 @@ const Swap = props => {
             isRoutes.push(path[p].symbol);
           }
         } else {
+          setshowswap(false);
+          setinsufficientliqerror(true);
+          setswaploading(false);
           return;
         }
 
-        const {priceImpactWithoutFee, realizedLPFee} =
-          computeTradePriceBreakdown(trade);
+        let priceImpactWithoutFee;
+        let realizedLPFee;
+        try {
+          const breakdown = computeTradePriceBreakdown(trade);
+          priceImpactWithoutFee = breakdown?.priceImpactWithoutFee;
+          realizedLPFee = breakdown?.realizedLPFee;
+        } catch (breakdownErr) {
+          console.log(
+            '[SwapQuoteBreakdownError]',
+            breakdownErr?.message || breakdownErr,
+          );
+          priceImpactWithoutFee = undefined;
+          realizedLPFee = undefined;
+        }
 
         var minReceived = {
           fromAmt: inputAmount ? inputAmount : 0,
@@ -897,12 +980,19 @@ const Swap = props => {
         }
         setswaploading(false);
       } else {
-        //console.log("elseeeeeeeee");
         if (value !== '') {
           setinsufficientliqerror(true);
         }
-
-        resetSwap(fromData, toData);
+        setshowswap(false);
+        settoValue({...toData, ...{amount: '', showamount: '', value: ''}});
+        setswaploading(false);
+      }
+      } catch (err) {
+        console.log('[SwapQuoteError]', err?.message || err);
+        setshowswap(false);
+        setinsufficientliqerror(true);
+        settoValue({...toData, ...{amount: '', showamount: '', value: ''}});
+        setswaploading(false);
       }
     } else if (value === '') {
       resetSwap(fromData, toData);
@@ -912,7 +1002,8 @@ const Swap = props => {
   async function calculateGas(id, value, fromData, toData, slippage) {
     setswaploading(true);
 
-    var pairs = allowList.pairs;
+    let pairList =
+      Array.isArray(pairs) && pairs.length > 0 ? pairs : allowList?.pairs || [];
 
     var str = value.toString();
     var res = str.charAt(str.length - 1);
@@ -924,6 +1015,9 @@ const Swap = props => {
 
       var from = fromData.address;
       var to = toData.address;
+      if ((!pairList || pairList.length === 0) && from && to) {
+        pairList = (await loadPairs(from, to)) || [];
+      }
       let index = alltokenList.findIndex(
         val => val.address.toLowerCase() === from.toLowerCase(),
       );
@@ -949,14 +1043,14 @@ const Swap = props => {
           isExactIn ? parsedAmount : undefined,
           outputCurrency ?? undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       } else {
         trade = await swapTradeExactOut(
           inputCurrency ?? undefined,
           !isExactIn ? parsedAmount : undefined,
           singleHopOnly ?? undefined,
-          pairs ?? undefined,
+          pairList ?? undefined,
         );
       }
 
@@ -1133,14 +1227,17 @@ const Swap = props => {
   //check allowance for token for next process-------->
   async function allowance(contractAddr) {
     try {
-      const provider = ethers.getDefaultProvider(bnbSwap().rpc);
+      const provider = new ethers.JsonRpcProvider(
+        bnbSwap().rpc,
+        {chainId: bnbSwap().chainId, name: 'bnb'},
+        {staticNetwork: true},
+      );
       var abi = BEP20;
       var owner = getSwapWallet();
       var contract = new ethers.Contract(contractAddr, abi, provider);
       var result = await contract.allowance(owner, bnbSwap().router);
-      var parseResult = JSON.parse(result);
-      var decimals = await contract.decimals();
-      var bal = parseResult;
+      var bal =
+        typeof result === 'bigint' ? result.toString() : String(result);
       return {
         value: bal,
         status: true,
@@ -1190,7 +1287,11 @@ const Swap = props => {
 
   async function approveSwap(contractAddr, router) {
     try {
-      const provider = ethers.getDefaultProvider(bnbSwap().rpc);
+      const provider = new ethers.JsonRpcProvider(
+        bnbSwap().rpc,
+        {chainId: bnbSwap().chainId, name: 'bnb'},
+        {staticNetwork: true},
+      );
       var abi = BEP20;
       let privateKey = walletArr.length != 0 && walletArr[0].privKey;
       let myWalletAddress = getSwapWallet();
@@ -1535,6 +1636,26 @@ const Swap = props => {
   useEffect(() => {
     calculateFiat();
   }, [fromValue.showamount, toValue.showamount]);
+
+  useEffect(() => {
+    console.log('[SwapUIState]', {
+      fromAmount: fromValue?.amount,
+      toAmount: toValue?.amount,
+      showswap,
+      checkallowance,
+      insufficientliqerror,
+      insufficienterror,
+      priceimpact: swapdata?.priceimpact,
+    });
+  }, [
+    fromValue?.amount,
+    toValue?.amount,
+    showswap,
+    checkallowance,
+    insufficientliqerror,
+    insufficienterror,
+    swapdata?.priceimpact,
+  ]);
 
   const calculateFiat = () => {
     const fromVal = (

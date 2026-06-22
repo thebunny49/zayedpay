@@ -5,6 +5,19 @@ import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDirection} from '../../../localization/DirectionProvider';
 import {stakingStyles as s, STAKING_COLORS} from '../theme/stakingTheme';
 
+const formatPlanLabel = (plan, t) => {
+  if (plan?.isBundle || plan?.flexible || plan?.durationYears === 0) {
+    return t('tokenStaking.api.bundlePlan');
+  }
+  if (plan?.durationYears) {
+    return t('tokenStaking.api.yearsLock', {count: plan.durationYears});
+  }
+  if (plan?.months) {
+    return `${plan.months} ${t('tokenStaking.months')}`;
+  }
+  return t('tokenStaking.planLabel');
+};
+
 const StakePlanModal = ({visible, plans, selectedPlanType, onSelect, onClose}) => {
   const {t} = useTranslation();
   const {rowDirection, textAlign} = useDirection();
@@ -42,7 +55,7 @@ const StakePlanModal = ({visible, plans, selectedPlanType, onSelect, onClose}) =
                   </View>
                   <View>
                     <Text style={[s.dropdownText, {textAlign}]}>
-                      {plan.months} {t('tokenStaking.months')} · {plan.apyLabel} APY
+                      {formatPlanLabel(plan, t)} · {plan.apyLabel} APY
                     </Text>
                   </View>
                 </View>

@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Alert,
   Text,
   View,
   FlatList,
@@ -37,6 +38,7 @@ import {CurrencyImages} from '../../../../assets/Images/CurrencyImages';
 import {addWallet} from '../../../../Redux/Actions/walletDetailsAction';
 import {
   getTokenListApi,
+  getCachedCatalogRows,
   isCatalogCacheStale,
   normalizeCatalogRow,
 } from './Actions';
@@ -46,32 +48,41 @@ import {enrichTokenListIconMeta} from '../../../../config/Wallet/tokenIconMeta';
 const normalizeContractAddress = addr =>
   String(addr || '').trim().toLowerCase();
 
-/** Match wallet row to catalog row by symbol (native) or contract address. */
-const walletRowMatchesToken = (walletRow, tokenRow) => {
-  const tokenAddr = normalizeContractAddress(tokenRow?.contractAddress);
-  if (tokenAddr === '') {
-    return walletRow?.currencySymbol === tokenRow?.currencySymbol;
+function buildTokenMatchKey(row) {
+  const tokenAddr = normalizeContractAddress(row?.contractAddress);
+  if (tokenAddr) {
+    return `c:${tokenAddr}`;
   }
-  return normalizeContractAddress(walletRow?.contractAddress) === tokenAddr;
-};
+  return `s:${String(row?.currencySymbol || '').trim().toUpperCase()}`;
+}
+
+function buildWalletLookupMap(walletSlice = []) {
+  const lookup = new Map();
+  walletSlice.forEach(row => {
+    lookup.set(buildTokenMatchKey(row), row);
+  });
+  return lookup;
+}
 
 /**
  * Always show full backend catalog in Manage Assets (multicoin + singlecoin).
  * Wallet slice only supplies enabled state and keys — never filters catalog out.
  */
 const mergeCatalogWithWallet = (catalogRows, walletSlice) => {
-  const wallet = walletSlice || [];
+  const walletLookup = buildWalletLookupMap(walletSlice || []);
   return (catalogRows || []).map(row => {
     const catalogItem = normalizeCatalogRow(row);
     if (!catalogItem) {
       return row;
     }
-    const match = wallet.find(w => walletRowMatchesToken(w, catalogItem));
+    const match = walletLookup.get(buildTokenMatchKey(catalogItem));
     if (!match) {
       return {...catalogItem, enabledStatus: false};
     }
     return {
       ...catalogItem,
+      // Keep wallet-stored contract exactly as-is (TRON addresses are case-sensitive).
+      contractAddress: match.contractAddress ?? catalogItem.contractAddress,
       mnemonic: match.mnemonic,
       privKey: match.privKey,
       walletaddress: match.walletaddress,
@@ -90,8 +101,9 @@ const mergeEnabledFromWallet = (rows, walletSlice) => {
   if (!rows?.length || !walletSlice?.length) {
     return rows;
   }
+  const walletLookup = buildWalletLookupMap(walletSlice);
   return rows.map(row => {
-    const match = walletSlice.find(w => walletRowMatchesToken(w, row));
+    const match = walletLookup.get(buildTokenMatchKey(row));
     if (!match) {
       return row;
     }
@@ -118,7 +130,8 @@ const TokenList = props => {
   selectedWalletIndexRef.current = selectedWalletIndex;
 
   const [tokenList, setTokenList] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const tokenListRef = useRef([]);
 
@@ -162,18 +175,13 @@ const TokenList = props => {
     const catalogList = enrichTokenListIconMeta(
       mergeCatalogWithWallet(currencyRows, slice),
     );
-    const catalogKeys = new Set(
-      catalogList.map(
-        item =>
-          `${normalizeContractAddress(item?.contractAddress)}|${item?.currencySymbol || ''}`,
-      ),
-    );
+    const catalogKeys = new Set(catalogList.map(item => buildTokenMatchKey(item)));
     const customOnly = enrichTokenListIconMeta(
       slice?.filter(item => {
         if (!item?.isCustomToken) {
           return false;
         }
-        const key = `${normalizeContractAddress(item?.contractAddress)}|${item?.currencySymbol || ''}`;
+        const key = buildTokenMatchKey(item);
         return !catalogKeys.has(key);
       }),
     );
@@ -223,42 +231,44 @@ const TokenList = props => {
 
   const loadScreenData = useCallback(
     async ({isPullRefresh = false} = {}) => {
-      const hadListOnEntry = tokenListRef.current.length > 0;
-
-      // Phase 1 — instant paint from in-memory catalog cache (no network wait).
       if (!isPullRefresh) {
-        const cachedRes = await getTokenListApi({forceRefresh: false});
-        if (cachedRes?.status) {
-          applyCatalogToList(cachedRes.data);
+        setIsLoading(true);
+      }
+
+      // Instant paint from in-memory cache (no network).
+      const cachedRows = getCachedCatalogRows();
+      if (!isPullRefresh && cachedRows.length > 0) {
+        const applied = applyCatalogToList(cachedRows);
+        if (applied) {
+          // Show cached list immediately; refresh can continue in background.
+          setHasLoaded(true);
+          setIsLoading(false);
         }
       }
 
-      const needsNetwork =
+      const cacheWasStale = isCatalogCacheStale();
+      const needsRefresh =
         isPullRefresh ||
-        isCatalogCacheStale() ||
+        cacheWasStale ||
         tokenListRef.current.length === 0;
 
-      // Defer non-critical header action so list can render first.
       resolveAddCustomVisible()
         .then(setAddCustomTokenOptionVisible)
         .catch(() => {});
 
-      if (!needsNetwork) {
+      if (!needsRefresh) {
+        setIsLoading(false);
+        setHasLoaded(true);
         return;
       }
 
-      const showBlockingLoader =
-        !isPullRefresh && !hadListOnEntry && tokenListRef.current.length === 0;
-
       if (isPullRefresh) {
         setRefreshing(true);
-      } else if (showBlockingLoader) {
-        setIsLoading(true);
       }
 
       try {
         const tokenRes = await getTokenListApi({
-          forceRefresh: isPullRefresh || isCatalogCacheStale(),
+          forceRefresh: isPullRefresh || cacheWasStale,
         });
 
         if (tokenRes?.status && Array.isArray(tokenRes.data)) {
@@ -273,6 +283,7 @@ const TokenList = props => {
         console.log(e, 'err on loadScreenData');
       } finally {
         setIsLoading(false);
+        setHasLoaded(true);
         setRefreshing(false);
       }
     },
@@ -433,6 +444,64 @@ const TokenList = props => {
     }
   }, [dispatch]);
 
+  const removeImportedToken = useCallback(
+    tokenItem => {
+      if (!tokenItem?.isCustomToken) {
+        return;
+      }
+      Alert.alert(
+        'Remove Token',
+        `Remove ${tokenItem?.currencySymbol || 'this token'} from this wallet?`,
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => {
+              const walletListCurrent = walletListRef.current;
+              const idx = selectedWalletIndexRef.current;
+              const slice = walletListCurrent[idx];
+              if (!slice) {
+                return;
+              }
+
+              const targetKey = buildTokenMatchKey(tokenItem);
+              let nextSlice = slice.filter(row => row?._id !== tokenItem?._id);
+
+              // Fallback removal for legacy rows with missing/mismatched _id.
+              if (nextSlice.length === slice.length) {
+                nextSlice = slice.filter(row => {
+                  if (row?.isCustomToken !== true) {
+                    return true;
+                  }
+                  return buildTokenMatchKey(row) !== targetKey;
+                });
+              }
+
+              if (nextSlice.length === slice.length) {
+                return;
+              }
+
+              const nextWallet = updateInnerArray(walletListCurrent, idx, nextSlice);
+              dispatch(addWallet(nextWallet));
+
+              // Rebuild visible list from cached catalog + updated wallet slice.
+              const cachedRows = getCachedCatalogRows();
+              if (cachedRows.length > 0) {
+                applyCatalogToList(cachedRows);
+              } else {
+                setTokenList(prev =>
+                  prev.filter(row => !(row?.isCustomToken && row?._id === tokenItem?._id)),
+                );
+              }
+            },
+          },
+        ],
+      );
+    },
+    [dispatch, applyCatalogToList],
+  );
+
   useFocusEffect(
     React.useCallback(() => {
       loadScreenData();
@@ -554,9 +623,9 @@ const TokenList = props => {
   );
 
   const listEmpty = useCallback(() => {
-    if (isLoading) {
+    if (isLoading || !hasLoaded) {
       return (
-        <View style={style.loaderWrap}>
+        <View style={style.initialLoaderWrap}>
           <ActivityIndicator color={Colors.PRIMARY} size="large" />
         </View>
       );
@@ -566,7 +635,7 @@ const TokenList = props => {
         <Text style={style.emptyTitle}>No Assets Found !</Text>
       </View>
     );
-  }, [isLoading, style]);
+  }, [hasLoaded, isLoading, style]);
 
   const renderItem = useCallback(
     ({item}) => (
@@ -600,21 +669,31 @@ const TokenList = props => {
 
           <View style={style.rowBottom}>
             <Text style={style.currencyNameTxt}>{item?.currencyName}</Text>
-            <View style={style.toggleWrap}>
-              <ToggleSwitch
-                isOn={item?.enabledStatus}
-                onColor={theme.primary || Colors.PRIMARY}
-                offColor={'#D1D5DB'}
-                circleColor={theme.background}
-                size="medium"
-                onToggle={value => toggleFunction(item, value)}
-              />
+            <View style={style.actionsWrap}>
+              {item?.isCustomToken ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  style={style.removeBtn}
+                  onPress={() => removeImportedToken(item)}>
+                  <Text style={style.removeBtnTxt}>Remove</Text>
+                </TouchableOpacity>
+              ) : null}
+              <View style={style.toggleWrap}>
+                <ToggleSwitch
+                  isOn={item?.enabledStatus}
+                  onColor={theme.primary || Colors.PRIMARY}
+                  offColor={'#D1D5DB'}
+                  circleColor={theme.background}
+                  size="medium"
+                  onToggle={value => toggleFunction(item, value)}
+                />
+              </View>
             </View>
           </View>
         </View>
       </View>
     ),
-    [style, theme, toggleFunction],
+    [style, theme, toggleFunction, removeImportedToken],
   );
 
   return (
@@ -625,15 +704,17 @@ const TokenList = props => {
           rightImage={addCustomTokenOptionVisible ? 'AddTokens' : ''}
         />
         <FlatList
-          data={filterdData}
+          data={isLoading && !hasLoaded ? [] : filterdData}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
-          ListHeaderComponent={listHeader}
+          ListHeaderComponent={isLoading && !hasLoaded ? null : listHeader}
           ListEmptyComponent={listEmpty}
           contentContainerStyle={[
             style.contentContainer,
             style.listContent,
-            filterdData.length === 0 ? style.listContentWhenEmpty : null,
+            (isLoading && !hasLoaded) || (filterdData.length === 0 && hasLoaded)
+              ? style.listContentWhenEmpty
+              : null,
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -735,6 +816,12 @@ const styles = (theme, rowDirection, textAlign) =>
       alignItems: 'center',
       marginTop: 16,
     },
+    initialLoaderWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 320,
+    },
     emptyWrap: {
       marginTop: 20,
       alignItems: 'center',
@@ -792,6 +879,11 @@ const styles = (theme, rowDirection, textAlign) =>
       marginTop: 2,
       justifyContent: 'space-between',
     },
+    actionsWrap: {
+      flexDirection: rowDirection,
+      alignItems: 'center',
+      gap: 8,
+    },
     nameWrap: {
       flexDirection: rowDirection,
       alignItems: 'center',
@@ -825,5 +917,20 @@ const styles = (theme, rowDirection, textAlign) =>
     toggleWrap: {
       alignItems: 'flex-end',
       justifyContent: 'center',
+    },
+    removeBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: Colors.LIGHTRED,
+      backgroundColor:
+        theme.theme === 'dark' ? 'rgba(255,74,74,0.18)' : Colors.LIGHTRED,
+    },
+    removeBtnTxt: {
+      fontSize: 11,
+      color: Colors.RED,
+      fontFamily: Fonts.semiBold,
+      textAlign,
     },
   });

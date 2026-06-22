@@ -13,7 +13,7 @@ import {WalletConstants} from '../../config/Wallet/WalletConstants';
 var liqutityfee = parseFloat(WalletConstants.liqutityfee);
 var zeroAddr = '0x0000000000000000000000000000000000000000';
 
-const provider = ethers.getDefaultProvider(WalletConstants.ETH_RPC);
+const provider = new ethers.JsonRpcProvider(WalletConstants.ETH_RPC);
 
 ////////////////gettokendetails
 export async function getTokenDetail(address) {

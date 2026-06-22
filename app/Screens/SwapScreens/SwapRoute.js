@@ -32,7 +32,11 @@ function getEthersProvider() {
     cachedEthersProvider = null;
   }
   if (!cachedEthersProvider) {
-    cachedEthersProvider = new ethers.JsonRpcProvider(rpc);
+    cachedEthersProvider = new ethers.JsonRpcProvider(
+      rpc,
+      {chainId: getActiveBnbSwapNetwork().chainId, name: 'bnb'},
+      {staticNetwork: true},
+    );
   }
   return cachedEthersProvider;
 }
@@ -212,7 +216,8 @@ export async function swapping(
     var BNBBal = fromWei(await getWeb3().eth.getBalance(address), 18);
 
     var result = {};
-    var Contract = new getWeb3().eth.Contract(RouterABI, getBnbRouter());
+    const web3 = getWeb3();
+    var Contract = new web3.eth.Contract(RouterABI, getBnbRouter());
     var minutes = 100;
     var deadlineval = parseInt(Date.now() / 1000) + minutes * 60;
     if (swapdata.fromsymbol === 'BNB' || swapdata.tosymbol === 'BNB') {
@@ -501,7 +506,8 @@ export async function getEstimateGasSwap(
     var BNBBal = fromWei(await getWeb3().eth.getBalance(address), 18);
 
     var result = {};
-    var Contract = new getWeb3().eth.Contract(RouterABI, getBnbRouter());
+    const web3 = getWeb3();
+    var Contract = new web3.eth.Contract(RouterABI, getBnbRouter());
     var minutes = 100;
     var gasFee = 0;
     var deadlineval = parseInt(Date.now() / 1000) + minutes * 60;

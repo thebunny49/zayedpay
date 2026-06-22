@@ -1,6 +1,10 @@
-import { ChainId,Currency, CurrencyAmount, ETHER, JSBI, Token, TokenAmount, 
+import { ChainId,Currency, CurrencyAmount, ETHER, Token, TokenAmount, 
   Trade,WETH,Pair,Percent,currencyEquals } from '@pancakeswap/sdk'
   import { parseUnits } from '@ethersproject/units'
+
+function isTokenCurrency(currency?: Currency): currency is Token {
+  return Boolean(currency && (currency as any).address)
+}
 export function tryParseAmount(value?: string, currency?: Currency): CurrencyAmount | undefined {
     if (!value || !currency) {
       return undefined
@@ -8,9 +12,9 @@ export function tryParseAmount(value?: string, currency?: Currency): CurrencyAmo
     try {
       const typedValueParsed = parseUnits(value, currency.decimals).toString()
       if (typedValueParsed !== '0') {
-        return currency instanceof Token
-          ? new TokenAmount(currency, JSBI.BigInt(typedValueParsed))
-          : CurrencyAmount.ether(JSBI.BigInt(typedValueParsed))
+        return isTokenCurrency(currency)
+          ? new TokenAmount(currency, typedValueParsed)
+          : CurrencyAmount.ether(typedValueParsed)
       }
     } catch (error) {
       // should fail if the user specifies too many decimal places of precision (or maybe exceed max uint?)

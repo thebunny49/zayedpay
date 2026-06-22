@@ -15,6 +15,8 @@ import {
   isWalletListCacheValid,
   mergeCoingeckoFiatPrices,
   parseTokenFiatPrice,
+  parseTokenChangePercent,
+  formatToken24hChange,
   buildWalletPriceRequestArr,
 } from '../app/Global/Helper/walletBalanceFetch';
 
@@ -48,6 +50,13 @@ describe('walletBalanceFetch helpers', () => {
     expect(isWalletListCacheValid(cached, '1,2')).toBe(true);
     expect(isWalletListCacheValid(cached, '1,3')).toBe(false);
     expect(isWalletListCacheValid([], '1')).toBe(false);
+  });
+
+  test('formatToken24hChange formats signed percent with 2 decimals', () => {
+    expect(formatToken24hChange(-2.59962435)).toBe('-2.60%');
+    expect(formatToken24hChange(0.719382145)).toBe('+0.72%');
+    expect(formatToken24hChange(0)).toBe('0.00%');
+    expect(parseTokenChangePercent('x')).toBeNull();
   });
 
   test('mergeCoingeckoFiatPrices prefers live CoinGecko price', () => {

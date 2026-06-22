@@ -41,6 +41,7 @@ export const getDappCacheState = getState =>
   };
 
 let prefetchInFlight = null;
+const screenDataInFlight = new Map();
 
 /**
  * Warm DApp categories + "All" list in Redux when the tab navigator mounts
@@ -79,6 +80,12 @@ export const fetchDappScreenData = async ({
   forceRefresh = false,
 } = {}) => {
   const categoryKey = toDappCategoryKey(categoryId);
+  const requestKey = `${categoryKey}|${forceRefresh ? 'force' : 'cached'}`;
+  if (screenDataInFlight.has(requestKey)) {
+    return screenDataInFlight.get(requestKey);
+  }
+
+  const task = (async () => {
   const dapp = getDappCacheState(getState);
   const cachedListEntry = dapp.listsByCategory[categoryKey];
 
@@ -125,4 +132,10 @@ export const fetchDappScreenData = async ({
 
   result.fromCache = false;
   return result;
+  })().finally(() => {
+    screenDataInFlight.delete(requestKey);
+  });
+
+  screenDataInFlight.set(requestKey, task);
+  return task;
 };

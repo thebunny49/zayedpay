@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useEffect, useState} from 'react';
+import React, {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,18 @@ import {
 import themeContext from '../../../../Global/Theme/themeContext';
 import {Colors} from '../../../../Global/Theme/Colors';
 import moment from 'moment';
-import {useSelector} from 'react-redux';
+import {useDispatch, useSelector} from 'react-redux';
 import axios from 'axios';
 import {useFocusEffect} from '@react-navigation/native';
+import {addCurrencyDetails} from '../../../../Redux/Actions/walletDetailsAction';
+import {getCoingeckoIdForSymbol} from '../../../../config/Wallet/CoingeckoIds';
+import {
+  fetchWalletBalances,
+  parseTokenFiatPrice,
+  parseTokenChangePercent,
+  formatToken24hChange,
+} from '../../../../Global/Helper/walletBalanceFetch';
+import {ACTIVITY_TX_LIMIT} from '../../../../Global/Helper/walletActivityFetch';
 import {Fonts} from '../../../../assets/Fonts/Fonts';
 import AppMainHeader from '../../../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../../../Global/Components/AppIcons';
@@ -41,6 +50,7 @@ const WalletHistory = props => {
     numericWritingDirection,
   } = useDirection();
   const dateTextAlign = valueTextAlign;
+  const dispatch = useDispatch();
 
   //redux
   const walletDetailsFromRedux = useSelector(
@@ -58,13 +68,74 @@ const WalletHistory = props => {
   const [ethUrl, setETHUrl] = useState('');
   const [bnbUrl, setBNBUrl] = useState('');
   const [selectedRange, setSelectedRange] = useState('1D');
-  const [chartDelta, setChartDelta] = useState(0);
   const [marketPrice, setMarketPrice] = useState(null);
   const [change24h, setChange24h] = useState(null);
+  const [tokenDetail, setTokenDetail] = useState(walletDetailsFromRedux);
+  const walletDetailsRef = useRef(walletDetailsFromRedux);
+
+  const activeToken = tokenDetail || walletDetailsFromRedux;
+
+  useEffect(() => {
+    walletDetailsRef.current = walletDetailsFromRedux;
+  }, [walletDetailsFromRedux]);
+
+  const findRefreshedToken = useCallback((list, token) => {
+    if (!Array.isArray(list) || !token) {
+      return null;
+    }
+    if (token._id != null) {
+      const byId = list.find(row => row._id === token._id);
+      if (byId) {
+        return byId;
+      }
+    }
+    const contract = String(token.contractAddress || '').toLowerCase();
+    const symbol = String(token.currencySymbol || '').toUpperCase();
+    return (
+      list.find(
+        row =>
+          String(row.contractAddress || '').toLowerCase() === contract &&
+          String(row.currencySymbol || '').toUpperCase() === symbol,
+      ) || list[0]
+    );
+  }, []);
+
+  const refreshTokenSnapshot = useCallback(async () => {
+    const token = walletDetailsRef.current;
+    if (isEmpty(token?.walletaddress)) {
+      return;
+    }
+    try {
+      const refreshedList = await fetchWalletBalances(
+        [token],
+        defaultCurrencyRedux?.symbol,
+        {forcePriceRefresh: true},
+      );
+      const updated = findRefreshedToken(refreshedList, token);
+      if (updated) {
+        setTokenDetail(updated);
+        dispatch(addCurrencyDetails(updated));
+      }
+    } catch (e) {
+      console.log(e, 'refreshTokenSnapshot');
+    }
+  }, [defaultCurrencyRedux?.symbol, dispatch, findRefreshedToken]);
+
+  useEffect(() => {
+    setTokenDetail(walletDetailsFromRedux);
+    setMarketPrice(null);
+    setChange24h(null);
+  }, [
+    walletDetailsFromRedux?._id,
+    walletDetailsFromRedux?.contractAddress,
+    walletDetailsFromRedux?.currencySymbol,
+    walletDetailsFromRedux?.walletaddress,
+  ]);
 
   useFocusEffect(
     React.useCallback(() => {
       if (!isEmpty(walletDetailsFromRedux?.walletaddress)) {
+        refreshTokenSnapshot();
         transactionListApi();
         ExplorerUrlCall();
       } else {
@@ -78,6 +149,11 @@ const WalletHistory = props => {
       walletDetailsFromRedux?.currencySymbol,
       walletDetailsFromRedux?.evmType,
       walletDetailsFromRedux?.decimal,
+      walletDetailsFromRedux?.chainId,
+      walletDetailsFromRedux?.networkName,
+      walletDetailsFromRedux?.networkCurrencyName,
+      walletDetailsFromRedux?.isTestnet,
+      refreshTokenSnapshot,
     ]),
   );
 
@@ -86,88 +162,44 @@ const WalletHistory = props => {
   }, [defaultCurrencyRedux]);
 
   useEffect(() => {
-    fetchMarketData(selectedRange);
-  }, [selectedRange, walletDetailsFromRedux?.currencySymbol, defaultCurrencyRedux?.symbol]);
+    fetchMarketData();
+  }, [
+    activeToken?.currencySymbol,
+    activeToken?.contractAddress,
+    defaultCurrencyRedux?.symbol,
+  ]);
 
-  const getCoinGeckoId = () => {
-    const symbol = (walletDetailsFromRedux?.currencySymbol || '').toUpperCase();
-    const map = {
-      BTC: 'bitcoin',
-      ETH: 'ethereum',
-      BNB: 'binancecoin',
-      TRX: 'tron',
-      USDT: 'tether',
-      USDC: 'usd-coin',
-      DAI: 'dai',
-      WBTC: 'wrapped-bitcoin',
-      WETH: 'weth',
-      UNI: 'uniswap',
-    };
-    return map[symbol] || 'ethereum';
-  };
-
-  const getDaysFromRange = range => {
-    switch (range) {
-      case '1W':
-        return '7';
-      case '1M':
-        return '30';
-      case '3M':
-        return '90';
-      case '1Y':
-        return '365';
-      case '3Y':
-        return '1095';
-      case '1D':
-      default:
-        return '1';
-    }
-  };
-
-  const fetchMarketData = async range => {
+  const fetchMarketData = async () => {
     const vsCurrency = (defaultCurrencyRedux?.symbol || 'usd').toLowerCase();
-    const coinId = getCoinGeckoId();
-    const days = getDaysFromRange(range);
+    const coinId = getCoingeckoIdForSymbol(activeToken?.currencySymbol);
+    if (!coinId) {
+      setMarketPrice(null);
+      setChange24h(null);
+      return;
+    }
     try {
-      const [chartResponse, priceResponse] = await Promise.all([
-        axios.get(
-          `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
-          {
-            params: {
-              vs_currency: vsCurrency,
-              days,
-            },
-          },
-        ),
-        axios.get('https://api.coingecko.com/api/v3/simple/price', {
+      const priceResponse = await axios.get(
+        'https://api.coingecko.com/api/v3/simple/price',
+        {
           params: {
             ids: coinId,
             vs_currencies: vsCurrency,
             include_24hr_change: true,
           },
-        }),
-      ]);
-
-      const prices = chartResponse.data?.prices || [];
-      if (prices.length >= 2) {
-        const first = Number(prices[0][1]) || 0;
-        const last = Number(prices[prices.length - 1][1]) || 0;
-        const delta = first > 0 ? ((last - first) / first) * 100 : 0;
-        setChartDelta(delta);
-      } else {
-        setChartDelta(0);
-      }
+        },
+      );
 
       const coinPrice = priceResponse.data?.[coinId];
       if (coinPrice) {
-        setMarketPrice(Number(coinPrice[vsCurrency]) || 0);
-        setChange24h(Number(coinPrice[`${vsCurrency}_24h_change`]) || 0);
+        const livePrice = parseTokenFiatPrice(coinPrice[vsCurrency]);
+        const liveChange = parseFloat(coinPrice[`${vsCurrency}_24h_change`]);
+        setMarketPrice(livePrice > 0 ? livePrice : null);
+        setChange24h(Number.isFinite(liveChange) ? liveChange : null);
       } else {
         setMarketPrice(null);
         setChange24h(null);
       }
     } catch (e) {
-      setChartDelta(0);
       setMarketPrice(null);
       setChange24h(null);
     }
@@ -214,25 +246,27 @@ const WalletHistory = props => {
 
   //transaction list api
   const transactionListApi = async () => {
-    if (isEmpty(walletDetailsFromRedux?.walletaddress)) {
+    const token = walletDetailsRef.current || walletDetailsFromRedux;
+    if (isEmpty(token?.walletaddress)) {
       setTransactionList([]);
       return;
     }
     const networkName =
-      walletDetailsFromRedux?.networkName ||
-      walletDetailsFromRedux?.networkCurrencyName ||
-      walletDetailsFromRedux?.currencyName;
+      token?.networkName ||
+      token?.networkCurrencyName ||
+      token?.currencyName;
     let params = {
-      address: walletDetailsFromRedux.walletaddress,
-      tokenType: walletDetailsFromRedux?.tokenType,
-      contractAddress: walletDetailsFromRedux?.contractAddress,
+      address: token.walletaddress,
+      tokenType: token?.tokenType,
+      contractAddress: token?.contractAddress,
       currencyName: networkName,
       networkName,
       networkCurrencyName: networkName,
-      evmType: walletDetailsFromRedux?.evmType,
-      decimal: walletDetailsFromRedux?.decimal,
-      chainId: walletDetailsFromRedux?.chainId,
-      isTestnet: walletDetailsFromRedux?.isTestnet,
+      evmType: token?.evmType,
+      decimal: token?.decimal,
+      chainId: token?.chainId,
+      isTestnet: token?.isTestnet,
+      txLimit: ACTIVITY_TX_LIMIT,
     };
     console.log(params, 'params++++');
     loader(true);
@@ -297,33 +331,46 @@ const WalletHistory = props => {
   };
 
   const keyExtractor = useCallback((item, index) => index.toString(), []);
+  const cachedPrice = parseTokenFiatPrice(activeToken?.fiatVal);
   const tokenUnitPrice =
-    marketPrice != null
-      ? marketPrice
-      : Number(walletDetailsFromRedux?.fiatVal) || 0;
+    marketPrice != null && marketPrice > 0 ? marketPrice : cachedPrice;
   const displayChange24h =
-    change24h != null ? change24h : Number(chartDelta) || 0;
-  const totalFiatValue = (
-    (Number(walletDetailsFromRedux?.balance) || 0) * tokenUnitPrice
-  ).toFixed(2);
-  const shortContract = !isEmpty(walletDetailsFromRedux?.contractAddress)
-    ? `${walletDetailsFromRedux.contractAddress.slice(
+    change24h != null && Number.isFinite(change24h)
+      ? change24h
+      : parseTokenChangePercent(activeToken?.change) ?? 0;
+  const changeDisplayText = formatToken24hChange(displayChange24h);
+  const changeDisplayColor =
+    Math.abs(displayChange24h) < 0.005
+      ? Colors.GREY
+      : displayChange24h > 0
+      ? Colors.GREEN
+      : Colors.RED;
+  const tokenBalance = Number(activeToken?.balance) || 0;
+  const totalFiatValue = (tokenBalance * tokenUnitPrice).toFixed(2);
+  const shortContract = !isEmpty(activeToken?.contractAddress)
+    ? `${activeToken.contractAddress.slice(
         0,
         6,
-      )}...${walletDetailsFromRedux.contractAddress.slice(-6)}`
+      )}...${activeToken.contractAddress.slice(-6)}`
     : t('walletHistory.nativeToken');
 
   const screenTitle = t('walletHistory.screenTitle', {
-    name: walletDetailsFromRedux?.currencyName || '',
-    symbol: walletDetailsFromRedux?.currencySymbol || '',
-    tokenType: walletDetailsFromRedux?.tokenType || '',
+    name: activeToken?.currencyName || '',
+    symbol: activeToken?.currencySymbol || '',
+    tokenType: activeToken?.tokenType || '',
   });
 
   const _renderItem = ({item, index}) => {
+    const walletAddress = activeToken?.walletaddress;
     const isReceive =
       item.to &&
-      walletDetailsFromRedux.walletaddress &&
-      item.to.toUpperCase() == walletDetailsFromRedux.walletaddress.toUpperCase();
+      walletAddress &&
+      item.to.toUpperCase() == walletAddress.toUpperCase();
+    const txSymbol =
+      item?.tokenSymbol ||
+      activeToken?.currencySymbol ||
+      walletDetailsFromRedux?.currencySymbol ||
+      '';
     return (
       <TouchableWithoutFeedback
         onPress={() => {
@@ -332,9 +379,9 @@ const WalletHistory = props => {
           const defaultTxUrl = !isEmpty(txExplorer) ? txExplorer + txHash : '';
           props.navigation.navigate('WalletHistoryWebView', {
             url:
-              walletDetailsFromRedux?.tokenType == 'ERC20' && !isEmpty(ethUrl)
+              activeToken?.tokenType == 'ERC20' && !isEmpty(ethUrl)
                 ? ethUrl + txHash
-                : walletDetailsFromRedux?.tokenType == 'BEP20' && !isEmpty(bnbUrl)
+                : activeToken?.tokenType == 'BEP20' && !isEmpty(bnbUrl)
                 ? bnbUrl + txHash
                 : defaultTxUrl,
           });
@@ -366,7 +413,7 @@ const WalletHistory = props => {
                     },
                   ]}>
                   {isReceive ? '+' : '-'} {parseFloat(item.value).toFixed(6)}{' '}
-                  {walletDetailsFromRedux.currencySymbol}
+                  {txSymbol}
                 </Text>
               </View>
             </View>
@@ -405,14 +452,14 @@ const WalletHistory = props => {
       <View style={styles.heroWrap}>
         <View style={[styles.tokenTitleRow, {flexDirection: rowDirection}]}>
           {CurrencyImages(
-            walletDetailsFromRedux?.imgUrl || '',
-            walletDetailsFromRedux?.tokenType,
-            walletDetailsFromRedux?.currencySymbol,
-            walletDetailsFromRedux?.capId,
+            activeToken?.imgUrl || '',
+            activeToken?.tokenType,
+            activeToken?.currencySymbol,
+            activeToken?.capId,
           )}
           <View style={{marginStart: 10}}>
             <Text style={[styles.heroTokenName, {color: theme.text, textAlign}]}>
-              {walletDetailsFromRedux?.currencyName || walletDetailsFromRedux?.currencySymbol}
+              {activeToken?.currencyName || activeToken?.currencySymbol}
             </Text>
             <Text style={[styles.heroTokenDate, {textAlign, writingDirection}]}>
               {t('walletHistory.today')}
@@ -433,19 +480,18 @@ const WalletHistory = props => {
               styles.heroTokenAmount,
               {color: theme.text, textAlign, writingDirection: 'ltr'},
             ]}>
-            {walletDetailsFromRedux?.balance || 0} {walletDetailsFromRedux?.currencySymbol}
+            {tokenBalance} {activeToken?.currencySymbol}
           </Text>
           <Text
             style={[
               styles.heroPercent,
               {
-                color: Number(displayChange24h) >= 0 ? Colors.GREEN : Colors.RED,
+                color: changeDisplayColor,
                 marginStart: 10,
                 writingDirection: numericWritingDirection,
               },
             ]}>
-            ({Number(displayChange24h) > 0 ? '+' : ''}
-            {Number(displayChange24h).toFixed(2)}%)
+            ({changeDisplayText})
           </Text>
         </View>
       </View>
@@ -460,7 +506,7 @@ const WalletHistory = props => {
         ]}>
         <View style={styles.chartArea}>
           <TradingViewPriceChart
-            currencySymbol={walletDetailsFromRedux?.currencySymbol}
+            currencySymbol={activeToken?.currencySymbol}
             fiatSymbol={defaultCurrencyRedux?.symbol || 'usd'}
             range={selectedRange}
             theme={theme}
@@ -561,7 +607,7 @@ const WalletHistory = props => {
         />
         <DetailRow
           label={t('walletHistory.tokenDecimal')}
-          value={String(walletDetailsFromRedux?.decimal || 0)}
+          value={String(activeToken?.decimal || 0)}
           valueColor={theme.text}
         />
       </View>
@@ -584,8 +630,8 @@ const WalletHistory = props => {
         />
         <DetailRow
           label={t('walletHistory.change24h')}
-          value={`${Number(displayChange24h) > 0 ? '+' : ''}${Number(displayChange24h).toFixed(2)}%`}
-          valueColor={Number(displayChange24h) >= 0 ? Colors.GREEN : Colors.RED}
+          value={changeDisplayText}
+          valueColor={changeDisplayColor}
         />
         <DetailRow
           label={t('walletHistory.portfolioValue')}
@@ -599,8 +645,8 @@ const WalletHistory = props => {
           <Text style={[styles.txHeading, {color: theme.text, textAlign, writingDirection}]}>
             {t('walletHistory.activityTitle', {
               name:
-                walletDetailsFromRedux?.currencyName ||
-                walletDetailsFromRedux?.currencySymbol,
+                activeToken?.currencyName ||
+                activeToken?.currencySymbol,
             })}
           </Text>
         </View>

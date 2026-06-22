@@ -15,7 +15,11 @@ var liqutityfee = parseFloat(WalletConstants.liqutityfee);
 var zeroAddr = '0x0000000000000000000000000000000000000000';
 
 function getBnbProvider() {
-  return ethers.getDefaultProvider(getActiveBnbSwapNetwork().rpc);
+  return new ethers.JsonRpcProvider(
+    getActiveBnbSwapNetwork().rpc,
+    {chainId: getActiveBnbSwapNetwork().chainId, name: 'bnb'},
+    {staticNetwork: true},
+  );
 }
 
 ////////////////gettokendetails

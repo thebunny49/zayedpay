@@ -17,7 +17,10 @@ let btcApiUrl;
 // Mainnet chain endpoints — used for all built-in default tokens.
 const MAINNET = {
   ETH_RPC: 'https://ethereum.publicnode.com',
-  BNB_RPC: 'https://bsc-dataseed.binance.org/',
+  // Prefer NodeReal (if key present), fallback public endpoint otherwise.
+  BNB_RPC: noderealKey
+    ? `https://bsc-mainnet.nodereal.io/v1/${noderealKey}`
+    : 'https://bsc-dataseed.binance.org/',
   TRX_RPC: 'https://api.trongrid.io',
   UPRO_RPC: 'https://mainnet-rpc.ultraproscan.io',
   MATIC_RPC: 'https://polygon-bor-rpc.publicnode.com',
@@ -45,6 +48,12 @@ const MAINNET = {
     'https://api.routescan.io/v2/network/mainnet/evm/43114/etherscan/api?module=account&action=txlist&address=',
   AVAX_API_TOKEN:
     'https://api.routescan.io/v2/network/mainnet/evm/43114/etherscan/api?module=account&action=tokentx&contractaddress=',
+  ARB_RPC: 'https://arb1.arbitrum.io/rpc',
+  OP_RPC: 'https://mainnet.optimism.io',
+  BASE_RPC: 'https://mainnet.base.org',
+  ARB_EXPLORER: 'https://arbiscan.io/tx/',
+  OP_EXPLORER: 'https://optimistic.etherscan.io/tx/',
+  BASE_EXPLORER: 'https://basescan.org/tx/',
   ETHERSCAN_V2_API: 'https://api.etherscan.io/v2/api',
   BSCTRACE_RPC: 'https://bsc-mainnet.nodereal.io/v1',
 };
@@ -66,6 +75,14 @@ export const WalletConstants = {
   btcApiUrl,
   ETH_RPC: MAINNET.ETH_RPC,
   BNB_RPC: MAINNET.BNB_RPC,
+  BNB_RPC_FALLBACKS: [
+    MAINNET.BNB_RPC,
+    'https://bsc-dataseed1.binance.org/',
+    'https://bsc-dataseed2.binance.org/',
+    'https://bsc-dataseed3.binance.org/',
+    'https://bsc-dataseed4.binance.org/',
+    'https://bsc-rpc.publicnode.com',
+  ],
   UPRO_RPC: MAINNET.UPRO_RPC,
   TRX_RPC: MAINNET.TRX_RPC,
   MATIC_RPC: MAINNET.MATIC_RPC,
@@ -79,6 +96,12 @@ export const WalletConstants = {
   MATIC_API_TOKEN: MAINNET.MATIC_API_TOKEN,
   AVAX_API: MAINNET.AVAX_API,
   AVAX_API_TOKEN: MAINNET.AVAX_API_TOKEN,
+  ARB_RPC: MAINNET.ARB_RPC,
+  OP_RPC: MAINNET.OP_RPC,
+  BASE_RPC: MAINNET.BASE_RPC,
+  ARB_EXPLORER: MAINNET.ARB_EXPLORER,
+  OP_EXPLORER: MAINNET.OP_EXPLORER,
+  BASE_EXPLORER: MAINNET.BASE_EXPLORER,
   ETHERSCAN_V2_API: MAINNET.ETHERSCAN_V2_API,
   BSCTRACE_RPC: MAINNET.BSCTRACE_RPC,
   etherscankey,

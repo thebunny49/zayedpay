@@ -11,21 +11,48 @@ import {getCustomNetworks} from './NetworkStore';
 import {
   findCustomNetworkForToken,
   isCustomNetworkEvmType,
+  isCustomNetworkNative,
+  isDefaultMainnetNative,
   resolveChainIdForToken,
   getNetworkLookupName,
+  getChainExplorerConfig,
 } from '../config/Wallet/networkResolver';
 
 export const EVMTYPES = ['ERC20', 'BEP20'];
+
+const evmProviderCache = new Map();
+
+function buildProviderCacheKey(rpcUrl, chainId) {
+  return `${String(rpcUrl || '').trim()}|${chainId != null ? String(chainId) : ''}`;
+}
 
 /** Static chainId avoids JsonRpcProvider network auto-detect (unreliable on RN). */
 export function createEvmJsonRpcProvider(rpcUrl, chainId) {
   if (isEmpty(rpcUrl)) {
     return null;
   }
-  if (chainId != null && Number.isFinite(Number(chainId))) {
-    return new ethers.JsonRpcProvider(rpcUrl, Number(chainId));
+  const key = buildProviderCacheKey(rpcUrl, chainId);
+  if (evmProviderCache.has(key)) {
+    return evmProviderCache.get(key);
   }
-  return new ethers.JsonRpcProvider(rpcUrl);
+
+  let provider;
+  if (chainId != null && Number.isFinite(Number(chainId))) {
+    provider = new ethers.JsonRpcProvider(
+      rpcUrl,
+      {chainId: Number(chainId), name: 'evm'},
+      {staticNetwork: true},
+    );
+  } else {
+    provider = new ethers.JsonRpcProvider(
+      rpcUrl,
+      undefined,
+      {staticNetwork: true},
+    );
+  }
+
+  evmProviderCache.set(key, provider);
+  return provider;
 }
 
 export function resolveChainId(params, customNetworks = []) {
@@ -101,13 +128,41 @@ export async function getEvmRpcURls(params) {
   }
 
   if (isCustomNetworkEvmType(evmType)) {
-    return {
+    const chainId = resolveChainIdForToken(
+      {evmType, tokenType, chainId: params?.chainId},
+      customNetworks,
+    );
+    const chainConfig = getChainExplorerConfig(chainId) || {
       rpcUrl: '',
       curApiUrl: '',
       tokenApiUrl: '',
       explorerURL: '',
-      chainId: resolveChainIdForToken({evmType, tokenType}, customNetworks),
-      isTestnet: true,
+      chainId,
+    };
+    const customIsTestnet =
+      customConfig?.isTestnet === true || params?.isTestnet === true;
+    return {
+      ...chainConfig,
+      chainId,
+      isTestnet: customIsTestnet,
+    };
+  }
+
+  const resolvedChainId = resolveChainIdForToken(
+    {
+      tokenType,
+      evmType,
+      currencyName: lookupName,
+      networkName: lookupName,
+      chainId: params?.chainId,
+    },
+    customNetworks,
+  );
+  const chainConfig = getChainExplorerConfig(resolvedChainId);
+  if (chainConfig) {
+    return {
+      ...chainConfig,
+      isTestnet: params?.isTestnet === true,
     };
   }
 
@@ -483,10 +538,24 @@ export async function ethTokenTransfer(params, currencyDetails) {
     walletAddress,
     fromDecimal,
   } = params;
+  const recipientInput = String(toAddress ?? '').trim();
+  let recipientAddress = '';
+  try {
+    // Some backend/admin addresses are mixed-case but not checksummed.
+    // Normalize to a valid EIP-55 address before ethers v6 transfer call.
+    recipientAddress = ethers.getAddress(recipientInput.toLowerCase());
+  } catch (addrErr) {
+    return {
+      hash: '',
+      status: false,
+      msg: 'Invalid recipient wallet address.',
+    };
+  }
+
   let {gasLimit, gasPrice, nonce, status, msg} = await getGasFees(
     provider,
     wallet,
-    toAddress,
+    recipientAddress,
     amount,
     fromAddress,
     currencyDetails,
@@ -494,24 +563,62 @@ export async function ethTokenTransfer(params, currencyDetails) {
     fromDecimal,
   );
 
-  let amount1 = parseFloat(amount).toFixed(fromDecimal);
+  const normalizedAmount = String(amount ?? '').trim();
   if (status) {
-    var amt = amount1 * 10 ** fromDecimal;
-    let amountToSend = await convert(amt);
+    let amountToSend = '0';
+    try {
+      amountToSend = ethers.parseUnits(normalizedAmount || '0', fromDecimal).toString();
+    } catch (parseErr) {
+      return {
+        hash: '',
+        status: false,
+        msg: 'Invalid token amount.',
+      };
+    }
     const tx = {
-      to: toAddress,
+      to: recipientAddress,
       value: amountToSend?.toString(),
       gasPrice: gasPrice,
       nonce: nonce,
     };
+    const gasPriceWei = BigInt(Math.max(Number(gasPrice) || 0, 0));
+    const gasLimitUnits = BigInt(Math.max(Number(gasLimit) || 0, 0));
+    const requiredGasWei = gasPriceWei * gasLimitUnits;
+    if (requiredGasWei > 0n) {
+      const nativeBalWei = BigInt((await provider.getBalance(fromAddress)).toString());
+      if (nativeBalWei < requiredGasWei) {
+        return {
+          hash: '',
+          status: false,
+          msg: 'Insufficient gas fee',
+        };
+      }
+    }
 
     const {accurateBal, balanceOf} = await getBalance(currencyDetails);
-    if (parseFloat(amt) == parseFloat(balanceOf)) {
-      amountToSend = balanceOf;
+    const amountToSendBn = BigInt(amountToSend || '0');
+    const balanceOfBn = BigInt(balanceOf || '0');
+    console.log('[ethTokenTransfer][balance-check]', {
+      symbol: currencyDetails?.currencySymbol,
+      fromAddress,
+      requestedAmount: normalizedAmount,
+      fromDecimal,
+      amountToSendWei: amountToSend,
+      balanceOfWei: String(balanceOf || '0'),
+      balanceHuman: accurateBal,
+    });
+    if (amountToSendBn === balanceOfBn) {
+      amountToSend = String(balanceOf || '0');
+    } else if (amountToSendBn > balanceOfBn) {
+      return {
+        hash: '',
+        status: false,
+        msg: 'Insufficient token balance',
+      };
     }
 
     try {
-      if (parseFloat(amountToSend) > 0) {
+      if (BigInt(amountToSend || '0') > 0n) {
         const res = await tokenContract.transfer(tx?.to, tx.value);
         console.log('ETH Transaction Hash:', res?.hash);
         return {
@@ -528,9 +635,19 @@ export async function ethTokenTransfer(params, currencyDetails) {
     } catch (e) {
       console.log('ethTokenTransfer e', e);
       let emsg = e?.toString();
-      var pos = emsg.search('insufficient');
-      console.log(pos, 'pos+++');
-      var errMsg = pos >= 0 ? 'Insufficient gas fee' : 'Please try again later';
+      const lc = String(emsg || '').toLowerCase();
+      const hasInsufficientGas = lc.includes('insufficient');
+      const hasExceedsBalance =
+        lc.includes('exceeds balance') ||
+        lc.includes('transfer amount exceeds balance');
+      const hasIntrinsicCost =
+        lc.includes('intrinsic transaction cost') ||
+        lc.includes('gas * price + value');
+      var errMsg = hasExceedsBalance
+        ? 'Insufficient token balance'
+        : hasInsufficientGas || hasIntrinsicCost
+        ? 'Insufficient gas fee'
+        : 'Please try again later';
       return {
         hash: '',
         status: false,
@@ -567,6 +684,7 @@ function buildEtherscanV2Url({
   address,
   contractAddress,
   apiKey,
+  txLimit,
 }) {
   if (isEmpty(chainId) || isEmpty(address)) {
     return '';
@@ -581,10 +699,23 @@ function buildEtherscanV2Url({
   if (!isEmpty(contractAddress)) {
     query.push(`contractaddress=${encodeURIComponent(contractAddress)}`);
   }
+  const limit = parseInt(txLimit, 10);
+  if (Number.isFinite(limit) && limit > 0) {
+    query.push('page=1');
+    query.push(`offset=${limit}`);
+  }
   if (!isEmpty(apiKey)) {
     query.push(`apikey=${encodeURIComponent(apiKey)}`);
   }
   return `${WalletConstants.ETHERSCAN_V2_API}?${query.join('&')}`;
+}
+
+function capExplorerRows(rows, txLimit) {
+  const limit = parseInt(txLimit, 10);
+  if (!Array.isArray(rows) || !Number.isFinite(limit) || limit <= 0) {
+    return rows || [];
+  }
+  return rows.slice(0, limit);
 }
 
 function normalizeExplorerTxPayload(payload) {
@@ -614,6 +745,7 @@ async function fetchExplorerRowsWithFallback({
   curApiUrl,
   tokenApiUrl,
   actionOverride,
+  txLimit,
 }) {
   const parsedChainId = parseInt(chainId, 10);
   const canUseV2 = Number.isFinite(parsedChainId) && parsedChainId > 0;
@@ -633,13 +765,17 @@ async function fetchExplorerRowsWithFallback({
         address,
         contractAddress,
         apiKey: key,
+        txLimit,
       });
       if (isEmpty(url)) {
         continue;
       }
       try {
         const res = await axios.get(url);
-        const rows = normalizeExplorerTxPayload(res?.data);
+        const rows = capExplorerRows(
+          normalizeExplorerTxPayload(res?.data),
+          txLimit,
+        );
         if (Array.isArray(rows) && rows.length > 0) {
           return rows;
         }
@@ -662,7 +798,10 @@ async function fetchExplorerRowsWithFallback({
     for (let i = 0; i < legacyCandidates.length; i++) {
       try {
         const res = await axios.get(legacyCandidates[i]);
-        const rows = normalizeExplorerTxPayload(res?.data);
+        const rows = capExplorerRows(
+          normalizeExplorerTxPayload(res?.data),
+          txLimit,
+        );
         if (Array.isArray(rows)) {
           return rows;
         }
@@ -671,6 +810,29 @@ async function fetchExplorerRowsWithFallback({
   }
 
   return [];
+}
+
+function filterTxRowsForToken(rows, contractAddress) {
+  if (isEmpty(contractAddress)) {
+    return rows || [];
+  }
+  const want = safeLower(contractAddress);
+  return (rows || []).filter(row => safeLower(row?.contractAddress) === want);
+}
+
+function shouldMergeAllTokenTransfers(params, networkName) {
+  if (!isEmpty(params?.contractAddress)) {
+    return false;
+  }
+  const lookup = {
+    tokenType: params?.tokenType,
+    evmType: params?.evmType,
+    currencyName: networkName,
+    networkName,
+    contractAddress: '',
+    chainId: params?.chainId,
+  };
+  return isDefaultMainnetNative(lookup) || isCustomNetworkNative(lookup);
 }
 
 function mergeTxRows(primary = [], secondary = []) {
@@ -886,6 +1048,7 @@ async function fetchBscTraceHistory({
 export async function getWalletTransactions(params) {
   const {address, tokenType, contractAddress, currencyName, evmType, decimal} =
     params;
+  const txLimit = parseInt(params?.txLimit, 10);
   const networkName =
     params?.networkName || params?.networkCurrencyName || currencyName;
   const rpcParams = {
@@ -907,9 +1070,10 @@ export async function getWalletTransactions(params) {
         evmType,
         curApiUrl,
         tokenApiUrl,
+        txLimit: Number.isFinite(txLimit) && txLimit > 0 ? txLimit : undefined,
       });
-      // Trust-wallet style activity feed: native coin row should also show token transfers.
-      if (isEmpty(contractAddress)) {
+      // Only default mainnet natives (ETH/BNB/MATIC) merge all token transfers.
+      if (shouldMergeAllTokenTransfers(params, networkName)) {
         const tokenTransfers = await fetchExplorerRowsWithFallback({
           chainId: isTestnet ? null : chainId,
           address,
@@ -918,9 +1082,11 @@ export async function getWalletTransactions(params) {
           curApiUrl,
           tokenApiUrl,
           actionOverride: 'tokentx',
+          txLimit: Number.isFinite(txLimit) && txLimit > 0 ? txLimit : undefined,
         });
         data = mergeTxRows(data, tokenTransfers);
       }
+      data = filterTxRowsForToken(data, contractAddress);
       // BNB chain fallback when Etherscan/BscScan access is blocked on free plans.
       if (data.length === 0 && String(evmType || '').toUpperCase() === 'BNB') {
         const bscTraceApiKey =

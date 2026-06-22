@@ -18,6 +18,14 @@ import {
   isPolygonLikeToken,
   isTestnetToken,
 } from '../../config/Wallet/networkResolver';
+import {
+  clearAdminFundListCache,
+  fetchAdminFundList,
+  applyAdminFundBalances,
+  prefetchAdminFundList,
+} from './adminFundBalances';
+
+export {prefetchAdminFundList};
 
 const FIAT_CACHE_TTL_MS = 120000;
 
@@ -27,6 +35,17 @@ let fiatPriceCache = {
   entries: {},
   fetchedAt: 0,
 };
+const walletBalancesInFlight = new Map();
+
+function buildWalletBalancesRequestKey(tokenList, fiatSymbol, forcePriceRefresh) {
+  const tokenKey = (tokenList || [])
+    .map(
+      item =>
+        `${String(item?._id ?? '')}:${String(item?.walletaddress ?? '')}:${normalizeContractAddress(item?.contractAddress)}:${String(item?.currencySymbol ?? '').toUpperCase()}`,
+    )
+    .join('|');
+  return `${String(fiatSymbol || '').toLowerCase()}|${forcePriceRefresh ? 'force' : 'cached'}|${tokenKey}`;
+}
 
 function normalizeContractAddress(addr) {
   return String(addr || '').trim().toLowerCase();
@@ -40,6 +59,21 @@ function fiatEntryKey(item) {
 export function parseTokenFiatPrice(value) {
   const n = parseFloat(value);
   return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+/** Parse 24h change percent from API / stored value. */
+export function parseTokenChangePercent(value) {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Display 24h change as a compact signed percent (e.g. -2.60%, +0.72%). */
+export function formatToken24hChange(value) {
+  const n = parseTokenChangePercent(value);
+  if (n == null || Math.abs(n) < 0.005) {
+    return '0.00%';
+  }
+  return `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
 }
 
 /**
@@ -60,50 +94,156 @@ export function buildWalletPriceRequestArr(list) {
  * Live market prices from CoinGecko (backend /updatefiatprice can be stale, e.g. ETH ~$3555 vs ~$2135).
  * Overwrites fiatVal for every token we can map; backend is still used for icons only.
  */
+function getCoingeckoPlatformForToken(item) {
+  const evm = String(item?.evmType || '').toUpperCase();
+  const tokenType = String(item?.tokenType || '').toUpperCase();
+  if (tokenType === 'BEP20' || evm === 'BNB') {
+    return 'binance-smart-chain';
+  }
+  if (isPolygonLikeToken(item)) {
+    return 'polygon-pos';
+  }
+  if (tokenType === 'ERC20' || evm === 'ETH') {
+    return 'ethereum';
+  }
+  if (tokenType === 'TRC20' || evm === 'TRX') {
+    return 'tron';
+  }
+  return null;
+}
+
+function applyTokenPriceFromCgPayload(item, payload, fiat) {
+  const live = parseTokenFiatPrice(payload?.[fiat]);
+  if (live <= 0) {
+    return item;
+  }
+  const next = {...item, fiatVal: live};
+  const change24h = parseFloat(payload?.[`${fiat}_24h_change`]);
+  if (Number.isFinite(change24h)) {
+    next.change = change24h;
+  }
+  return next;
+}
+
+async function fetchCoingeckoContractPriceMap(items, fiat) {
+  const byPlatform = new Map();
+  (items || []).forEach(item => {
+    const contract = normalizeContractAddress(item?.contractAddress);
+    if (!contract) {
+      return;
+    }
+    const platform = getCoingeckoPlatformForToken(item);
+    if (!platform) {
+      return;
+    }
+    if (!byPlatform.has(platform)) {
+      byPlatform.set(platform, new Set());
+    }
+    byPlatform.get(platform).add(contract);
+  });
+
+  const priceMap = new Map();
+  await Promise.all(
+    [...byPlatform.entries()].map(async ([platform, addressSet]) => {
+      const addresses = [...addressSet].join(',');
+      try {
+        const res = await axios.get(
+          `https://api.coingecko.com/api/v3/simple/token_price/${platform}`,
+          {
+            params: {
+              contract_addresses: addresses,
+              vs_currencies: fiat,
+              include_24hr_change: true,
+            },
+          },
+        );
+        const rows = res?.data || {};
+        Object.keys(rows).forEach(addr => {
+          priceMap.set(
+            `${platform}:${normalizeContractAddress(addr)}`,
+            rows[addr],
+          );
+        });
+      } catch (err) {
+        console.log(err, 'fetchCoingeckoContractPriceMap');
+      }
+    }),
+  );
+  return priceMap;
+}
+
 async function applyLiveMarketPricesFromCoingecko(list, fiatSymbol) {
   const fiat = String(fiatSymbol || 'usd').trim().toLowerCase();
+  let priced = [...(list || [])];
+
   const ids = [
     ...new Set(
-      (list || [])
+      priced
         .map(item => getCoingeckoIdForSymbol(item?.currencySymbol))
         .filter(Boolean),
     ),
   ];
-  if (ids.length === 0) {
-    return list;
+
+  if (ids.length > 0) {
+    try {
+      const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(
+        ',',
+      )}&vs_currencies=${fiat}&include_24hr_change=true`;
+      const res = await axios.get(url);
+      const prices = res?.data || {};
+
+      priced = priced.map(item => {
+        if (isTestnetToken(item)) {
+          return {...item, fiatVal: 0, change: 0};
+        }
+        const cgId = getCoingeckoIdForSymbol(item?.currencySymbol);
+        if (!cgId || !prices[cgId]) {
+          return item;
+        }
+        return applyTokenPriceFromCgPayload(item, prices[cgId], fiat);
+      });
+    } catch (err) {
+      console.log(err, 'applyLiveMarketPricesFromCoingecko symbol');
+    }
+  } else {
+    priced = priced.map(item =>
+      isTestnetToken(item) ? {...item, fiatVal: 0, change: 0} : item,
+    );
+  }
+
+  const contractCandidates = priced.filter(
+    item =>
+      !isTestnetToken(item) &&
+      !isEmpty(item?.contractAddress) &&
+      parseTokenFiatPrice(item?.fiatVal) <= 0,
+  );
+  if (contractCandidates.length === 0) {
+    return priced;
   }
 
   try {
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(
-      ',',
-    )}&vs_currencies=${fiat}&include_24hr_change=true`;
-    const res = await axios.get(url);
-    const prices = res?.data || {};
-
-    return (list || []).map(item => {
-      if (isTestnetToken(item)) {
-        return {...item, fiatVal: 0, change: 0};
-      }
-      const cgId = getCoingeckoIdForSymbol(item?.currencySymbol);
-      if (!cgId || !prices[cgId]) {
+    const contractPrices = await fetchCoingeckoContractPriceMap(
+      contractCandidates,
+      fiat,
+    );
+    return priced.map(item => {
+      if (parseTokenFiatPrice(item?.fiatVal) > 0) {
         return item;
       }
-
-      const live = parseTokenFiatPrice(prices[cgId]?.[fiat]);
-      if (live <= 0) {
+      const contract = normalizeContractAddress(item?.contractAddress);
+      const platform = getCoingeckoPlatformForToken(item);
+      if (!contract || !platform) {
         return item;
       }
-
-      const next = {...item, fiatVal: live};
-      const change24h = parseFloat(prices[cgId]?.[`${fiat}_24h_change`]);
-      if (Number.isFinite(change24h)) {
-        next.change = change24h;
+      const payload = contractPrices.get(`${platform}:${contract}`);
+      if (!payload) {
+        return item;
       }
-      return next;
+      return applyTokenPriceFromCgPayload(item, payload, fiat);
     });
   } catch (err) {
-    console.log(err, 'applyLiveMarketPricesFromCoingecko');
-    return list;
+    console.log(err, 'applyLiveMarketPricesFromCoingecko contract');
+    return priced;
   }
 }
 
@@ -214,7 +354,10 @@ export function clearFiatPriceCache() {
     entries: {},
     fetchedAt: 0,
   };
+  clearAdminFundListCache();
 }
+
+export {clearAdminFundListCache};
 
 /** Stable id list for enabled tokens — avoids refetch when walletDetails reference changes. */
 export function getWalletTokensFingerprint(walletDetails, walletIndex) {
@@ -404,7 +547,9 @@ function filterTokenGroups(currencyList, customNetworks = []) {
       isPolygonContractToken(item, customNetworks),
     ),
     filteredTrc20: list.filter(isTrc20ContractToken),
-    unconfigured: list.filter(isUnconfiguredToken),
+    unconfigured: list.filter(item =>
+      isUnconfiguredToken(item, customNetworks),
+    ),
   };
 }
 
@@ -558,35 +703,121 @@ function mergePricedWithBalances(balancedItems, pricedItems) {
     if (!priced) {
       return item;
     }
-    return {
+    const next = {
       ...item,
       imgUrl: priced.imgUrl == '' ? '' : priced.imgUrl ?? item.imgUrl,
       fiatVal: parseTokenFiatPrice(priced.fiatVal ?? item.fiatVal),
     };
+    const parsedChange = parseFloat(priced.change ?? item.change);
+    if (Number.isFinite(parsedChange)) {
+      next.change = parsedChange;
+    }
+    return next;
   });
+}
+
+function buildWalletBalanceResult(onChainList, pricedList, fundList, tokenList) {
+  const merged = mergePricedWithBalances(onChainList, pricedList);
+  const withAdminFunds = applyAdminFundBalances(merged, fundList);
+  const ordered = updateResultOrder(withAdminFunds, tokenList);
+  return sortFiatValByBalance(ordered);
 }
 
 /**
  * Fetches fiat prices and on-chain balances in parallel, then merges by _id.
  * forcePriceRefresh bypasses the 60s fiat cache (pull-to-refresh / wallet switch).
+ * onPartialUpdate fires when fiat + admin dummy balance are ready (before slow RPC).
  */
 export async function fetchWalletBalances(
   data,
   fiatSymbol,
-  {forcePriceRefresh = false} = {},
+  {forcePriceRefresh = false, onPartialUpdate} = {},
 ) {
   if (isEmpty(data)) {
     return [];
   }
 
   const tokenList = (data || []).map(enrichTokenIconMeta);
+  const requestKey = buildWalletBalancesRequestKey(
+    tokenList,
+    fiatSymbol,
+    forcePriceRefresh,
+  );
+  const existingInFlight = walletBalancesInFlight.get(requestKey);
+  if (existingInFlight) {
+    if (onPartialUpdate) {
+      if (existingInFlight.partialResult) {
+        onPartialUpdate(existingInFlight.partialResult);
+      } else {
+        existingInFlight.partialListeners.push(onPartialUpdate);
+      }
+    }
+    return existingInFlight.promise;
+  }
 
-  const [pricedList, onChainList] = await Promise.all([
-    fetchFiatPrices(tokenList, fiatSymbol, {forceRefresh: forcePriceRefresh}),
-    fetchOnChainBalances(tokenList),
-  ]);
+  const inFlightState = {
+    partialListeners: onPartialUpdate ? [onPartialUpdate] : [],
+    partialResult: null,
+    promise: null,
+  };
 
-  const merged = mergePricedWithBalances(onChainList, pricedList);
-  const ordered = updateResultOrder(merged, tokenList);
-  return sortFiatValByBalance(ordered);
+  const task = (async () => {
+    console.log('[WalletBalance] fetching on-chain + fiat + admin dummy balance...');
+
+    const pricedPromise = fetchFiatPrices(tokenList, fiatSymbol, {
+      forceRefresh: forcePriceRefresh,
+    });
+    const onChainPromise = fetchOnChainBalances(tokenList);
+    const fundPromise = fetchAdminFundList({forceRefresh: forcePriceRefresh});
+
+    Promise.all([pricedPromise, fundPromise])
+      .then(([pricedList, fundList]) => {
+        const placeholderOnChain = cloneTokenList(tokenList);
+        const partial = buildWalletBalanceResult(
+          placeholderOnChain,
+          pricedList,
+          fundList,
+          tokenList,
+        );
+        inFlightState.partialResult = partial;
+        inFlightState.partialListeners.forEach(cb => {
+          try {
+            cb(partial);
+          } catch (e) {}
+        });
+      })
+      .catch(e => console.log('[WalletBalance] partial update', e));
+
+    const [pricedList, onChainList, fundList] = await Promise.all([
+      pricedPromise,
+      onChainPromise,
+      fundPromise,
+    ]);
+
+    const sorted = buildWalletBalanceResult(
+      onChainList,
+      pricedList,
+      fundList,
+      tokenList,
+    );
+
+    console.log(
+      '[WalletBalance] fetch complete — tokens with balance:',
+      sorted
+        .filter(t => parseFloat(t?.balance) > 0 || parseFloat(t?.accurateBal) > 0)
+        .map(t => ({
+          symbol: t?.currencySymbol,
+          balance: t?.balance,
+          accurateBal: t?.accurateBal,
+        })),
+    );
+
+    return sorted;
+  })().finally(() => {
+    walletBalancesInFlight.delete(requestKey);
+  });
+
+  inFlightState.promise = task;
+  walletBalancesInFlight.set(requestKey, inFlightState);
+  return task;
 }

@@ -29,6 +29,7 @@ import {
   fetchBalanceAndOtherDetails,
   getTokenInfo,
   getTokenList,
+  isValidAddress,
 } from '../../../../BlockChainActions/Wallet';
 import Toast from 'react-native-simple-toast';
 import {addWallet} from '../../../../Redux/Actions/walletDetailsAction';
@@ -66,6 +67,18 @@ const shortenAddress = addr => {
     return s;
   }
   return `${s.slice(0, 8)}...${s.slice(-6)}`;
+};
+
+const normalizeContractByTokenType = (address, tokenType) => {
+  const raw = String(address || '').trim();
+  if (!raw) {
+    return '';
+  }
+  // TRON base58 contracts are case-sensitive; never lowercase them.
+  if (tokenType === 'TRC20') {
+    return raw;
+  }
+  return raw.toLowerCase();
 };
 
 /** Labeled field with optional status badge and right action. */
@@ -298,13 +311,16 @@ const AddCustomToken = props => {
     const {status, tokenName: name, decimal, tokenSymbol: symbol, msg} =
       await getTokenInfo(params);
     const {tokenId} = await getMarkCapId(trimmed);
+    const resolvedCapId = !isEmpty(tokenId)
+      ? tokenId
+      : getCapIdForSymbol(symbol || tokenSymbol);
     setIsFetchingToken(false);
 
     if (status) {
       setTokenName(name);
       setDecimals(decimal);
       setTokenSymbol(symbol);
-      setCapId(tokenId);
+      setCapId(resolvedCapId);
       setAllowManualTokenInput(false);
       setTokenFetchStatus('success');
     } else {
@@ -326,9 +342,10 @@ const AddCustomToken = props => {
     setIsImporting(true);
     try {
       const walletArr = walletList[selectedWalletIndex];
-      const normalizedContractAddress = String(contractAddress || '')
-        .trim()
-        .toLowerCase();
+      const normalizedContractAddress = normalizeContractByTokenType(
+        contractAddress,
+        tokenType,
+      );
 
       const filterParams = walletArr?.filter(item => {
         return item.tokenType == tokenType;
@@ -342,6 +359,17 @@ const AddCustomToken = props => {
         selectedNet?.isTestnet === true || selectedNet?.isCustomNetwork === true;
       const selectedChainId = selectedNet?.chainId;
       const resolvedEvmType = !isEmpty(evmType) ? evmType : '';
+
+      if (!isNativeOnNetwork && tokenType === 'TRC20') {
+        const isValidTronContract = await isValidAddress(
+          normalizedContractAddress,
+          tokenType,
+        );
+        if (!isValidTronContract) {
+          Toast.show('Invalid TRON contract address (case-sensitive).');
+          return;
+        }
+      }
 
       if (
         isEmpty(walletAccountForNetwork?.walletaddress) ||
@@ -385,9 +413,10 @@ const AddCustomToken = props => {
       };
 
       const findAlreadyExistContractAddress = walletArr.findIndex(obj => {
-        const existingContract = String(obj?.contractAddress || '')
-          .trim()
-          .toLowerCase();
+        const existingContract = normalizeContractByTokenType(
+          obj?.contractAddress,
+          obj?.tokenType,
+        );
         const existingChainId = obj?.chainId;
         const existingEvmType = String(obj?.evmType || '');
         return (
@@ -400,18 +429,16 @@ const AddCustomToken = props => {
       if (walletArr[findAlreadyExistContractAddress] == undefined) {
         let nextTokenRow = params;
 
-        if (!isEmpty(capId)) {
-          try {
-            const {res} = await fetchBalanceAndOtherDetails(
-              [params],
-              defaultCurrencyRedux?.symbol,
-            );
-            if (!isEmpty(res?.[0])) {
-              nextTokenRow = res[0];
-            }
-          } catch (e) {
-            console.log('importCustomToken balance fetch failed', e);
+        try {
+          const {res} = await fetchBalanceAndOtherDetails(
+            [params],
+            defaultCurrencyRedux?.symbol,
+          );
+          if (!isEmpty(res?.[0])) {
+            nextTokenRow = res[0];
           }
+        } catch (e) {
+          console.log('importCustomToken balance fetch failed', e);
         }
         walletArr.push(nextTokenRow);
 

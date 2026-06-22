@@ -3,17 +3,13 @@ import {
   ChainId,
   Currency,
   CurrencyAmount,
-  ETHER,
   Token,
-  TokenAmount,
   Trade,
-  WETH,
   Pair,
   Percent,
   currencyEquals,
   Fraction,
 } from '@pancakeswap/sdk';
-import JSBI from 'jsbi';
 import {bignumber, multiply} from 'mathjs';
 import {parseUnits} from '@ethersproject/units';
 import flatMap from 'lodash/flatMap';
@@ -36,7 +32,15 @@ function getBnbSwap() {
 }
 
 function getBnbProvider() {
-  return ethers.getDefaultProvider(getBnbSwap().rpc);
+  return new ethers.JsonRpcProvider(
+    getBnbSwap().rpc,
+    {chainId: getBnbSwap().chainId, name: 'bnb'},
+    {staticNetwork: true},
+  );
+}
+
+function isTokenCurrency(currency?: Currency): currency is Token {
+  return Boolean(currency && (currency as any).address);
 }
 
 export const ZERO_PERCENT = new Percent('0');
@@ -152,10 +156,15 @@ export interface Call {
 const getContract = (
   abi: any,
   address: string,
-  signer?: ethers.Signer | ethers.providers.Provider,
+  signer?: ethers.Signer | ethers.Provider,
 ) => {
   const signerOrProvider =
-    signer ?? new ethers.providers.JsonRpcProvider(getBnbSwap().rpc);
+    signer ??
+    new ethers.JsonRpcProvider(
+      getBnbSwap().rpc,
+      {chainId: getBnbSwap().chainId, name: 'bnb'},
+      {staticNetwork: true},
+    );
   return new ethers.Contract(address, abi, signerOrProvider);
 };
 
@@ -248,9 +257,7 @@ export function tryParseAmount(
   try {
     const typedValueParsed = parseUnits(value, currency.decimals).toString();
     if (typedValueParsed !== '0') {
-      return currency instanceof Token
-        ? new TokenAmount(currency, JSBI.BigInt(typedValueParsed))
-        : CurrencyAmount.ether(JSBI.BigInt(typedValueParsed));
+      return CurrencyAmount.fromRawAmount(currency, typedValueParsed);
     }
   } catch (error) {
     console.debug(`Failed to parse input amount: "${value}"`, error);
@@ -261,13 +268,9 @@ export function tryParseAmount(
 
 export function wrappedCurrency(
   currency: Currency | undefined,
-  chainId: ChainId | undefined,
+  _chainId: ChainId | undefined,
 ): Token | undefined {
-  return chainId && currency === ETHER
-    ? WETH[chainId]
-    : currency instanceof Token
-    ? currency
-    : undefined;
+  return isTokenCurrency(currency) ? currency : undefined;
 }
 
 type ChainTokenList = {
@@ -511,8 +514,8 @@ export async function getPairs(
     return [
       PairState.EXISTS,
       new Pair(
-        new TokenAmount(token0, reserve0.toString()),
-        new TokenAmount(token1, reserve1.toString()),
+        CurrencyAmount.fromRawAmount(token0, reserve0.toString()),
+        CurrencyAmount.fromRawAmount(token1, reserve1.toString()),
       ),
     ];
   });
@@ -686,16 +689,12 @@ export function computeTradePriceBreakdown(trade?: Trade | null): {
 
   // the amount of the input that accrues to LPs
   const realizedLPFeeAmount =
-    realizedLPFee &&
-    trade &&
-    (trade.inputAmount instanceof TokenAmount
-      ? new TokenAmount(
-          trade.inputAmount.token,
-          realizedLPFee.multiply(trade.inputAmount.raw).quotient,
+    realizedLPFee && trade
+      ? CurrencyAmount.fromRawAmount(
+          trade.inputAmount.currency,
+          realizedLPFee.multiply(trade.inputAmount.raw).quotient.toString(),
         )
-      : CurrencyAmount.ether(
-          realizedLPFee.multiply(trade.inputAmount.raw).quotient,
-        ));
+      : undefined;
 
   return {
     priceImpactWithoutFee: priceImpactWithoutFeePercent,
@@ -744,11 +743,14 @@ export async function getFormatMulticall1(results: any, name: any, pos: any) {
 export async function getBestTokens(list: any) {
   var bestList = [];
   for (var t = 0; t < list.length; t++) {
+    const symbol = String(list[t].symbol || '').toUpperCase();
     if (
-      list[t].symbol == 'BNB' ||
-      list[t].symbol == 'BUSD' ||
-      list[t].symbol == 'CAKE' ||
-      list[t].symbol == 'USDC'
+      symbol === 'BNB' ||
+      symbol === 'WBNB' ||
+      symbol === 'BUSD' ||
+      symbol === 'USDT' ||
+      symbol === 'USDC' ||
+      symbol === 'CAKE'
     ) {
       var routeToken = new Token(
         getBnbSwap().chainId,

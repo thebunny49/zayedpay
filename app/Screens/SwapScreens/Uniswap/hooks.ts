@@ -4,7 +4,6 @@ import {
   Currency,
   CurrencyAmount,
   ETHER,
-  JSBI,
   Token,
   TokenAmount,
   Trade,
@@ -29,7 +28,11 @@ import Web3 from 'web3';
 import {WalletConstants} from '../../../config/Wallet/WalletConstants';
 import {hexWeiToNumber} from '../../../Global/Helper/bigIntSafe';
 
-const provider = ethers.getDefaultProvider(WalletConstants.ETH_RPC);
+const provider = new ethers.JsonRpcProvider(WalletConstants.ETH_RPC);
+
+function isTokenCurrency(currency?: Currency): currency is Token {
+  return Boolean(currency && (currency as any).address);
+}
 
 export const ZERO_PERCENT = new Percent('0');
 export const ONE_HUNDRED_PERCENT = new Percent('1');
@@ -144,10 +147,10 @@ export interface Call {
 const getContract = (
   abi: any,
   address: string,
-  signer?: ethers.Signer | ethers.providers.Provider,
+  signer?: ethers.Signer | ethers.Provider,
 ) => {
   const signerOrProvider =
-    signer ?? new ethers.providers.JsonRpcProvider(WalletConstants.ETH_RPC);
+    signer ?? new ethers.JsonRpcProvider(WalletConstants.ETH_RPC);
   return new ethers.Contract(address, abi, signerOrProvider);
 };
 
@@ -240,9 +243,9 @@ export function tryParseAmount(
   try {
     const typedValueParsed = parseUnits(value, currency.decimals).toString();
     if (typedValueParsed !== '0') {
-      return currency instanceof Token
-        ? new TokenAmount(currency, JSBI.BigInt(typedValueParsed))
-        : CurrencyAmount.ether(JSBI.BigInt(typedValueParsed));
+      return isTokenCurrency(currency)
+        ? new TokenAmount(currency, typedValueParsed)
+        : CurrencyAmount.ether(typedValueParsed);
     }
   } catch (error) {
     console.debug(`Failed to parse input amount: "${value}"`, error);
@@ -257,7 +260,7 @@ export function wrappedCurrency(
 ): Token | undefined {
   return chainId && currency === ETHER
     ? WETH[chainId]
-    : currency instanceof Token
+    : isTokenCurrency(currency)
     ? currency
     : undefined;
 }

@@ -10,28 +10,29 @@ import {
 } from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useFocusEffect} from '@react-navigation/native';
-import {ethers} from 'ethers';
 import Toast from 'react-native-simple-toast';
 import {useSelector} from 'react-redux';
 import themeContext from '../../../Global/Theme/themeContext';
 import AppMainHeader from '../../../Global/Components/AppMainHeader';
 import Icon, {AppIcons} from '../../../Global/Components/AppIcons';
 import {useDirection} from '../../../localization/DirectionProvider';
-import {getTokenConfig} from '../config/getTokenConfig';
+import {Fonts} from '../../../assets/Fonts/Fonts';
 import {useStakingConnection} from '../context/StakingConnectionContext';
-import {getStakingCredentials} from '../helpers/stakingWalletCredentials';
-import {getStakeService} from '../services/getStakeService';
+import StakePlanModal from '../components/StakePlanModal';
+import StakeSuccessModal from '../components/StakeSuccessModal';
+import {stakingStyles as s, STAKING_COLORS} from '../theme/stakingTheme';
+import {findWalletTokenForPool} from '../helpers/findWalletTokenForPool';
+import {
+  executeApiStake,
+  fetchApiStakesForWalletSlot,
+  fetchApiTokenBalance,
+  fetchStakingAdminWalletForTokenType,
+} from '../services/apiStakeService';
 import {
   formatStakeAmount,
   formatStakeAmountWithSymbol,
-  formatStakeUnits,
   STAKE_DISPLAY_DECIMALS,
 } from '../helpers/formatStakeAmount';
-import StakePlanModal from '../components/StakePlanModal';
-import StakeApproveModal from '../components/StakeApproveModal';
-import StakeSuccessModal from '../components/StakeSuccessModal';
-import {Fonts} from '../../../assets/Fonts/Fonts';
-import {stakingStyles as s, STAKING_COLORS} from '../theme/stakingTheme';
 
 const local = StyleSheet.create({
   statRow: {
@@ -93,37 +94,82 @@ const local = StyleSheet.create({
   },
 });
 
-const TokenStakeScreen = ({route, navigation}) => {
-  const tokenId = route?.params?.tokenId;
-  const tokenConfig = useMemo(() => getTokenConfig(tokenId), [tokenId]);
+const formatLockup = (plan, t) => {
+  if (plan?.isBundle || plan?.flexible || plan?.durationYears === 0) {
+    return t('tokenStaking.api.bundlePlan');
+  }
+  if (plan?.durationYears) {
+    return t('tokenStaking.api.yearsLock', {count: plan.durationYears});
+  }
+  if (plan?.months) {
+    return `${plan.months} ${t('tokenStaking.months')}`;
+  }
+  return t('tokenStaking.lockupFixed');
+};
+
+const ApiStakeScreen = ({route, navigation}) => {
+  const pool = route?.params?.pool;
   const theme = useContext(themeContext);
   const {t} = useTranslation();
   const {connected} = useStakingConnection();
-  const {rowDirection, textAlign, isRtl} = useDirection();
+  const {rowDirection, textAlign} = useDirection();
 
   const walletList = useSelector(state => state.walletReducer.walletList) || [];
   const walletListRef = useRef(walletList);
   walletListRef.current = walletList;
-
-  const connectedWalletIndex = connected?.walletIndex;
+  const adminWalletRef = useRef(null);
 
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [amount, setAmount] = useState('');
-  const [planType, setPlanType] = useState(tokenConfig?.defaultPlanType ?? 1);
+  const [planType, setPlanType] = useState(pool?.plans?.[0]?.planType ?? 1);
+  const [bundleDuration, setBundleDuration] = useState(5);
   const [planModalOpen, setPlanModalOpen] = useState(false);
-  const [approveModalOpen, setApproveModalOpen] = useState(false);
   const [stakeSuccess, setStakeSuccess] = useState(null);
   const [balanceHuman, setBalanceHuman] = useState('0');
-  const [allowanceWei, setAllowanceWei] = useState(0n);
   const [totalStakedHuman, setTotalStakedHuman] = useState('0');
 
-  const symbol = tokenConfig?.symbol || 'SRN';
+  const symbol = pool?.symbol || 'TOKEN';
+  const networkLabel = pool?.networkLabel || 'BSC';
+  const accent = pool?.accent || STAKING_COLORS.primary;
 
   const selectedPlan = useMemo(
-    () => tokenConfig?.plans?.find(p => p.planType === planType),
-    [tokenConfig, planType],
+    () => pool?.plans?.find(p => p.planType === planType),
+    [pool, planType],
   );
+
+  const lockupDisplay = useMemo(() => {
+    if (!selectedPlan) {
+      return '—';
+    }
+    if (selectedPlan?.durationYears === 0) {
+      return t('tokenStaking.api.yearsLock', {count: bundleDuration});
+    }
+    return formatLockup(selectedPlan, t);
+  }, [bundleDuration, selectedPlan, t]);
+
+  const apyDisplay = useMemo(() => {
+    if (!selectedPlan) {
+      return '—';
+    }
+    if (selectedPlan.durationYears === 0 && selectedPlan.apyDetails) {
+      const bundleApy = selectedPlan.apyDetails[String(bundleDuration)];
+      if (bundleApy != null && Number.isFinite(Number(bundleApy))) {
+        return String(bundleApy);
+      }
+    }
+    return selectedPlan.apyLabel?.replace('%', '') || '—';
+  }, [bundleDuration, selectedPlan]);
+
+  const apyLabelDisplay = useMemo(() => {
+    if (!selectedPlan) {
+      return '—';
+    }
+    if (apyDisplay && apyDisplay !== '—') {
+      return `${apyDisplay}%`;
+    }
+    return selectedPlan.apyLabel || '—';
+  }, [apyDisplay, selectedPlan]);
 
   const onAmountChange = useCallback(text => {
     const cleaned = text.replace(/,/g, '.').replace(/[^0-9.]/g, '');
@@ -141,61 +187,60 @@ const TokenStakeScreen = ({route, navigation}) => {
     setAmount(frac.length ? `${whole}.${frac}` : whole);
   }, []);
 
-  const needsApprove = useMemo(() => {
-    if (!tokenConfig) {
-      return true;
-    }
-    try {
-      const cap = ethers.parseUnits(
-        tokenConfig.approveCapHuman || '1000000',
-        tokenConfig.decimals,
-      );
-      return allowanceWei < cap;
-    } catch {
-      return true;
-    }
-  }, [allowanceWei, tokenConfig]);
-
   const loadState = useCallback(async () => {
-    if (!tokenConfig || connectedWalletIndex == null) {
-      return;
-    }
-    const creds = getStakingCredentials(
-      walletListRef.current,
-      connectedWalletIndex,
-    );
-    if (!creds.ok) {
+    if (!pool || connected?.walletIndex == null) {
+      setInitialLoading(false);
       return;
     }
     try {
-      const service = getStakeService(tokenId, {
-        privKey: creds.privKey,
-        userAddress: creds.address,
-      });
-      const res = await service.fetchAccountState();
-      if (res.status) {
-        setBalanceHuman(formatStakeAmount(res.balanceHuman));
-        setAllowanceWei(res.allowanceWei);
-        let sum = 0;
-        (res.positions || []).forEach(p => {
-          if (!p.withdrawn) {
-            try {
-              sum += parseFloat(
-                formatStakeUnits(p.stakedAmount, tokenConfig.decimals),
-              );
-            } catch {
-              /* skip */
-            }
-          }
-        });
-        setTotalStakedHuman(formatStakeAmount(sum));
+      const tokenRow = findWalletTokenForPool(
+        walletListRef.current,
+        connected.walletIndex,
+        pool,
+      );
+
+      if (tokenRow) {
+        const cachedBal =
+          parseFloat(tokenRow.accurateBal ?? tokenRow.balance) || 0;
+        if (cachedBal > 0) {
+          setBalanceHuman(formatStakeAmount(cachedBal));
+        }
+      } else {
+        setBalanceHuman('0');
       }
+
+      const [adminRes, stakesRes, balRes] = await Promise.all([
+        fetchStakingAdminWalletForTokenType(pool),
+        fetchApiStakesForWalletSlot(
+          walletListRef.current,
+          connected.walletIndex,
+        ),
+        tokenRow ? fetchApiTokenBalance(tokenRow, pool) : Promise.resolve(null),
+      ]);
+      adminWalletRef.current = adminRes?.data || null;
+
+      if (balRes?.balanceHuman != null) {
+        setBalanceHuman(formatStakeAmount(balRes.balanceHuman));
+      }
+
+      let stakedSum = 0;
+      (stakesRes?.data || [])
+        .filter(
+          r =>
+            r?.status === 'Active' &&
+            String(r?.currencySymbol || '').toUpperCase() ===
+              String(symbol).toUpperCase(),
+        )
+        .forEach(r => {
+          stakedSum += parseFloat(r.amount) || 0;
+        });
+      setTotalStakedHuman(formatStakeAmount(stakedSum));
     } catch (e) {
-      console.log('TokenStake loadState', e);
+      console.log('ApiStake loadState', e);
     } finally {
       setInitialLoading(false);
     }
-  }, [tokenConfig, connectedWalletIndex, tokenId]);
+  }, [pool, connected?.walletIndex, symbol]);
 
   useFocusEffect(
     useCallback(() => {
@@ -203,12 +248,26 @@ const TokenStakeScreen = ({route, navigation}) => {
     }, [loadState]),
   );
 
-  if (!tokenConfig) {
+  if (!pool) {
     return (
       <View style={[s.container, {backgroundColor: theme.background}]}>
         <AppMainHeader name={t('staking.title')} leftImage="backMain" />
         <View style={s.emptyWrap}>
           <Text style={s.emptyText}>{t('tokenStaking.tokenNotFound')}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (!pool?.contractAddress) {
+    return (
+      <View style={[s.container, {backgroundColor: theme.background}]}>
+        <AppMainHeader
+          name={t('tokenStaking.stakeTitle', {symbol})}
+          leftImage="backMain"
+        />
+        <View style={s.emptyWrap}>
+          <Text style={s.emptyText}>{t('tokenStaking.api.stakeUnavailable')}</Text>
         </View>
       </View>
     );
@@ -228,70 +287,39 @@ const TokenStakeScreen = ({route, navigation}) => {
     );
   }
 
-  const apyDisplay = selectedPlan?.apyLabel?.replace('%', '') || '7.5';
-  const progressPct = Math.min((parseFloat(totalStakedHuman) || 0) / 10, 1) * 100;
-
-  const runTx = async fn => {
-    const creds = getStakingCredentials(walletList, connected.walletIndex);
-    if (!creds.ok) {
-      Toast.show(t('tokenStaking.connect.selectFirst'));
-      return {status: false};
-    }
-    setLoading(true);
-    try {
-      const service = getStakeService(tokenId, {
-        privKey: creds.privKey,
-        userAddress: creds.address,
-      });
-      const res = await fn(service);
-      if (res.status) {
-        Toast.show(res.msg || t('tokenStaking.txSuccess'));
-        await loadState();
-      } else {
-        Toast.show(res.msg || t('tokenStaking.txFailed'));
-      }
-      return res;
-    } catch (e) {
-      Toast.show(e?.message || t('tokenStaking.txFailed'));
-      return {status: false};
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onApprovePress = () => setApproveModalOpen(true);
-
-  const confirmApprove = async () => {
-    const res = await runTx(svc =>
-      svc.approveMax(tokenConfig.approveCapHuman),
-    );
-    if (res?.status) {
-      setApproveModalOpen(false);
-    }
-  };
-
   const onStake = async () => {
     const num = parseFloat(amount);
-    if (!Number.isFinite(num) || num < tokenConfig.minStakeAmount) {
+    if (!Number.isFinite(num) || num < (pool.minStakeAmount || 1)) {
       Toast.show(
-        t('tokenStaking.minStake', {min: tokenConfig.minStakeAmount, symbol}),
+        t('tokenStaking.minStake', {min: pool.minStakeAmount || 1, symbol}),
       );
       return;
     }
 
-    const creds = getStakingCredentials(walletList, connected.walletIndex);
-    if (!creds.ok) {
-      Toast.show(t('tokenStaking.connect.selectFirst'));
+    const tokenRow = findWalletTokenForPool(
+      walletListRef.current,
+      connected.walletIndex,
+      pool,
+    );
+    if (!tokenRow) {
+      Toast.show(t('tokenStaking.api.tokenMissing'));
       return;
     }
 
     setLoading(true);
     try {
-      const service = getStakeService(tokenId, {
-        privKey: creds.privKey,
-        userAddress: creds.address,
+      const res = await executeApiStake({
+        pool,
+        plan: selectedPlan,
+        amount,
+        selectedDuration:
+          selectedPlan?.durationYears === 0 ? bundleDuration : null,
+        walletList: walletListRef.current,
+        walletIndex: connected.walletIndex,
+        adminWallet:
+          adminWalletRef.current ||
+          (await fetchStakingAdminWalletForTokenType(pool))?.data,
       });
-      const res = await service.stake(amount, planType);
       if (res.status) {
         setAmount('');
         setStakeSuccess({
@@ -300,6 +328,11 @@ const TokenStakeScreen = ({route, navigation}) => {
           hash: res.hash,
         });
         loadState();
+      } else if (res.partial && res.hash) {
+        Toast.show(
+          res.msg ||
+            t('tokenStaking.api.partialSuccess', {hash: res.hash.slice(0, 10)}),
+        );
       } else {
         Toast.show(res.msg || t('tokenStaking.txFailed'));
       }
@@ -310,13 +343,10 @@ const TokenStakeScreen = ({route, navigation}) => {
     }
   };
 
-  const closeStakeSuccess = () => setStakeSuccess(null);
-
-  const viewPositionsFromSuccess = () => {
-    setStakeSuccess(null);
-    navigation.navigate('TokenStakePositions', {tokenId});
-  };
-
+  const progressPct =
+    Math.min((parseFloat(totalStakedHuman) || 0) / 10, 1) * 100;
+  const totalAfterStake =
+    (parseFloat(totalStakedHuman) || 0) + (parseFloat(amount) || 0);
   return (
     <View style={[s.container, {backgroundColor: theme.background}]}>
       <AppMainHeader
@@ -339,15 +369,15 @@ const TokenStakeScreen = ({route, navigation}) => {
                   type={AppIcons.Feather}
                   name="activity"
                   size={16}
-                  color="#2563EB"
+                  color={accent}
                 />
               </View>
               <View style={{flex: 1, minWidth: 0}}>
                 <Text style={[s.detailTitle, {textAlign}]} numberOfLines={1}>
-                  {tokenConfig.name}
+                  {pool.name}
                 </Text>
                 <Text style={[s.detailSubtitle, {textAlign}]} numberOfLines={1}>
-                  {tokenConfig.networkLabel || 'BSC'}
+                  {networkLabel}
                 </Text>
               </View>
             </View>
@@ -393,7 +423,7 @@ const TokenStakeScreen = ({route, navigation}) => {
               {formatStakeAmountWithSymbol(balanceHuman, symbol)}
             </Text>
             <Text style={[local.balanceSub, {textAlign}]}>
-              {t('stakingDetail.minStakeShort')}: {tokenConfig.minStakeAmount}{' '}
+              {t('stakingDetail.minStakeShort')}: {pool.minStakeAmount || 1}{' '}
               {symbol}
             </Text>
           </View>
@@ -411,7 +441,7 @@ const TokenStakeScreen = ({route, navigation}) => {
               <TextInput
                 placeholder={t('stakingDetail.amountPlaceholder', {
                   symbol,
-                  min: tokenConfig.minStakeAmount,
+                  min: pool.minStakeAmount || 1,
                 })}
                 placeholderTextColor="#94A3B8"
                 keyboardType="decimal-pad"
@@ -438,7 +468,7 @@ const TokenStakeScreen = ({route, navigation}) => {
                   style={[s.dropdownText, {textAlign}]}
                   numberOfLines={1}>
                   {selectedPlan
-                    ? `${selectedPlan.months} ${t('tokenStaking.months')} · ${selectedPlan.apyLabel}`
+                    ? `${lockupDisplay} · ${apyLabelDisplay}`
                     : t('tokenStaking.planLabel')}
                 </Text>
                 <Icon
@@ -450,8 +480,47 @@ const TokenStakeScreen = ({route, navigation}) => {
               </TouchableOpacity>
             </View>
 
+            {selectedPlan?.durationYears === 0 ? (
+              <View style={{marginTop: 10}}>
+                <Text style={[local.statLabel, {textAlign}]}>
+                  {t('staking.lockup')}
+                </Text>
+                <View style={{flexDirection: rowDirection, marginTop: 8}}>
+                  {[5, 7, 10].map(y => {
+                    const active = bundleDuration === y;
+                    return (
+                      <TouchableOpacity
+                        key={`dur-${y}`}
+                        activeOpacity={0.85}
+                        onPress={() => setBundleDuration(y)}
+                        style={[
+                          s.planChip,
+                          {
+                            flex: 1,
+                            marginEnd: y === 10 ? 0 : 8,
+                            backgroundColor: active ? '#F0F7FF' : '#F8FAFC',
+                            borderColor: active
+                              ? STAKING_COLORS.primary
+                              : STAKING_COLORS.border,
+                          },
+                        ]}>
+                        <Text
+                          style={[
+                            s.planChipLockup,
+                            {textAlign, color: active ? '#0F4CA6' : '#0F172A'},
+                          ]}>
+                          {t('tokenStaking.api.yearsLock', {count: y})}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
             <View style={local.summaryBox}>
-              <View style={[local.statRow, {marginTop: 0, flexDirection: rowDirection}]}>
+              <View
+                style={[local.statRow, {marginTop: 0, flexDirection: rowDirection}]}>
                 <Text style={[local.statLabel, {textAlign}]}>
                   {t('stakingDetail.summaryTotalStake')}
                 </Text>
@@ -459,11 +528,18 @@ const TokenStakeScreen = ({route, navigation}) => {
                   style={local.statValue}
                   numberOfLines={1}
                   ellipsizeMode="tail">
-                  {formatStakeAmountWithSymbol(
-                    (parseFloat(totalStakedHuman) || 0) +
-                      (parseFloat(amount) || 0),
-                    symbol,
-                  )}
+                  {formatStakeAmountWithSymbol(totalAfterStake, symbol)}
+                </Text>
+              </View>
+              <View style={[local.statRow, {flexDirection: rowDirection}]}>
+                <Text style={[local.statLabel, {textAlign}]}>
+                  {t('stakingDetail.stakedAmount')}
+                </Text>
+                <Text
+                  style={local.statValue}
+                  numberOfLines={1}
+                  ellipsizeMode="middle">
+                  {formatStakeAmountWithSymbol(amount || 0, symbol)}
                 </Text>
               </View>
             </View>
@@ -474,21 +550,18 @@ const TokenStakeScreen = ({route, navigation}) => {
               style={[
                 s.submitBtn,
                 {flexDirection: rowDirection},
-                needsApprove && s.submitBtnApprove,
                 loading && {opacity: 0.6},
               ]}
-              onPress={needsApprove ? onApprovePress : onStake}>
+              onPress={onStake}>
               <Icon
                 type={AppIcons.Feather}
-                name={needsApprove ? 'unlock' : 'plus'}
+                name="plus"
                 size={16}
                 color="#FFFFFF"
               />
               <Text style={s.submitBtnText}>
                 {loading
                   ? t('tokenStaking.processing')
-                  : needsApprove
-                  ? t('tokenStaking.approve')
                   : t('stakingDetail.submitStake', {symbol})}
               </Text>
             </TouchableOpacity>
@@ -497,13 +570,16 @@ const TokenStakeScreen = ({route, navigation}) => {
           <View style={s.metricsGrid}>
             <View style={s.metricCard}>
               <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
-                <Icon type={AppIcons.Feather} name="clock" size={13} color="#2563EB" />
+                <Icon
+                  type={AppIcons.Feather}
+                  name="clock"
+                  size={13}
+                  color={accent}
+                />
                 <Text style={s.metricLabel}>{t('stakingDetail.lockPeriod')}</Text>
               </View>
               <Text style={s.metricValue} numberOfLines={1}>
-                {selectedPlan
-                  ? `${selectedPlan.months} ${t('tokenStaking.months')}`
-                  : '—'}
+                {lockupDisplay}
               </Text>
             </View>
             <View style={s.metricCard}>
@@ -512,18 +588,23 @@ const TokenStakeScreen = ({route, navigation}) => {
                   type={AppIcons.Feather}
                   name="trending-up"
                   size={13}
-                  color="#2563EB"
+                  color={accent}
                 />
                 <Text style={s.metricLabel}>{t('staking.apyLabel')}</Text>
               </View>
-              <Text style={s.metricValue}>{selectedPlan?.apyLabel || '—'}</Text>
+              <Text style={s.metricValue}>{apyLabelDisplay}</Text>
             </View>
             <View style={s.metricCard}>
               <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
-                <Icon type={AppIcons.Feather} name="layers" size={13} color="#2563EB" />
+                <Icon
+                  type={AppIcons.Feather}
+                  name="layers"
+                  size={13}
+                  color={accent}
+                />
                 <Text style={s.metricLabel}>{t('staking.network')}</Text>
               </View>
-              <Text style={s.metricValue}>{tokenConfig.networkLabel}</Text>
+              <Text style={s.metricValue}>{networkLabel}</Text>
             </View>
             <View style={s.metricCard}>
               <View style={{flexDirection: rowDirection, alignItems: 'center'}}>
@@ -531,69 +612,57 @@ const TokenStakeScreen = ({route, navigation}) => {
                   type={AppIcons.Feather}
                   name="check-circle"
                   size={13}
-                  color="#2563EB"
+                  color={accent}
                 />
-                <Text style={s.metricLabel}>{t('tokenStaking.allowance')}</Text>
+                <Text style={s.metricLabel}>{t('tokenStaking.poolStatus')}</Text>
               </View>
-              <Text style={s.metricValue} numberOfLines={1}>
-                {needsApprove
-                  ? t('tokenStaking.needsApprove')
-                  : t('tokenStaking.ready')}
-              </Text>
+              <Text style={s.metricValue}>{t('tokenStaking.ready')}</Text>
             </View>
           </View>
         </View>
 
         <TouchableOpacity
           style={[s.secondaryOutlineBtn, {marginTop: 14}]}
-          onPress={() => navigation.navigate('TokenStakePositions', {tokenId})}>
+          onPress={() =>
+            navigation.navigate('ApiStakePositions', {
+              symbol: pool.symbol,
+              poolId: pool.id,
+            })
+          }>
           <Text style={s.secondaryOutlineBtnText}>
             {t('tokenStaking.viewPositions')}
           </Text>
         </TouchableOpacity>
-
-        {/* <TouchableOpacity
-          style={{marginTop: 12, paddingVertical: 10}}
-          onPress={() => navigation.goBack()}>
-          <Text
-            style={{
-              textAlign: 'center',
-              fontFamily: Fonts.semiBold,
-              color: STAKING_COLORS.primary,
-              fontSize: 14,
-            }}>
-            {t('stakingDetail.backToPools')}
-          </Text>
-        </TouchableOpacity> */}
       </ScrollView>
 
       <StakePlanModal
         visible={planModalOpen}
-        plans={tokenConfig.plans}
+        plans={pool.plans}
         selectedPlanType={planType}
         onSelect={setPlanType}
         onClose={() => setPlanModalOpen(false)}
       />
 
-      <StakeApproveModal
-        visible={approveModalOpen}
-        onClose={() => !loading && setApproveModalOpen(false)}
-        onConfirm={confirmApprove}
-        loading={loading}
-        tokenConfig={tokenConfig}
-        walletAddress={connected?.address}
-        balanceHuman={balanceHuman}
-      />
-
       <StakeSuccessModal
         visible={stakeSuccess != null}
-        onClose={closeStakeSuccess}
-        onViewPositions={viewPositionsFromSuccess}
-        tokenConfig={tokenConfig}
+        onClose={() => setStakeSuccess(null)}
+        onViewPositions={() => {
+          setStakeSuccess(null);
+          navigation.navigate('ApiStakePositions', {
+            symbol: pool.symbol,
+            poolId: pool.id,
+          });
+        }}
+        tokenConfig={{
+          symbol: pool.symbol,
+          name: pool.name,
+          networkLabel,
+          explorerTxUrl: '',
+        }}
         stakeInfo={stakeSuccess}
       />
     </View>
   );
 };
 
-export default TokenStakeScreen;
+export default ApiStakeScreen;

@@ -1,8 +1,11 @@
-import { ethers } from 'ethers'
-import getRpcUrl from './getRpcUrl'
+import {ethers} from 'ethers';
+import getRpcUrl from './getRpcUrl';
+import {getActiveBnbSwapNetwork} from '../../../../config/Swap/bnbSwapConfig';
 
-const RPC_URL = getRpcUrl()
+export const simpleRpcProvider = new ethers.JsonRpcProvider(
+  getRpcUrl(),
+  {chainId: getActiveBnbSwapNetwork().chainId, name: 'bnb'},
+  {staticNetwork: true},
+);
 
-export const simpleRpcProvider = new ethers.providers.JsonRpcProvider(RPC_URL)
-
-export default null
+export default null;
